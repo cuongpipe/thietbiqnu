@@ -123,21 +123,6 @@ public class AdminController {
         return "redirect:/admin/devices";
     }
 
-    @PostMapping("/devices/{deviceId}/reject-dispose")
-    public String rejectDispose(Authentication authentication,
-                                @PathVariable("deviceId") String deviceId,
-                                @RequestParam("reason") String reason,
-                                RedirectAttributes redirectAttributes) {
-        try {
-            deviceService.rejectDisposeAndReinspect(deviceId, reason, authentication.getName());
-            redirectAttributes.addFlashAttribute("successMessage",
-                    "Đã từ chối ngừng sử dụng " + deviceId + ", đưa thiết bị về UnderInspection và mở lại phiếu cho Kỹ thuật viên.");
-        } catch (IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        return "redirect:/admin/devices";
-    }
-
     // --- UC12: Quản lý người dùng & Import danh sách SV/GV ---
 
     @GetMapping("/users")
