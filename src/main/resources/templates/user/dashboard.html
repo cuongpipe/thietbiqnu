@@ -5,7 +5,7 @@
 
 <header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
 
-<main class="app-container">
+<main class="app-container" style="padding-bottom: 84px;">
     <div class="page-header">
         <div>
             <h1 class="page-header-title">Cổng Tra cứu Thiết bị &amp; Mã QR Cá nhân</h1>
@@ -273,40 +273,47 @@
             </section>
         </div>
 
-        <!-- Tab 4: Tra cứu phòng trống qua trợ lý hệ thống (UC03) -->
-        <div class="tab-pane fade" id="tabAiAssistant" role="tabpanel">
-            <section class="clean-card p-4">
-                <div class="section-header">
-                    <div>
-                        <h2 class="clean-title fs-6 mb-0">Hỏi đáp tình trạng thiết bị &amp; Phòng học trống (UC03)</h2>
-                        <div class="clean-muted" style="font-size: 12.5px;">Truy vấn trực tiếp dữ liệu phòng học và thiết bị theo ca hiện tại.</div>
-                    </div>
-                </div>
-
-                <div id="aiChatMessages" class="p-3 rounded mb-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color); height: 280px; overflow-y: auto; font-size: 14px;">
-                    <div class="mb-2">
-                        <span class="badge-clean badge-accent me-1">Hệ thống</span>
-                        Nhập câu hỏi về cấu hình, trạng thái thiết bị hoặc danh sách phòng học chưa có lượt mượn trong ca hiện tại.
-                    </div>
-                </div>
-
-                <div class="d-flex flex-wrap gap-2 mb-3">
-                    <button type="button" class="btn btn-sm btn-outline-clean" onclick="sendQuickAi('Gợi ý phòng học chưa có lượt mượn trong ca hiện tại?')">
-                        Gợi ý phòng rảnh ca hiện tại
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-clean" onclick="sendQuickAi('Máy chiếu phòng A2-301 cấu hình và trạng thái thế nào?')">
-                        Tra cấu hình máy chiếu A2-301
-                    </button>
-                </div>
-
-                <div class="input-group">
-                    <input type="text" id="aiQuestionInput" class="form-control" placeholder="Nhập câu hỏi tra cứu thiết bị hoặc phòng trống...">
-                    <button type="button" id="aiSendBtn" class="btn btn-primary-clean px-4">Gửi</button>
-                </div>
-            </section>
-        </div>
     </div>
 </main>
+
+<!-- Nút nổi góc dưới phải và Popup Trò chuyện với AI (UC03) -->
+<button type="button" id="aiPopupToggleBtn" class="btn btn-primary-clean px-3 py-2"
+        style="position: fixed; right: 20px; bottom: 20px; z-index: 1050; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);"
+        onclick="toggleAiPopup()">
+    Trò chuyện với AI
+</button>
+
+<section id="aiChatPopup" class="clean-card p-3 d-none"
+         style="position: fixed; right: 20px; bottom: 72px; width: min(380px, calc(100vw - 32px)); z-index: 1050; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);">
+    <div class="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom" style="border-color: var(--border-color) !important;">
+        <div>
+            <h2 class="clean-title fs-6 mb-0">Trò chuyện với AI</h2>
+            <div class="clean-muted" style="font-size: 12px;">Tra cứu thiết bị &amp; phòng trống theo ca</div>
+        </div>
+        <button type="button" class="btn-close" onclick="toggleAiPopup()" aria-label="Đóng"></button>
+    </div>
+
+    <div id="aiChatMessages" class="p-2 rounded mb-2" style="background-color: var(--bg-page); border: 1px solid var(--border-color); height: 240px; overflow-y: auto; font-size: 13px;">
+        <div class="mb-2">
+            <span class="badge-clean badge-accent me-1">AI</span>
+            Xin chào! Bạn có thể hỏi về cấu hình, trạng thái thiết bị hoặc gợi ý phòng học chưa có lượt mượn trong ca hiện tại.
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-1 mb-2">
+        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 12px;" onclick="sendQuickAi('Gợi ý phòng học chưa có lượt mượn trong ca hiện tại?')">
+            Gợi ý phòng rảnh ca hiện tại
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 12px;" onclick="sendQuickAi('Máy chiếu phòng A2-301 cấu hình và trạng thái thế nào?')">
+            Tra máy chiếu A2-301
+        </button>
+    </div>
+
+    <div class="input-group input-group-sm">
+        <input type="text" id="aiQuestionInput" class="form-control" placeholder="Nhập câu hỏi...">
+        <button type="button" id="aiSendBtn" class="btn btn-primary-clean px-3">Gửi</button>
+    </div>
+</section>
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -319,6 +326,18 @@
     let qrScanner = null;
     let isScanning = false;
 
+    function normalizeQrCode(rawCode) {
+        const trimmed = String(rawCode || '').trim();
+        if (!trimmed) return '';
+        if (trimmed.includes('/')) {
+            const parts = trimmed.split('/').filter(Boolean);
+            if (parts.length > 0) {
+                return decodeURIComponent(parts[parts.length - 1]).trim();
+            }
+        }
+        return trimmed;
+    }
+
     async function stopScanner() {
         if (qrScanner && isScanning) {
             try { await qrScanner.stop(); } catch (e) {}
@@ -329,33 +348,50 @@
     }
 
     async function lookupByQrCode(code) {
+        const normalizedCode = normalizeQrCode(code);
+        if (!normalizedCode) {
+            card.classList.add('d-none');
+            errorBox.textContent = 'Mã QR trống hoặc không hợp lệ.';
+            errorBox.classList.remove('d-none');
+            return;
+        }
         try {
-            const resp = await fetch('/user/api/devices/lookup?code=' + encodeURIComponent(code));
-            const data = await resp.json();
+            const resp = await fetch('/user/api/devices/lookup?code=' + encodeURIComponent(normalizedCode));
+            let data = {};
+            try {
+                data = await resp.json();
+            } catch (_) {
+                data = {};
+            }
             if (!resp.ok) {
                 card.classList.add('d-none');
-                errorBox.textContent = data.error || 'Không tìm thấy thiết bị hợp lệ trong danh mục quản lý.';
+                errorBox.textContent = data.error || 'Không tìm thấy thiết bị "' + normalizedCode + '" trong danh mục quản lý.';
                 errorBox.classList.remove('d-none');
                 return;
             }
             errorBox.classList.add('d-none');
-            document.getElementById('resDeviceName').textContent = data.deviceName + ' (' + data.deviceId + ')';
-            document.getElementById('resRoom').textContent = data.roomName + ' - ' + data.building;
-            document.getElementById('resCategory').textContent = data.categoryName;
-            document.getElementById('resGroup').textContent = data.groupType === 'FIXED' ? 'Cố định' : 'Luân chuyển';
-            document.getElementById('resSpecs').textContent = data.specifications;
-            document.getElementById('resStatusBadge').textContent = data.status;
+            const deviceCode = data.deviceId || normalizedCode;
+            const groupUpper = String(data.groupType || '').toUpperCase();
+            const statusLower = String(data.status || '').toLowerCase();
+
+            document.getElementById('resDeviceName').textContent = (data.deviceName || 'Thiết bị') + ' (' + deviceCode + ')';
+            document.getElementById('resRoom').textContent = (data.roomName || '') + (data.building ? ' - ' + data.building : '');
+            document.getElementById('resCategory').textContent = data.categoryName || '';
+            document.getElementById('resGroup').textContent = groupUpper === 'FIXED' ? 'Cố định' : 'Luân chuyển';
+            document.getElementById('resSpecs').textContent = data.specifications || 'Chưa cập nhật';
+            document.getElementById('resStatusBadge').textContent = data.status || '';
+
             const quickWrap = document.getElementById('quickReportWrap');
             const quickBtn = document.getElementById('quickReportBtn');
-            if (data.groupType === 'FIXED' && data.status === 'Ready') {
-                quickBtn.dataset.id = data.deviceId;
+            quickBtn.dataset.id = deviceCode;
+            if (groupUpper === 'FIXED' && statusLower === 'ready') {
                 quickWrap.classList.remove('d-none');
             } else {
                 quickWrap.classList.add('d-none');
             }
             card.classList.remove('d-none');
         } catch (err) {
-            errorBox.textContent = 'Lỗi kết nối máy chủ khi tra cứu thiết bị.';
+            errorBox.textContent = 'Lỗi kết nối máy chủ khi tra cứu thiết bị (' + normalizedCode + ').';
             errorBox.classList.remove('d-none');
         }
     }
@@ -363,6 +399,11 @@
     toggleBtn.addEventListener('click', async () => {
         if (isScanning) {
             await stopScanner();
+            return;
+        }
+        if (typeof Html5Qrcode === 'undefined') {
+            statusText.textContent = 'Không tải được thư viện quét QR. Hãy kiểm tra mạng hoặc nhập mã thủ công.';
+            wrapper.classList.remove('d-none');
             return;
         }
         wrapper.classList.remove('d-none');
@@ -383,14 +424,22 @@
             isScanning = true;
             statusText.textContent = 'Hướng camera sau vào mã QR trên thân thiết bị.';
         } catch (err) {
-            statusText.textContent = 'Không thể mở camera (cần HTTPS hoặc quyền camera). Hãy nhập mã thiết bị thủ công.';
+            wrapper.classList.add('d-none');
+            toggleBtn.textContent = 'Mở camera quét QR';
+            errorBox.textContent = 'Không thể mở camera (cần HTTPS hoặc localhost và cấp quyền camera). Hãy nhập mã thiết bị thủ công.';
+            errorBox.classList.remove('d-none');
         }
     });
 
     function selectDeviceForReport(deviceId) {
-        if (!deviceId) return;
-        document.getElementById('reportDeviceId').value = deviceId;
-        new bootstrap.Tab(document.getElementById('tabReportBtn')).show();
+        const cleanId = normalizeQrCode(deviceId);
+        if (!cleanId) return;
+        document.getElementById('reportDeviceId').value = cleanId;
+        const tabBtn = document.getElementById('tabReportBtn');
+        if (tabBtn && window.bootstrap && bootstrap.Tab) {
+            bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+        }
+        document.getElementById('tabReportIncident')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     const aiBox = document.getElementById('aiChatMessages');
@@ -435,6 +484,14 @@
             appendChatLine('Hệ thống', 'Dịch vụ tra cứu hiện đang bận, vui lòng thử lại sau.', false);
         } finally {
             aiSendBtn.disabled = false;
+        }
+    }
+
+    function toggleAiPopup() {
+        const popup = document.getElementById('aiChatPopup');
+        popup.classList.toggle('d-none');
+        if (!popup.classList.contains('d-none')) {
+            document.getElementById('aiQuestionInput').focus();
         }
     }
 
