@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Không có quyền truy cập (403)')}"></head>
+<body>
+
+<main class="auth-wrapper">
+    <section class="clean-card p-4 p-md-5 text-center" style="max-width: 460px;">
+        <div class="badge-clean badge-danger mb-3">HTTP 403 Forbidden</div>
+        <h1 class="clean-title fs-4 mb-2">Không có quyền truy cập</h1>
+        <p class="clean-muted mb-4" style="font-size: 14px;">
+            Tài khoản hiện tại không có quyền truy cập vào chức năng hoặc đường dẫn này.
+        </p>
+        <a th:href="@{${homeUrl}}" class="btn btn-primary-clean px-4 py-2">Về trang chính của bạn</a>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

@@ -1,0 +1,104 @@
+package vn.qnu.edu.thietbiqnu.config;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import vn.qnu.edu.thietbiqnu.entity.User;
+import vn.qnu.edu.thietbiqnu.repository.UserRepository;
+
+/**
+ * Cấu hình Spring Security xác thực phiên HttpOnly, CSRF Token và phân quyền RBAC 04 vai trò (NFR-03).
+ */
+@Configuration
+@EnableWebSecurity
+@RequiredArgsConstructor
+public class SecurityConfig {
+
+    private final UserRepository userRepository;
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    /**
+     * Thiết lập luật phân quyền đường dẫn theo vai trò, trang đăng nhập và trang lỗi 403.
+     */
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/error/**").permitAll()
+                .requestMatchers("/change-password", "/uploads/**").authenticated()
+                .requestMatchers("/sse/**").hasAnyRole("ADMIN", "STOREKEEPER", "TECHNICIAN")
+                .requestMatchers("/admin/**").hasRole("ADMIN")
+                .requestMatchers("/storekeeper/**").hasRole("STOREKEEPER")
+                .requestMatchers("/technician/**").hasRole("TECHNICIAN")
+                .requestMatchers("/user/**").hasRole("USER")
+                .anyRequest().authenticated()
+            )
+            .formLogin(form -> form
+                .loginPage("/login")
+                .loginProcessingUrl("/login")
+                .successHandler(authenticationSuccessHandler())
+                .failureHandler(authenticationFailureHandler())
+                .permitAll()
+            )
+            .logout(logout -> logout
+                .logoutUrl("/logout")
+                .logoutSuccessUrl("/login?logout")
+                .invalidateHttpSession(true)
+                .deleteCookies("JSESSIONID")
+                .permitAll()
+            )
+            .exceptionHandling(ex -> ex
+                .accessDeniedPage("/error/403")
+            );
+
+        return http.build();
+    }
+
+    /**
+     * Điều hướng sau đăng nhập thành công: ép đổi mật khẩu nếu là lần đầu hoặc vào đúng dashboard theo vai trò.
+     */
+    @Bean
+    public AuthenticationSuccessHandler authenticationSuccessHandler() {
+        return (request, response, authentication) -> {
+            User user = userRepository.findByUserCode(authentication.getName()).orElse(null);
+            if (user != null && user.isMustChangePassword()) {
+                response.sendRedirect("/change-password?firstLogin");
+                return;
+            }
+            String role = authentication.getAuthorities().iterator().next().getAuthority();
+            String target = switch (role) {
+                case "ROLE_ADMIN" -> "/admin/dashboard";
+                case "ROLE_STOREKEEPER" -> "/storekeeper/dashboard";
+                case "ROLE_TECHNICIAN" -> "/technician/dashboard";
+                default -> "/user/dashboard";
+            };
+            response.sendRedirect(target);
+        };
+    }
+
+    /**
+     * Phân biệt lỗi khóa hành chính (IsAdminLocked) với lỗi sai thông tin đăng nhập (UC15).
+     */
+    @Bean
+    public AuthenticationFailureHandler authenticationFailureHandler() {
+        return (request, response, exception) -> {
+            if (exception instanceof LockedException) {
+                response.sendRedirect("/login?locked");
+            } else {
+                response.sendRedirect("/login?error");
+            }
+        };
+    }
+}

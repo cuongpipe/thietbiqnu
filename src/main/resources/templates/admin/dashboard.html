@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cổng Ban quản lý (Admin)')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <div class="page-header">
+        <div>
+            <h1 class="page-header-title">Quản trị Hệ thống &amp; Tài sản Phòng học</h1>
+            <p class="page-header-desc" th:text="'Tài khoản quản trị: ' + ${currentUser.fullName} + ' (' + ${currentUser.userCode} + ')'">Admin</p>
+        </div>
+        <span class="badge-clean badge-success" id="adminSseBadge">Đồng bộ trực tuyến</span>
+    </div>
+
+    <div th:if="${param.passwordChanged}" class="alert alert-success py-2 px-3 mb-4" style="font-size: 14px;">
+        Đổi mật khẩu thành công.
+    </div>
+
+    <section th:if="${maintenanceDevices != null and !#lists.isEmpty(maintenanceDevices)}"
+             class="clean-card p-3 p-md-4 mb-4" style="background-color: var(--warning-soft); border-color: #FDE68A;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <span class="fw-semibold" style="color: var(--warning); font-size: 14px;">
+                Đề xuất ngừng sử dụng thiết bị (UC11, BR-08): có <span th:text="${#lists.size(maintenanceDevices)}">0</span> thiết bị ở trạng thái Maintenance
+            </span>
+            <a th:href="@{/admin/devices(status='Maintenance')}" class="btn btn-sm btn-outline-clean">Xem &amp; Xác nhận Disposed</a>
+        </div>
+        <div class="clean-muted" style="font-size: 13.5px;">
+            <span th:each="md, iter : ${maintenanceDevices}">
+                <strong th:text="${md.deviceName}">Thiết bị</strong> (<code th:text="${md.deviceId}">ID</code> - Phòng <span th:text="${md.room.roomName}">A2-301</span>)<span th:if="${!iter.last}">; </span>
+            </span>
+        </div>
+    </section>
+
+    <section class="metrics-grid">
+        <a th:href="@{/admin/devices}" class="clean-card p-4 text-decoration-none d-block">
+            <div class="clean-title fs-6 mb-1">Thiết bị &amp; In tem QR</div>
+            <p class="clean-muted mb-0" style="font-size: 13.5px;">Quản lý danh mục thiết bị, xuất tem QR A4 và duyệt ngừng sử dụng (UC09, UC11).</p>
+        </a>
+        <a th:href="@{/admin/users}" class="clean-card p-4 text-decoration-none d-block">
+            <div class="clean-title fs-6 mb-1">Người dùng &amp; Phân quyền</div>
+            <p class="clean-muted mb-0" style="font-size: 13.5px;">Import danh sách sinh viên/giảng viên từ Excel/CSV, cấp lại mật khẩu (UC12).</p>
+        </a>
+        <a th:href="@{/admin/config}" class="clean-card p-4 text-decoration-none d-block">
+            <div class="clean-title fs-6 mb-1">Ca học &amp; Danh mục</div>
+            <p class="clean-muted mb-0" style="font-size: 13.5px;">Thiết lập khung giờ chốt ca, danh mục phòng học và loại thiết bị (UC13).</p>
+        </a>
+        <a th:href="@{/admin/reports}" class="clean-card p-4 text-decoration-none d-block">
+            <div class="clean-title fs-6 mb-1">Thống kê &amp; AuditLogs</div>
+            <p class="clean-muted mb-0" style="font-size: 13.5px;">Tra cứu nhật ký đối soát hệ thống và xuất báo cáo Excel/PDF (UC14).</p>
+        </a>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    const adminSse = new EventSource('/sse/events');
+    adminSse.addEventListener('incident-update', () => window.location.reload());
+    adminSse.onerror = () => {
+        document.getElementById('adminSseBadge').textContent = 'Đang kết nối lại...';
+    };
+</script>
+</body>
+</html>

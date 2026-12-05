@@ -1,0 +1,151 @@
+package vn.qnu.edu.thietbiqnu.controller;
+
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import vn.qnu.edu.thietbiqnu.entity.Device;
+import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
+import vn.qnu.edu.thietbiqnu.entity.User;
+import vn.qnu.edu.thietbiqnu.service.AuthService;
+import vn.qnu.edu.thietbiqnu.service.BorrowService;
+import vn.qnu.edu.thietbiqnu.service.ConfigService;
+import vn.qnu.edu.thietbiqnu.service.DeviceService;
+import vn.qnu.edu.thietbiqnu.service.GroqAiService;
+import vn.qnu.edu.thietbiqnu.service.IncidentService;
+import vn.qnu.edu.thietbiqnu.service.QrCodeService;
+
+/**
+ * Controller phân hệ Người sử dụng thiết bị (Sinh viên, Giảng viên): tra cứu ẩn danh, QR tài khoản, báo hỏng tại chỗ và Trợ lý AI (UC01, UC02, UC03).
+ */
+@Controller
+@RequestMapping("/user")
+@RequiredArgsConstructor
+public class UserPortalController {
+
+    private final AuthService authService;
+    private final BorrowService borrowService;
+    private final DeviceService deviceService;
+    private final ConfigService configService;
+    private final QrCodeService qrCodeService;
+    private final IncidentService incidentService;
+    private final GroqAiService groqAiService;
+
+    public record AiChatRequest(String question) {
+    }
+
+    /**
+     * Dữ liệu tra cứu thiết bị trả về cho giao diện quét QR, ẩn hoàn toàn thông tin người mượn (BR-14).
+     */
+    public record DeviceLookupResponse(
+            String deviceId,
+            String deviceName,
+            String categoryName,
+            String groupType,
+            String roomName,
+            String building,
+            String specifications,
+            String status
+    ) {
+    }
+
+    /**
+     * Hiển thị cổng tra cứu thiết bị di động, lọc theo phòng học và mã QR tài khoản cá nhân (UC01).
+     */
+    @GetMapping("/dashboard")
+    public String dashboard(Authentication authentication,
+                            @RequestParam(value = "roomId", required = false) Integer roomId,
+                            @RequestParam(value = "q", required = false) String queryCode,
+                            Model model) {
+        User currentUser = authService.getByUserCode(authentication.getName());
+        String accountQrCode = "USR-" + currentUser.getUserCode();
+
+        model.addAttribute("currentUser", currentUser);
+        model.addAttribute("accountQrCode", accountQrCode);
+        model.addAttribute("accountQrBase64", qrCodeService.generateQrBase64(accountQrCode, 220));
+        model.addAttribute("rooms", configService.findAllRooms());
+        model.addAttribute("selectedRoomId", roomId);
+        model.addAttribute("devices", deviceService.findActiveDevicesForLookup(roomId));
+        model.addAttribute("borrowHistory", borrowService.getUserBorrowHistory(currentUser.getUserId()));
+        model.addAttribute("queryCode", queryCode);
+
+        if (queryCode != null && !queryCode.isBlank()) {
+            try {
+                model.addAttribute("scannedDevice", deviceService.findActiveDeviceForLookup(queryCode));
+            } catch (IllegalArgumentException ex) {
+                model.addAttribute("lookupError", ex.getMessage());
+            }
+        }
+        return "user/dashboard";
+    }
+
+    /**
+     * API JSON giải mã nhanh khi camera html5-qrcode nhận diện mã QR thiết bị (NFR-01.1, BR-14).
+     */
+    @GetMapping("/api/devices/lookup")
+    @ResponseBody
+    public ResponseEntity<?> lookupDevice(@RequestParam("code") String code) {
+        try {
+            Device d = deviceService.findActiveDeviceForLookup(code);
+            return ResponseEntity.ok(new DeviceLookupResponse(
+                    d.getDeviceId(),
+                    d.getDeviceName(),
+                    d.getCategory().getCategoryName(),
+                    d.getCategory().getGroupType(),
+                    d.getRoom().getRoomName(),
+                    d.getRoom().getBuilding(),
+                    d.getSpecifications() != null ? d.getSpecifications() : "Chưa cập nhật",
+                    d.getStatus()
+            ));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    /**
+     * Tiếp nhận báo hỏng tại chỗ cho thiết bị cố định kèm ảnh chụp trực tiếp từ camera sau (UC02, BR-10).
+     */
+    @PostMapping("/report-incident")
+    public String reportIncident(Authentication authentication,
+                                 @RequestParam("deviceId") String deviceId,
+                                 @RequestParam("description") String description,
+                                 @RequestParam("photo") MultipartFile photo,
+                                 RedirectAttributes redirectAttributes) {
+        try {
+            IncidentTicket ticket = incidentService.reportFixedDeviceIncident(
+                    deviceId, description, photo, authentication.getName());
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã gửi báo hỏng #INC-" + ticket.getIncidentId() + " cho thiết bị "
+                            + ticket.getDevice().getDeviceId() + ". Kỹ thuật viên đã nhận thông báo.");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/user/dashboard";
+    }
+
+    /**
+     * API hỏi đáp Trợ lý AI Chatbot tra cứu thiết bị và gợi ý phòng trống trong ca (UC03, NFR-01.4).
+     */
+    @PostMapping("/api/ai-chat")
+    @ResponseBody
+    public ResponseEntity<?> askAi(@RequestBody AiChatRequest request) {
+        try {
+            String answer = groqAiService.askAssistant(request != null ? request.question() : "");
+            return ResponseEntity.ok(Map.of("answer", answer));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+    }
+}

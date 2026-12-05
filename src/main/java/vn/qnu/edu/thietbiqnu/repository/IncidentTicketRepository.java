@@ -1,0 +1,32 @@
+package vn.qnu.edu.thietbiqnu.repository;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
+
+/**
+ * Repository truy vấn bảng IncidentTickets phục vụ tiếp nhận báo hỏng và xử lý sự cố (UC02, UC06, UC10).
+ */
+public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, Integer> {
+
+    @Query("SELECT i FROM IncidentTicket i "
+            + "JOIN FETCH i.device d "
+            + "JOIN FETCH d.room "
+            + "JOIN FETCH d.category "
+            + "JOIN FETCH i.reporter "
+            + "LEFT JOIN FETCH i.technician "
+            + "ORDER BY CASE WHEN i.status = 'Pending' THEN 0 ELSE 1 END, i.reportTime DESC")
+    List<IncidentTicket> findAllWithDetails();
+
+    @Query("SELECT i FROM IncidentTicket i "
+            + "JOIN FETCH i.device d "
+            + "JOIN FETCH d.room "
+            + "JOIN FETCH i.reporter "
+            + "WHERE i.incidentId = :incidentId")
+    Optional<IncidentTicket> findByIdWithDetails(@Param("incidentId") Integer incidentId);
+
+    long countByStatus(String status);
+}

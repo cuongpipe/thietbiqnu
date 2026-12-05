@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tra cứu thiết bị & Mã QR tài khoản')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <div class="page-header">
+        <div>
+            <h1 class="page-header-title">Cổng Tra cứu Thiết bị &amp; Mã QR Cá nhân</h1>
+            <p class="page-header-desc">Quét mã QR dán trên thiết bị phòng học, xuất trình mã QR cá nhân khi mượn thiết bị hoặc báo hỏng tại chỗ.</p>
+        </div>
+        <div>
+            <span th:if="${currentUser.borrowLocked}" class="badge-clean badge-danger">Đang khóa quyền mượn (3/3 vi phạm)</span>
+            <span th:if="${!currentUser.borrowLocked}" class="badge-clean badge-success"
+                  th:text="'Quyền mượn hợp lệ (' + ${currentUser.penaltyCount} + '/3 vi phạm)'">Hợp lệ</span>
+        </div>
+    </div>
+
+    <div th:if="${param.passwordChanged}" class="alert alert-success py-2 px-3 mb-4" style="font-size: 14px;">
+        Đổi mật khẩu thành công.
+    </div>
+    <div th:if="${successMessage}" class="alert alert-success py-2 px-3 mb-4" style="font-size: 14px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger py-2 px-3 mb-4" style="font-size: 14px;" th:text="${errorMessage}"></div>
+
+    <!-- Khu vực quét mã QR camera và tìm kiếm -->
+    <section class="clean-card p-4 mb-4">
+        <div class="section-header">
+            <div>
+                <h2 class="clean-title fs-6 mb-0">Tra cứu nhanh thiết bị phòng học</h2>
+                <div class="clean-muted" style="font-size: 13px;">
+                    Quét mã QR trên thân thiết bị hoặc nhập mã định danh. Thông tin người đang mượn được ẩn bảo mật (BR-14).
+                </div>
+            </div>
+            <button type="button" id="toggleScanBtn" class="btn btn-primary-clean btn-sm px-3 py-2">
+                Mở camera quét QR
+            </button>
+        </div>
+
+        <!-- Khung ngắm camera html5-qrcode -->
+        <div id="qrReaderWrapper" class="d-none mb-3 p-3 rounded" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+            <div id="qr-reader" style="max-width: 400px; margin: 0 auto;"></div>
+            <div id="qrStatusText" class="text-center clean-muted mt-2" style="font-size: 13px;">
+                Hướng camera sau vào mã QR trên thân thiết bị.
+            </div>
+        </div>
+
+        <!-- Thẻ <search> chuẩn HTML 2026 -->
+        <search>
+            <form th:action="@{/user/dashboard}" method="get" class="row g-2">
+                <div class="col-12 col-md-5">
+                    <input type="text" name="q" class="form-control" th:value="${queryCode}" placeholder="Nhập mã thiết bị (vd: DEV-PRJ-002)...">
+                </div>
+                <div class="col-12 col-md-4">
+                    <select name="roomId" class="form-select">
+                        <option value="">Tất cả phòng học</option>
+                        <option th:each="r : ${rooms}"
+                                th:value="${r.roomId}"
+                                th:selected="${selectedRoomId != null and selectedRoomId == r.roomId}"
+                                th:text="${r.roomName + ' (' + r.building + ')'}">A2-301</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-3 d-grid">
+                    <button type="submit" class="btn btn-outline-clean">Tra cứu / Lọc</button>
+                </div>
+            </form>
+        </search>
+
+        <div id="lookupErrorBox" class="alert alert-danger py-2 px-3 mt-3 mb-0" style="font-size: 14px;"
+             th:classappend="${lookupError == null} ? ' d-none' : ''"
+             th:text="${lookupError}">
+            Không tìm thấy thiết bị.
+        </div>
+
+        <div id="scannedDeviceCard" class="mt-3 p-3 rounded"
+             style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);"
+             th:classappend="${scannedDevice == null} ? ' d-none' : ''">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <span class="clean-muted text-uppercase fw-semibold" style="font-size: 12px;">Kết quả tra cứu thiết bị</span>
+                <span id="resStatusBadge" class="badge-clean badge-accent"
+                      th:text="${scannedDevice != null ? scannedDevice.status : ''}">Ready</span>
+            </div>
+            <h3 id="resDeviceName" class="clean-title fs-6 mb-1"
+                th:text="${scannedDevice != null ? scannedDevice.deviceName + ' (' + scannedDevice.deviceId + ')' : ''}">
+                Thiết bị
+            </h3>
+            <p class="clean-muted mb-1" style="font-size: 14px;">
+                Vị trí: <strong id="resRoom" th:text="${scannedDevice != null ? scannedDevice.room.roomName + ' - ' + scannedDevice.room.building : ''}">A2-301</strong>
+                &middot; Phân loại: <span id="resCategory" th:text="${scannedDevice != null ? scannedDevice.category.categoryName : ''}">Máy chiếu</span>
+                (<span id="resGroup" th:text="${scannedDevice != null ? (scannedDevice.category.groupType == 'FIXED' ? 'Cố định' : 'Luân chuyển') : ''}">Cố định</span>)
+            </p>
+            <p class="clean-muted mb-0" style="font-size: 13.5px;">
+                Cấu hình: <span id="resSpecs" th:text="${scannedDevice != null and scannedDevice.specifications != null ? scannedDevice.specifications : 'Chưa cập nhật'}">Full HD</span>
+            </p>
+            <div class="mt-3" id="quickReportWrap"
+                 th:classappend="${scannedDevice != null and scannedDevice.category.groupType == 'FIXED' and scannedDevice.status == 'Ready'} ? '' : ' d-none'">
+                <button type="button" id="quickReportBtn" class="btn btn-sm btn-outline-danger"
+                        th:attr="data-id=${scannedDevice != null ? scannedDevice.deviceId : ''}"
+                        onclick="selectDeviceForReport(this.dataset.id)">
+                    Báo hỏng thiết bị này (UC02)
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4 tab chức năng chính -->
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabAccountQr" type="button" role="tab">
+                Mã QR Tài khoản
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tabReportBtn" data-bs-toggle="tab" data-bs-target="#tabReportIncident" type="button" role="tab">
+                Báo hỏng tại chỗ (UC02)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDeviceList" type="button" role="tab">
+                Danh sách thiết bị (<span th:text="${#lists.size(devices)}">0</span>)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAiAssistant" type="button" role="tab">
+                Tra cứu phòng trống
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Tab 1: Mã QR tài khoản cố định & Lịch sử mượn trả -->
+        <div class="tab-pane fade show active" id="tabAccountQr" role="tabpanel">
+            <section class="clean-card p-4">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-md-auto text-center">
+                        <img th:src="${accountQrBase64}" alt="Mã QR tài khoản" class="p-2 bg-white rounded" style="width: 176px; height: 176px; border: 1px solid var(--border-color);">
+                    </div>
+                    <div class="col-12 col-md">
+                        <h2 class="clean-title fs-5 mb-1" th:text="${currentUser.fullName}">Sinh viên</h2>
+                        <p class="clean-muted mb-2" style="font-size: 14px;">
+                            Mã QR định danh: <code th:text="${accountQrCode}">USR-4651050032</code>
+                            &middot; Đối tượng: <span th:text="${currentUser.userType != null ? currentUser.userType : 'User'}">Student</span>
+                        </p>
+                        <p class="clean-muted mb-0" style="font-size: 13.5px;">
+                            Xuất trình mã QR này cho Cán bộ quản lý thiết bị tại Phòng trực khi mượn thiết bị luân chuyển theo ca học.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-top" style="border-color: var(--border-color) !important;">
+                    <h3 class="clean-title fs-6 mb-3">Lịch sử mượn thiết bị cá nhân</h3>
+                    <div class="table-scroll">
+                        <table class="table table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="col-nowrap">Phiếu</th>
+                                    <th scope="col">Thiết bị &amp; Phòng</th>
+                                    <th scope="col" class="col-nowrap">Ca &amp; Hạn trả</th>
+                                    <th scope="col" class="col-nowrap">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${#lists.isEmpty(borrowHistory)}">
+                                    <td colspan="4" class="text-center clean-muted py-4">Chưa phát sinh lượt mượn nào.</td>
+                                </tr>
+                                <tr th:each="t : ${borrowHistory}">
+                                    <td class="col-nowrap mono-data" th:text="'#' + ${t.ticketId}">#1</td>
+                                    <td>
+                                        <span class="fw-medium" th:text="${t.device.deviceName}">Micro</span>
+                                        (<code th:text="${t.device.deviceId}">DEV-MIC-01</code>) &middot;
+                                        <span th:text="${t.room.roomName}">A2-301</span>
+                                    </td>
+                                    <td class="col-nowrap">
+                                        <span th:text="${t.shift.shiftName}">Ca Sáng</span> &middot;
+                                        <time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM HH:mm')}">11:50</time>
+                                    </td>
+                                    <td class="col-nowrap">
+                                        <span class="badge-clean"
+                                              th:classappend="${t.status == 'Overdue'} ? ' badge-danger' : (${t.status == 'Borrowing'} ? ' badge-accent' : '')"
+                                              th:text="${t.status}">Borrowing</span>
+                                        <span class="clean-muted ms-1" th:if="${t.notes != null}" th:text="${t.notes}"></span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Tab 2: Báo hỏng tại chỗ -->
+        <div class="tab-pane fade" id="tabReportIncident" role="tabpanel">
+            <section class="clean-card p-4">
+                <div class="section-header">
+                    <div>
+                        <h2 class="clean-title fs-6 mb-0">Báo cáo sự cố thiết bị cố định tại phòng học</h2>
+                        <div class="clean-muted" style="font-size: 13px;">
+                            Áp dụng cho thiết bị cố định (TV, Máy chiếu, PC Lab...) đang ở trạng thái Ready. Thiết bị luân chuyển bị hỏng vui lòng mang trực tiếp ra Phòng trực.
+                        </div>
+                    </div>
+                </div>
+                <form th:action="@{/user/report-incident}" method="post" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="reportDeviceId" class="form-label fw-medium" style="font-size: 14px;">Mã thiết bị cố định</label>
+                        <input type="text" id="reportDeviceId" name="deviceId" class="form-control" placeholder="Quét QR hoặc nhập mã (vd: DEV-PRJ-002)" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="reportDesc" class="form-label fw-medium" style="font-size: 14px;">Mô tả chi tiết lỗi (tối thiểu 10 ký tự)</label>
+                        <textarea id="reportDesc" name="description" class="form-control" rows="3" minlength="10" placeholder="Ví dụ: Máy chiếu mất tín hiệu HDMI, màn hình bị nhòe đỏ..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium" style="font-size: 14px;">Ảnh chụp minh chứng trực tiếp từ camera sau (BR-10)</label>
+                        <input type="file" id="reportPhotoInput" name="photo" class="d-none" accept="image/*">
+                        <div class="p-3 rounded" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                <button type="button" id="startReportCamBtn" class="btn btn-sm btn-outline-clean px-3">Mở camera sau</button>
+                                <button type="button" id="captureReportCamBtn" class="btn btn-sm btn-primary-clean px-3 d-none">Chụp ảnh</button>
+                                <button type="button" id="retakeReportCamBtn" class="btn btn-sm btn-outline-clean px-3 d-none">Chụp lại</button>
+                            </div>
+                            <video id="reportCamVideo" class="w-100 rounded d-none" style="max-height: 260px; background: #000;" autoplay playsinline muted></video>
+                            <img id="reportCamPreview" class="w-100 rounded d-none" style="max-height: 260px; object-fit: contain;" alt="Ảnh đã chụp">
+                            <div id="reportCamStatus" class="clean-muted mt-1" style="font-size: 12.5px;">
+                                Bắt buộc chụp trực tiếp từ camera sau (không cho chọn ảnh từ thư viện).
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" id="submitReportBtn" class="btn btn-danger px-4 py-2">Gửi báo hỏng</button>
+                </form>
+            </section>
+        </div>
+
+        <!-- Tab 3: Danh sách thiết bị -->
+        <div class="tab-pane fade" id="tabDeviceList" role="tabpanel">
+            <section class="clean-card p-4">
+                <div class="table-scroll">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="col-nowrap">Mã thiết bị</th>
+                                <th scope="col">Tên thiết bị</th>
+                                <th scope="col" class="col-nowrap">Phòng</th>
+                                <th scope="col" class="col-nowrap">Nhóm</th>
+                                <th scope="col">Cấu hình</th>
+                                <th scope="col" class="col-nowrap">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${#lists.isEmpty(devices)}">
+                                <td colspan="6" class="text-center clean-muted py-4">Không có thiết bị phù hợp với bộ lọc.</td>
+                            </tr>
+                            <tr th:each="d : ${devices}">
+                                <td class="col-nowrap"><code th:text="${d.deviceId}">DEV-PRJ-002</code></td>
+                                <td>
+                                    <div class="fw-medium" th:text="${d.deviceName}">Máy chiếu</div>
+                                    <div class="clean-muted" style="font-size: 12px;" th:text="${d.category.categoryName}">Máy chiếu</div>
+                                </td>
+                                <td class="col-nowrap" th:text="${d.room.roomName + ' (' + d.room.building + ')'}">A2-301</td>
+                                <td class="col-nowrap">
+                                    <span class="badge-clean"
+                                          th:text="${d.category.groupType == 'FIXED' ? 'Cố định' : 'Luân chuyển'}">Cố định</span>
+                                </td>
+                                <td class="clean-muted" style="font-size: 13px;" th:text="${d.specifications != null ? d.specifications : '-'}">Specs</td>
+                                <td class="col-nowrap">
+                                    <span class="badge-clean"
+                                          th:classappend="${d.status == 'Ready'} ? ' badge-success' : (${d.status == 'UnderInspection' or d.status == 'Maintenance'} ? ' badge-warning' : '')"
+                                          th:text="${d.status}">Ready</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- Tab 4: Tra cứu phòng trống qua trợ lý hệ thống (UC03) -->
+        <div class="tab-pane fade" id="tabAiAssistant" role="tabpanel">
+            <section class="clean-card p-4">
+                <div class="section-header">
+                    <div>
+                        <h2 class="clean-title fs-6 mb-0">Hỏi đáp tình trạng thiết bị &amp; Phòng học trống (UC03)</h2>
+                        <div class="clean-muted" style="font-size: 12.5px;">Truy vấn trực tiếp dữ liệu phòng học và thiết bị theo ca hiện tại.</div>
+                    </div>
+                </div>
+
+                <div id="aiChatMessages" class="p-3 rounded mb-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color); height: 280px; overflow-y: auto; font-size: 14px;">
+                    <div class="mb-2">
+                        <span class="badge-clean badge-accent me-1">Hệ thống</span>
+                        Nhập câu hỏi về cấu hình, trạng thái thiết bị hoặc danh sách phòng học chưa có lượt mượn trong ca hiện tại.
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button type="button" class="btn btn-sm btn-outline-clean" onclick="sendQuickAi('Gợi ý phòng học chưa có lượt mượn trong ca hiện tại?')">
+                        Gợi ý phòng rảnh ca hiện tại
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-clean" onclick="sendQuickAi('Máy chiếu phòng A2-301 cấu hình và trạng thái thế nào?')">
+                        Tra cấu hình máy chiếu A2-301
+                    </button>
+                </div>
+
+                <div class="input-group">
+                    <input type="text" id="aiQuestionInput" class="form-control" placeholder="Nhập câu hỏi tra cứu thiết bị hoặc phòng trống...">
+                    <button type="button" id="aiSendBtn" class="btn btn-primary-clean px-4">Gửi</button>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+    const toggleBtn = document.getElementById('toggleScanBtn');
+    const wrapper = document.getElementById('qrReaderWrapper');
+    const statusText = document.getElementById('qrStatusText');
+    const errorBox = document.getElementById('lookupErrorBox');
+    const card = document.getElementById('scannedDeviceCard');
+    let qrScanner = null;
+    let isScanning = false;
+
+    async function stopScanner() {
+        if (qrScanner && isScanning) {
+            try { await qrScanner.stop(); } catch (e) {}
+            isScanning = false;
+        }
+        wrapper.classList.add('d-none');
+        toggleBtn.textContent = 'Mở camera quét QR';
+    }
+
+    async function lookupByQrCode(code) {
+        try {
+            const resp = await fetch('/user/api/devices/lookup?code=' + encodeURIComponent(code));
+            const data = await resp.json();
+            if (!resp.ok) {
+                card.classList.add('d-none');
+                errorBox.textContent = data.error || 'Không tìm thấy thiết bị hợp lệ trong danh mục quản lý.';
+                errorBox.classList.remove('d-none');
+                return;
+            }
+            errorBox.classList.add('d-none');
+            document.getElementById('resDeviceName').textContent = data.deviceName + ' (' + data.deviceId + ')';
+            document.getElementById('resRoom').textContent = data.roomName + ' - ' + data.building;
+            document.getElementById('resCategory').textContent = data.categoryName;
+            document.getElementById('resGroup').textContent = data.groupType === 'FIXED' ? 'Cố định' : 'Luân chuyển';
+            document.getElementById('resSpecs').textContent = data.specifications;
+            document.getElementById('resStatusBadge').textContent = data.status;
+            const quickWrap = document.getElementById('quickReportWrap');
+            const quickBtn = document.getElementById('quickReportBtn');
+            if (data.groupType === 'FIXED' && data.status === 'Ready') {
+                quickBtn.dataset.id = data.deviceId;
+                quickWrap.classList.remove('d-none');
+            } else {
+                quickWrap.classList.add('d-none');
+            }
+            card.classList.remove('d-none');
+        } catch (err) {
+            errorBox.textContent = 'Lỗi kết nối máy chủ khi tra cứu thiết bị.';
+            errorBox.classList.remove('d-none');
+        }
+    }
+
+    toggleBtn.addEventListener('click', async () => {
+        if (isScanning) {
+            await stopScanner();
+            return;
+        }
+        wrapper.classList.remove('d-none');
+        toggleBtn.textContent = 'Tắt camera';
+        statusText.textContent = 'Đang khởi động camera...';
+        if (!qrScanner) {
+            qrScanner = new Html5Qrcode('qr-reader');
+        }
+        try {
+            await qrScanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                async (decodedText) => {
+                    await stopScanner();
+                    await lookupByQrCode(decodedText);
+                }
+            );
+            isScanning = true;
+            statusText.textContent = 'Hướng camera sau vào mã QR trên thân thiết bị.';
+        } catch (err) {
+            statusText.textContent = 'Không thể mở camera (cần HTTPS hoặc quyền camera). Hãy nhập mã thiết bị thủ công.';
+        }
+    });
+
+    function selectDeviceForReport(deviceId) {
+        if (!deviceId) return;
+        document.getElementById('reportDeviceId').value = deviceId;
+        new bootstrap.Tab(document.getElementById('tabReportBtn')).show();
+    }
+
+    const aiBox = document.getElementById('aiChatMessages');
+    const aiInput = document.getElementById('aiQuestionInput');
+    const aiSendBtn = document.getElementById('aiSendBtn');
+
+    function appendChatLine(sender, text, isUser) {
+        const div = document.createElement('div');
+        div.className = 'mb-2 p-2 rounded ' + (isUser ? 'bg-white border' : '');
+        const badge = document.createElement('span');
+        badge.className = 'badge-clean me-2 ' + (isUser ? '' : 'badge-accent');
+        badge.textContent = sender;
+        const span = document.createElement('span');
+        span.style.whiteSpace = 'pre-wrap';
+        span.textContent = text;
+        div.appendChild(badge);
+        div.appendChild(span);
+        aiBox.appendChild(div);
+        aiBox.scrollTop = aiBox.scrollHeight;
+    }
+
+    async function sendAiQuestion(question) {
+        const q = (question || '').trim();
+        if (!q) return;
+        appendChatLine('Bạn', q, true);
+        aiInput.value = '';
+        aiSendBtn.disabled = true;
+        try {
+            const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+            const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+            const headers = { 'Content-Type': 'application/json' };
+            if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+            const resp = await fetch('/user/api/ai-chat', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ question: q })
+            });
+            const data = await resp.json();
+            appendChatLine('Hệ thống', data.answer || data.error || 'Dịch vụ tra cứu hiện đang bận.', false);
+        } catch (err) {
+            appendChatLine('Hệ thống', 'Dịch vụ tra cứu hiện đang bận, vui lòng thử lại sau.', false);
+        } finally {
+            aiSendBtn.disabled = false;
+        }
+    }
+
+    function sendQuickAi(text) {
+        sendAiQuestion(text);
+    }
+
+    aiSendBtn.addEventListener('click', () => sendAiQuestion(aiInput.value));
+    aiInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            sendAiQuestion(aiInput.value);
+        }
+    });
+
+    let reportStream = null;
+    const reportVideo = document.getElementById('reportCamVideo');
+    const reportPreview = document.getElementById('reportCamPreview');
+    const reportStatus = document.getElementById('reportCamStatus');
+    const reportFileInput = document.getElementById('reportPhotoInput');
+    const startReportCamBtn = document.getElementById('startReportCamBtn');
+    const captureReportCamBtn = document.getElementById('captureReportCamBtn');
+    const retakeReportCamBtn = document.getElementById('retakeReportCamBtn');
+
+    function stopReportCam() {
+        if (reportStream) {
+            reportStream.getTracks().forEach(t => t.stop());
+            reportStream = null;
+        }
+        reportVideo.classList.add('d-none');
+    }
+
+    async function startReportCam() {
+        try {
+            reportStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            reportVideo.srcObject = reportStream;
+            reportVideo.classList.remove('d-none');
+            reportPreview.classList.add('d-none');
+            captureReportCamBtn.classList.remove('d-none');
+            retakeReportCamBtn.classList.add('d-none');
+            reportStatus.textContent = 'Camera đang bật. Bấm "Chụp ảnh" để lấy ảnh minh chứng.';
+        } catch (err) {
+            reportStatus.textContent = 'Không thể truy cập camera (cần HTTPS và cấp quyền camera).';
+        }
+    }
+
+    startReportCamBtn.addEventListener('click', startReportCam);
+    retakeReportCamBtn.addEventListener('click', startReportCam);
+
+    captureReportCamBtn.addEventListener('click', () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = reportVideo.videoWidth || 1280;
+        canvas.height = reportVideo.videoHeight || 720;
+        canvas.getContext('2d').drawImage(reportVideo, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+            if (!blob) return;
+            const file = new File([blob], 'camera-incident.jpg', { type: 'image/jpeg' });
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            reportFileInput.files = dt.files;
+
+            reportPreview.src = URL.createObjectURL(blob);
+            reportPreview.classList.remove('d-none');
+            captureReportCamBtn.classList.add('d-none');
+            retakeReportCamBtn.classList.remove('d-none');
+            stopReportCam();
+            reportStatus.textContent = 'Đã chụp ảnh minh chứng từ camera.';
+        }, 'image/jpeg', 0.9);
+    });
+
+    reportFileInput.closest('form').addEventListener('submit', (e) => {
+        if (!reportFileInput.files || reportFileInput.files.length === 0) {
+            e.preventDefault();
+            reportStatus.textContent = 'Vui lòng mở camera và chụp ảnh minh chứng trước khi gửi.';
+        }
+    });
+</script>
+</body>
+</html>

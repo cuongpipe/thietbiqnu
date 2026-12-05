@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cấu hình ca học & Danh mục')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <div class="page-header">
+        <div>
+            <h1 class="page-header-title">Cấu hình Ca học &amp; Danh mục Cơ sở</h1>
+            <p class="page-header-desc">Thiết lập khung giờ ca học (mốc chốt hạn trả thiết bị luân chuyển), danh mục phòng học và nhóm thiết bị.</p>
+        </div>
+        <button type="button" class="btn btn-primary-clean btn-sm px-3 py-2" onclick="openShiftDialog()">Thêm ca học</button>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success py-2 px-3 mb-3" style="font-size: 14px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 14px;" th:text="${errorMessage}"></div>
+
+    <!-- Khối 1: Cấu hình Ca học -->
+    <section class="clean-card p-4 mb-4">
+        <div class="section-header">
+            <h2 class="clean-title fs-6 mb-0">Khung giờ Ca học &amp; Mốc chốt ca</h2>
+        </div>
+
+        <div class="table-scroll">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Tên ca học</th>
+                        <th scope="col" class="col-nowrap">Giờ bắt đầu</th>
+                        <th scope="col" class="col-nowrap">Giờ kết thúc (Mốc chốt ca)</th>
+                        <th scope="col" class="text-end col-nowrap">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="s : ${shifts}">
+                        <td class="fw-medium" th:text="${s.shiftName}">Ca Sáng</td>
+                        <td class="col-nowrap"><time class="mono-data" th:text="${s.startTime}">06:00</time></td>
+                        <td class="col-nowrap"><span class="badge-clean badge-accent"><time class="mono-data" th:text="${s.endTime}">11:50</time></span></td>
+                        <td class="text-end col-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-clean"
+                                    th:attr="data-id=${s.shiftId},data-name=${s.shiftName},data-start=${s.startTime},data-end=${s.endTime}"
+                                    onclick="openShiftDialog(this)">
+                                Điều chỉnh giờ
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <!-- Khối 2: Danh mục Phòng học -->
+        <div class="col-12 col-lg-6">
+            <section class="clean-card p-4 h-100">
+                <div class="section-header">
+                    <h2 class="clean-title fs-6 mb-0">Danh mục Phòng học</h2>
+                    <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="openRoomDialog()">Thêm phòng</button>
+                </div>
+                <div class="table-scroll">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Phòng</th>
+                                <th>Tòa nhà</th>
+                                <th>Loại</th>
+                                <th class="text-end">Sửa</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="r : ${rooms}">
+                                <td class="fw-medium" th:text="${r.roomName}">A2-301</td>
+                                <td th:text="${r.building}">Nhà A2</td>
+                                <td th:text="${r.roomType}">Lý thuyết</td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-clean"
+                                            th:attr="data-id=${r.roomId},data-name=${r.roomName},data-building=${r.building},data-type=${r.roomType}"
+                                            onclick="openRoomDialog(this)">Sửa</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- Khối 3: Danh mục Loại thiết bị -->
+        <div class="col-12 col-lg-6">
+            <section class="clean-card p-4 h-100">
+                <div class="section-header">
+                    <h2 class="clean-title fs-6 mb-0">Danh mục Loại thiết bị</h2>
+                    <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="openCategoryDialog()">Thêm loại</button>
+                </div>
+                <div class="table-scroll">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Tên loại thiết bị</th>
+                                <th>Nhóm quản lý</th>
+                                <th class="text-end">Sửa</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="c : ${categories}">
+                                <td class="fw-medium" th:text="${c.categoryName}">Máy chiếu</td>
+                                <td>
+                                    <span class="badge-clean"
+                                          th:classappend="${c.groupType == 'ROTATING'} ? ' badge-accent' : ''"
+                                          th:text="${c.groupType == 'FIXED' ? 'Cố định (FIXED)' : 'Luân chuyển (ROTATING)'}">FIXED</span>
+                                </td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-clean"
+                                            th:attr="data-id=${c.categoryId},data-name=${c.categoryName},data-group=${c.groupType}"
+                                            onclick="openCategoryDialog(this)">Sửa</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<!-- Hộp thoại <dialog> Ca học -->
+<dialog id="shiftDialog" class="native-dialog">
+    <form th:action="@{/admin/config/shifts}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Cấu hình ca học</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('shiftDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <input type="hidden" name="shiftId" id="shiftIdField">
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Tên ca học</label>
+                <input type="text" name="shiftName" id="shiftNameField" class="form-control" required>
+            </div>
+            <div class="row g-2">
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Giờ bắt đầu</label>
+                    <input type="time" name="startTime" id="shiftStartField" class="form-control" required>
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Giờ kết thúc</label>
+                    <input type="time" name="endTime" id="shiftEndField" class="form-control" required>
+                </div>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('shiftDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Lưu ca học</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Hộp thoại <dialog> Phòng học -->
+<dialog id="roomDialog" class="native-dialog">
+    <form th:action="@{/admin/config/rooms}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Thông tin phòng học</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('roomDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <input type="hidden" name="roomId" id="roomIdField">
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Tên phòng</label>
+                <input type="text" name="roomName" id="roomNameField" class="form-control" placeholder="Ví dụ: A2-305" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Tòa nhà</label>
+                <input type="text" name="building" id="roomBuildingField" class="form-control" placeholder="Ví dụ: Nhà A2" required>
+            </div>
+            <div class="mb-0">
+                <label class="form-label fw-medium" style="font-size: 14px;">Loại phòng</label>
+                <input type="text" name="roomType" id="roomTypeField" class="form-control" placeholder="Lý thuyết / Phòng Lab / Kho trực" required>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('roomDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Lưu phòng</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Hộp thoại <dialog> Loại thiết bị -->
+<dialog id="categoryDialog" class="native-dialog">
+    <form th:action="@{/admin/config/categories}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Thông tin loại thiết bị</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('categoryDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <input type="hidden" name="categoryId" id="catIdField">
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Tên loại thiết bị</label>
+                <input type="text" name="categoryName" id="catNameField" class="form-control" required>
+            </div>
+            <div class="mb-0">
+                <label class="form-label fw-medium" style="font-size: 14px;">Nhóm quản lý</label>
+                <select name="groupType" id="catGroupField" class="form-select" required>
+                    <option value="FIXED">Cố định tại phòng (FIXED)</option>
+                    <option value="ROTATING">Luân chuyển theo ca (ROTATING)</option>
+                </select>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('categoryDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Lưu loại thiết bị</button>
+        </div>
+    </form>
+</dialog>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    function openShiftDialog(btn) {
+        document.getElementById('shiftIdField').value = btn ? btn.dataset.id : '';
+        document.getElementById('shiftNameField').value = btn ? btn.dataset.name : '';
+        document.getElementById('shiftStartField').value = btn ? btn.dataset.start.substring(0, 5) : '';
+        document.getElementById('shiftEndField').value = btn ? btn.dataset.end.substring(0, 5) : '';
+        document.getElementById('shiftDialog').showModal();
+    }
+
+    function openRoomDialog(btn) {
+        document.getElementById('roomIdField').value = btn ? btn.dataset.id : '';
+        document.getElementById('roomNameField').value = btn ? btn.dataset.name : '';
+        document.getElementById('roomBuildingField').value = btn ? btn.dataset.building : '';
+        document.getElementById('roomTypeField').value = btn ? btn.dataset.type : '';
+        document.getElementById('roomDialog').showModal();
+    }
+
+    function openCategoryDialog(btn) {
+        document.getElementById('catIdField').value = btn ? btn.dataset.id : '';
+        document.getElementById('catNameField').value = btn ? btn.dataset.name : '';
+        document.getElementById('catGroupField').value = btn ? btn.dataset.group : 'FIXED';
+        document.getElementById('categoryDialog').showModal();
+    }
+</script>
+</body>
+</html>

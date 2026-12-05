@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Thống kê, AuditLogs & Xuất báo cáo')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <div class="page-header">
+        <div>
+            <h1 class="page-header-title">Thống kê Khai thác &amp; Nhật ký Đối soát</h1>
+            <p class="page-header-desc">Theo dõi tần suất sử dụng thiết bị theo phòng học, tra cứu AuditLogs và xuất báo cáo Excel/PDF (UC14).</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/admin/reports/excel(fromDate=${fromDate},toDate=${toDate})}" class="btn btn-outline-clean btn-sm px-3 py-2">
+                Xuất Excel (.xlsx)
+            </a>
+            <a th:href="@{/admin/reports/pdf}" class="btn btn-primary-clean btn-sm px-3 py-2">
+                Xuất Biên bản PDF
+            </a>
+        </div>
+    </div>
+
+    <section class="metrics-grid mb-4">
+        <div class="clean-card p-3">
+            <div class="clean-muted" style="font-size: 13px;">Thiết bị đang quản lý</div>
+            <div class="metric-value fs-4 mt-1" th:text="${stats.totalManagedDevices}">0</div>
+        </div>
+        <div class="clean-card p-3">
+            <div class="clean-muted" style="font-size: 13px;">Thiết bị sẵn sàng (Ready)</div>
+            <div class="metric-value fs-4 mt-1" style="color: var(--success);"
+                 th:text="${stats.readyDevices + ' (' + stats.readyRatePercent + '%)'}">0</div>
+        </div>
+        <div class="clean-card p-3">
+            <div class="clean-muted" style="font-size: 13px;">Tổng lượt mượn / Trễ hạn</div>
+            <div class="metric-value fs-4 mt-1" style="color: var(--warning);"
+                 th:text="${stats.totalBorrows + ' / ' + stats.lateBorrows}">0 / 0</div>
+        </div>
+        <div class="clean-card p-3">
+            <div class="clean-muted" style="font-size: 13px;">Maintenance / Disposed</div>
+            <div class="metric-value fs-4 mt-1" style="color: var(--danger);"
+                 th:text="${stats.maintenanceDevices + ' / ' + stats.disposedDevices}">0 / 0</div>
+        </div>
+    </section>
+
+    <section class="clean-card p-4 mb-4">
+        <div class="section-header">
+            <h2 class="clean-title fs-6 mb-0">Tần suất sử dụng thiết bị theo phòng học</h2>
+        </div>
+
+        <div th:if="${#lists.isEmpty(stats.roomUsage)}" class="clean-muted" style="font-size: 13.5px;">
+            Chưa có dữ liệu lượt mượn để thống kê tần suất theo phòng.
+        </div>
+        <div th:each="ru : ${stats.roomUsage}" class="mb-3">
+            <div class="d-flex justify-content-between mb-1" style="font-size: 13.5px;">
+                <span class="fw-medium" th:text="'Phòng ' + ${ru.roomName}">A2-301</span>
+                <span class="clean-muted mono-data" th:text="${ru.borrowCount + ' lượt'}">0 lượt</span>
+            </div>
+            <div class="progress" style="height: 8px; background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                <div class="progress-bar" role="progressbar" th:style="'width:' + ${ru.percent} + '%; background-color: var(--accent);'"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="clean-card p-4">
+        <div class="section-header">
+            <h2 class="clean-title fs-6 mb-0">Nhật ký hệ thống tra cứu đối soát (AuditLogs)</h2>
+        </div>
+
+        <search>
+            <form th:action="@{/admin/reports}" method="get" class="row g-2 mb-3">
+                <div class="col-12 col-md-5">
+                    <input type="text" name="keyword" class="form-control form-control-sm" th:value="${keyword}"
+                           placeholder="Tìm theo Mã SV, Mã thiết bị hoặc Hành động...">
+                </div>
+                <div class="col-6 col-md-2">
+                    <input type="date" name="fromDate" class="form-control form-control-sm" th:value="${fromDate}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <input type="date" name="toDate" class="form-control form-control-sm" th:value="${toDate}">
+                </div>
+                <div class="col-12 col-md-3 d-grid">
+                    <button type="submit" class="btn btn-outline-clean btn-sm">Tra cứu AuditLog</button>
+                </div>
+            </form>
+        </search>
+
+        <div class="table-scroll">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col" class="col-nowrap">Log ID</th>
+                        <th scope="col" class="col-nowrap">Thời gian</th>
+                        <th scope="col" class="col-nowrap">Tài khoản thao tác</th>
+                        <th scope="col" class="col-nowrap">Hành động</th>
+                        <th scope="col">Chi tiết lịch sử đối soát</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(auditLogs)}">
+                        <td colspan="5" class="text-center clean-muted py-4">Không có dữ liệu thống kê hoặc nhật ký phù hợp.</td>
+                    </tr>
+                    <tr th:each="log : ${auditLogs}">
+                        <td class="col-nowrap mono-data" th:text="'#LOG-' + ${log.logId}">#LOG-1</td>
+                        <td class="col-nowrap"><time class="mono-data" th:text="${#temporals.format(log.timestamp, 'dd/MM/yyyy HH:mm:ss')}">12/05 11:50</time></td>
+                        <td class="col-nowrap">
+                            <span th:if="${log.user != null}" th:text="${log.user.fullName + ' (' + log.user.userCode + ')'}">User</span>
+                            <span th:if="${log.user == null}" class="badge-clean badge-warning">SYSTEM_AUTO (@Scheduled)</span>
+                        </td>
+                        <td class="col-nowrap"><code th:text="${log.action}">ACTION</code></td>
+                        <td th:text="${log.details}">Chi tiết</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

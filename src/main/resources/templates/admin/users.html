@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Quản lý người dùng & Import')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <div class="page-header">
+        <div>
+            <h1 class="page-header-title">Quản lý Tài khoản Người dùng</h1>
+            <p class="page-header-desc">Import danh sách Sinh viên/Giảng viên, tạo tài khoản nhân sự, đặt lại mật khẩu và tạm khóa hành chính.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary-clean btn-sm px-3 py-2" onclick="document.getElementById('createUserDialog').showModal()">
+                Tạo tài khoản
+            </button>
+            <button type="button" class="btn btn-outline-clean btn-sm px-3 py-2" onclick="document.getElementById('importUserDialog').showModal()">
+                Import Excel / CSV
+            </button>
+        </div>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success py-2 px-3 mb-3" style="font-size: 14px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 14px;" th:text="${errorMessage}"></div>
+
+    <div th:if="${importErrors != null and !#lists.isEmpty(importErrors)}" class="alert alert-warning py-2 px-3 mb-3" style="font-size: 13.5px;">
+        <div class="fw-semibold mb-1">Các dòng bỏ qua khi import:</div>
+        <ul class="mb-0 ps-3">
+            <li th:each="err : ${importErrors}" th:text="${err}">Lỗi dòng</li>
+        </ul>
+    </div>
+
+    <section class="clean-card p-3 mb-4">
+        <search>
+            <form th:action="@{/admin/users}" method="get" class="row g-2">
+                <div class="col-12 col-md-6">
+                    <input type="text" name="keyword" class="form-control form-control-sm" th:value="${keyword}" placeholder="Tìm theo mã tài khoản, họ tên hoặc email...">
+                </div>
+                <div class="col-12 col-md-4">
+                    <select name="role" class="form-select form-select-sm">
+                        <option value="">Tất cả vai trò</option>
+                        <option th:each="r : ${roles}" th:value="${r.roleName}"
+                                th:selected="${selectedRole != null and selectedRole == r.roleName}"
+                                th:text="${r.roleName}">USER</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-outline-clean btn-sm">Tìm kiếm</button>
+                </div>
+            </form>
+        </search>
+    </section>
+
+    <section class="clean-card p-4">
+        <div class="table-scroll">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col" class="col-nowrap">Mã TK</th>
+                        <th scope="col">Họ tên &amp; Email</th>
+                        <th scope="col" class="col-nowrap">Vai trò</th>
+                        <th scope="col" class="col-nowrap">3-Strike</th>
+                        <th scope="col" class="col-nowrap">Trạng thái</th>
+                        <th scope="col" class="text-end col-nowrap">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="u : ${users}">
+                        <td class="col-nowrap"><code th:text="${u.userCode}">4651050032</code></td>
+                        <td>
+                            <div class="fw-medium" th:text="${u.fullName}">Long Quốc Cường</div>
+                            <div class="clean-muted" style="font-size: 12px;" th:text="${u.email}">email@qnu.edu.vn</div>
+                        </td>
+                        <td class="col-nowrap">
+                            <span class="badge-clean" th:text="${u.role.roleName}">USER</span>
+                            <span class="clean-muted ms-1" style="font-size: 12px;" th:if="${u.userType != null}" th:text="${u.userType}">Student</span>
+                        </td>
+                        <td class="col-nowrap">
+                            <span class="badge-clean mono-data"
+                                  th:classappend="${u.borrowLocked} ? ' badge-danger' : ''"
+                                  th:text="${u.penaltyCount + '/3'}">0/3</span>
+                        </td>
+                        <td class="col-nowrap">
+                            <span th:if="${u.adminLocked}" class="badge-clean badge-danger">Khóa hành chính</span>
+                            <span th:if="${!u.adminLocked}" class="badge-clean badge-success">Hoạt động</span>
+                        </td>
+                        <td class="text-end col-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-clean"
+                                        th:attr="data-id=${u.userId},data-code=${u.userCode},data-name=${u.fullName},data-email=${u.email},data-role=${u.role.roleName},data-type=${u.userType}"
+                                        onclick="openEditUserDialog(this)">
+                                    Sửa / Đặt MK
+                                </button>
+                                <form th:if="${u.userCode != currentUser.userCode}"
+                                      th:action="@{'/admin/users/' + ${u.userId} + '/toggle-lock'}" method="post" class="m-0">
+                                    <button type="submit" class="btn btn-sm"
+                                            th:classappend="${u.adminLocked} ? ' btn-outline-success' : ' btn-outline-danger'"
+                                            th:text="${u.adminLocked ? 'Mở khóa' : 'Tạm khóa'}">
+                                        Tạm khóa
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<!-- Hộp thoại <dialog> tạo tài khoản mới -->
+<dialog id="createUserDialog" class="native-dialog">
+    <form th:action="@{/admin/users/create}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Tạo mới tài khoản</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('createUserDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Mã tài khoản</label>
+                    <input type="text" name="userCode" class="form-control" required>
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Vai trò</label>
+                    <select name="roleName" class="form-select" required>
+                        <option th:each="r : ${roles}" th:value="${r.roleName}" th:text="${r.roleName}">USER</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Họ và tên</label>
+                <input type="text" name="fullName" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Email</label>
+                <input type="email" name="email" class="form-control" required>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Phân nhóm (nếu là USER)</label>
+                    <select name="userType" class="form-select">
+                        <option value="">-- Không áp dụng --</option>
+                        <option value="Student">Student (Sinh viên)</option>
+                        <option value="Lecturer">Lecturer (Giảng viên)</option>
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Mật khẩu (trống = QNU@[Mã])</label>
+                    <input type="password" name="password" class="form-control">
+                </div>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="mustChangePassword" value="true" id="createMustChange" checked>
+                <label class="form-check-label" for="createMustChange" style="font-size: 13.5px;">Ép đổi mật khẩu ở lần đăng nhập đầu tiên</label>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('createUserDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Tạo tài khoản</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Hộp thoại <dialog> cập nhật thông tin -->
+<dialog id="editUserDialog" class="native-dialog">
+    <form th:action="@{/admin/users/update}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0" id="editUserTitle">Cập nhật tài khoản</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('editUserDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <input type="hidden" name="userId" id="editUserId">
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Họ và tên</label>
+                <input type="text" name="fullName" id="editFullName" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Email</label>
+                <input type="email" name="email" id="editEmail" class="form-control" required>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Vai trò</label>
+                    <select name="roleName" id="editRoleName" class="form-select" required>
+                        <option th:each="r : ${roles}" th:value="${r.roleName}" th:text="${r.roleName}">USER</option>
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Phân nhóm USER</label>
+                    <select name="userType" id="editUserType" class="form-select">
+                        <option value="">-- Không áp dụng --</option>
+                        <option value="Student">Student</option>
+                        <option value="Lecturer">Lecturer</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Đặt lại mật khẩu mới (để trống nếu giữ nguyên)</label>
+                <input type="password" name="newPassword" class="form-control" minlength="6" placeholder="Tối thiểu 6 ký tự">
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="mustChangePassword" value="true" id="editMustChange">
+                <label class="form-check-label" for="editMustChange" style="font-size: 13.5px;">Ép đổi mật khẩu sau khi đặt lại</label>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('editUserDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Lưu thay đổi</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Hộp thoại <dialog> Import Excel / CSV -->
+<dialog id="importUserDialog" class="native-dialog">
+    <form th:action="@{/admin/users/import}" method="post" enctype="multipart/form-data" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Import danh sách Sinh viên / Giảng viên</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('importUserDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-2" style="font-size: 13.5px;">
+                Hỗ trợ tệp <code>.xlsx</code> hoặc <code>.csv</code> gồm 4 cột: <code>UserCode</code>, <code>FullName</code>, <code>Email</code>, <code>UserType</code> (<code>Student</code> / <code>Lecturer</code>). Mật khẩu mặc định gán là <code>QNU@[UserCode]</code>.
+            </p>
+            <div class="d-flex gap-2 mb-3">
+                <a th:href="@{/admin/users/import-sample.xlsx}" class="btn btn-outline-clean btn-sm">Tải file mẫu .xlsx</a>
+                <a th:href="@{/admin/users/import-sample.csv}" class="btn btn-outline-clean btn-sm">Tải file mẫu .csv</a>
+            </div>
+            <input type="file" name="file" class="form-control" accept=".xlsx,.csv" required>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('importUserDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Thực hiện Import</button>
+        </div>
+    </form>
+</dialog>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    function openEditUserDialog(btn) {
+        document.getElementById('editUserTitle').textContent = 'Cập nhật tài khoản ' + btn.dataset.code;
+        document.getElementById('editUserId').value = btn.dataset.id;
+        document.getElementById('editFullName').value = btn.dataset.name;
+        document.getElementById('editEmail').value = btn.dataset.email;
+        document.getElementById('editRoleName').value = btn.dataset.role;
+        document.getElementById('editUserType').value = btn.dataset.type || '';
+        document.getElementById('editUserDialog').showModal();
+    }
+</script>
+</body>
+</html>

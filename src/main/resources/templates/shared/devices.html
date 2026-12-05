@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Quản lý thiết bị & In tem QR')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <div class="page-header">
+        <div>
+            <h1 class="page-header-title">Danh mục Thiết bị &amp; Xuất tem QR</h1>
+            <p class="page-header-desc">Quản lý thiết bị cố định/luân chuyển, xuất lưới tem QR khổ A4. Nghiêm cấm xóa cứng bản ghi thiết bị (BR-08).</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary-clean btn-sm px-3 py-2" onclick="openCreateDeviceDialog()">
+                Thêm mới thiết bị
+            </button>
+            <button type="submit" form="qrPdfForm" class="btn btn-outline-clean btn-sm px-3 py-2">
+                Xuất tem QR PDF (A4)
+            </button>
+        </div>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success py-2 px-3 mb-3" style="font-size: 14px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 14px;" th:text="${errorMessage}"></div>
+
+    <!-- Bộ lọc thiết bị dùng thẻ <search> -->
+    <section class="clean-card p-3 mb-4">
+        <search>
+            <form th:action="@{${baseUrl}}" method="get" class="row g-2">
+                <div class="col-12 col-md-4">
+                    <select name="roomId" class="form-select form-select-sm">
+                        <option value="">Tất cả phòng học</option>
+                        <option th:each="r : ${rooms}" th:value="${r.roomId}"
+                                th:selected="${selectedRoomId != null and selectedRoomId == r.roomId}"
+                                th:text="${r.roomName + ' (' + r.building + ')'}">A2-301</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select name="groupType" class="form-select form-select-sm">
+                        <option value="">Tất cả nhóm</option>
+                        <option value="FIXED" th:selected="${selectedGroupType == 'FIXED'}">Cố định (FIXED)</option>
+                        <option value="ROTATING" th:selected="${selectedGroupType == 'ROTATING'}">Luân chuyển (ROTATING)</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="Ready" th:selected="${selectedStatus == 'Ready'}">Ready</option>
+                        <option value="InUse" th:selected="${selectedStatus == 'InUse'}">InUse</option>
+                        <option value="UnderInspection" th:selected="${selectedStatus == 'UnderInspection'}">UnderInspection</option>
+                        <option value="Maintenance" th:selected="${selectedStatus == 'Maintenance'}">Maintenance</option>
+                        <option value="Disposed" th:selected="${selectedStatus == 'Disposed'}">Disposed</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-outline-clean btn-sm">Lọc danh sách</button>
+                </div>
+            </form>
+        </search>
+    </section>
+
+    <!-- Bảng danh sách thiết bị -->
+    <section class="clean-card p-4">
+        <form id="qrPdfForm" th:action="@{${baseUrl} + '/qr-pdf'}" method="post">
+            <div class="table-scroll">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="col-nowrap" style="width: 36px;">
+                                <input type="checkbox" class="form-check-input" id="selectAllQr" title="Chọn tất cả để in QR">
+                            </th>
+                            <th scope="col" class="col-nowrap">Mã QR / DeviceId</th>
+                            <th scope="col">Tên thiết bị</th>
+                            <th scope="col" class="col-nowrap">Phòng</th>
+                            <th scope="col" class="col-nowrap">Nhóm</th>
+                            <th scope="col" class="col-nowrap">Trạng thái</th>
+                            <th scope="col" class="text-end col-nowrap">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${#lists.isEmpty(devices)}">
+                            <td colspan="7" class="text-center clean-muted py-4">Chưa có thiết bị nào phù hợp.</td>
+                        </tr>
+                        <tr th:each="d : ${devices}">
+                            <td class="col-nowrap">
+                                <input type="checkbox" class="form-check-input qr-checkbox" name="deviceIds"
+                                       th:value="${d.deviceId}" th:disabled="${d.status == 'Disposed'}">
+                            </td>
+                            <td class="col-nowrap"><code th:text="${d.deviceId}">DEV-PRJ-002</code></td>
+                            <td>
+                                <div class="fw-medium" th:text="${d.deviceName}">Máy chiếu</div>
+                                <div class="clean-muted" style="font-size: 12px;" th:text="${d.specifications != null ? d.specifications : d.category.categoryName}">Specs</div>
+                            </td>
+                            <td class="col-nowrap" th:text="${d.room.roomName}">A2-301</td>
+                            <td class="col-nowrap">
+                                <span class="badge-clean" th:text="${d.category.groupType == 'FIXED' ? 'Cố định' : 'Luân chuyển'}">Cố định</span>
+                            </td>
+                            <td class="col-nowrap">
+                                <span class="badge-clean"
+                                      th:classappend="${d.status == 'Ready'} ? ' badge-success' : (${d.status == 'Disposed'} ? ' badge-danger' : (${d.status == 'UnderInspection' or d.status == 'Maintenance'} ? ' badge-warning' : ''))"
+                                      th:text="${d.status}">Ready</span>
+                            </td>
+                            <td class="text-end col-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-clean"
+                                            th:if="${d.status != 'Disposed'}"
+                                            th:attr="data-id=${d.deviceId},data-name=${d.deviceName},data-cat=${d.category.categoryId},data-room=${d.room.roomId},data-specs=${d.specifications}"
+                                            onclick="openEditDeviceDialog(this)">
+                                        Cập nhật
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            th:if="${isAdminView and d.status == 'Maintenance'}"
+                                            th:attr="data-id=${d.deviceId},data-name=${d.deviceName}"
+                                            onclick="openDisposeDialog(this)">
+                                        Xác nhận ngừng sử dụng
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-clean"
+                                            th:if="${isAdminView and d.status == 'Maintenance'}"
+                                            th:attr="data-id=${d.deviceId},data-name=${d.deviceName}"
+                                            onclick="openRejectDisposeDialog(this)">
+                                        Từ chối / Yêu cầu sửa chữa lại
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </section>
+</main>
+
+<!-- Hộp thoại <dialog> Thêm / Cập nhật thiết bị (UC09) -->
+<dialog id="deviceDialog" class="native-dialog">
+    <form th:action="@{${baseUrl} + '/save'}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0" id="deviceDialogTitle">Thêm mới thiết bị</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('deviceDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <input type="hidden" name="mode" id="deviceMode" value="create">
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Mã thiết bị (DeviceId)</label>
+                <input type="text" name="deviceId" id="fieldDeviceId" class="form-control" placeholder="Ví dụ: DEV-PRJ-010" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium" style="font-size: 14px;">Tên thiết bị</label>
+                <input type="text" name="deviceName" id="fieldDeviceName" class="form-control" required>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Loại thiết bị</label>
+                    <select name="categoryId" id="fieldCategoryId" class="form-select" required>
+                        <option th:each="c : ${categories}" th:value="${c.categoryId}"
+                                th:text="${c.categoryName + ' (' + (c.groupType == 'FIXED' ? 'Cố định' : 'Luân chuyển') + ')'}">Loại</option>
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-medium" style="font-size: 14px;">Phòng học gắn cố định</label>
+                    <select name="roomId" id="fieldRoomId" class="form-select" required>
+                        <option th:each="r : ${rooms}" th:value="${r.roomId}" th:text="${r.roomName}">A2-301</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-0">
+                <label class="form-label fw-medium" style="font-size: 14px;">Thông số cấu hình (Specifications)</label>
+                <textarea name="specifications" id="fieldSpecs" class="form-control" rows="2" placeholder="Độ phân giải, cổng kết nối, ghi chú kỹ thuật..."></textarea>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('deviceDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Lưu thiết bị</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Hộp thoại <dialog> xác nhận ngừng sử dụng thiết bị (UC11) -->
+<dialog id="disposeDialog" class="native-dialog" th:if="${isAdminView}">
+    <form id="disposeForm" method="post" class="m-0">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị (Disposed)</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('disposeDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 14px;">
+                Thiết bị <strong id="disposeTargetLabel"></strong> sẽ chuyển sang trạng thái <strong>Disposed</strong> và ẩn khỏi danh sách tra cứu/cấp phát nhưng vẫn giữ nguyên lịch sử đối soát.
+            </p>
+            <label class="form-label fw-medium" style="font-size: 14px;">Lý do ngừng sử dụng</label>
+            <textarea name="reason" class="form-control" rows="3" placeholder="Ghi rõ kết luận hư hỏng không thể sửa chữa..." required></textarea>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('disposeDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4">Xác nhận Disposed</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="rejectDisposeDialog" class="native-dialog" th:if="${isAdminView}">
+    <form id="rejectDisposeForm" method="post" class="m-0">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Từ chối ngừng sử dụng / Yêu cầu sửa chữa lại</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('rejectDisposeDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 14px;">
+                Thiết bị <strong id="rejectTargetLabel"></strong> sẽ quay về trạng thái <strong>UnderInspection</strong> và mở lại phiếu sự cố <strong>Pending</strong> cho Kỹ thuật viên tiếp tục xử lý.
+            </p>
+            <label class="form-label fw-medium" style="font-size: 14px;">Lý do từ chối / Yêu cầu sửa chữa lại</label>
+            <textarea name="reason" class="form-control" rows="3" placeholder="Ví dụ: Thiết bị vẫn có thể thay linh kiện, yêu cầu kiểm tra lại..." required></textarea>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('rejectDisposeDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Xác nhận yêu cầu sửa lại</button>
+        </div>
+    </form>
+</dialog>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    const deviceDialog = document.getElementById('deviceDialog');
+
+    function openCreateDeviceDialog() {
+        document.getElementById('deviceDialogTitle').textContent = 'Thêm mới thiết bị';
+        document.getElementById('deviceMode').value = 'create';
+        const idInput = document.getElementById('fieldDeviceId');
+        idInput.value = '';
+        idInput.readOnly = false;
+        document.getElementById('fieldDeviceName').value = '';
+        document.getElementById('fieldSpecs').value = '';
+        deviceDialog.showModal();
+    }
+
+    function openEditDeviceDialog(btn) {
+        document.getElementById('deviceDialogTitle').textContent = 'Cập nhật thiết bị ' + btn.dataset.id;
+        document.getElementById('deviceMode').value = 'edit';
+        const idInput = document.getElementById('fieldDeviceId');
+        idInput.value = btn.dataset.id;
+        idInput.readOnly = true;
+        document.getElementById('fieldDeviceName').value = btn.dataset.name;
+        document.getElementById('fieldCategoryId').value = btn.dataset.cat;
+        document.getElementById('fieldRoomId').value = btn.dataset.room;
+        document.getElementById('fieldSpecs').value = btn.dataset.specs || '';
+        deviceDialog.showModal();
+    }
+
+    function openDisposeDialog(btn) {
+        document.getElementById('disposeTargetLabel').textContent = btn.dataset.name + ' (' + btn.dataset.id + ')';
+        document.getElementById('disposeForm').action = '/admin/devices/' + encodeURIComponent(btn.dataset.id) + '/dispose';
+        document.getElementById('disposeDialog').showModal();
+    }
+
+    function openRejectDisposeDialog(btn) {
+        document.getElementById('rejectTargetLabel').textContent = btn.dataset.name + ' (' + btn.dataset.id + ')';
+        document.getElementById('rejectDisposeForm').action = '/admin/devices/' + encodeURIComponent(btn.dataset.id) + '/reject-dispose';
+        document.getElementById('rejectDisposeDialog').showModal();
+    }
+
+    document.getElementById('selectAllQr')?.addEventListener('change', (e) => {
+        document.querySelectorAll('.qr-checkbox:not(:disabled)').forEach(cb => {
+            cb.checked = e.target.checked;
+        });
+    });
+</script>
+</body>
+</html>

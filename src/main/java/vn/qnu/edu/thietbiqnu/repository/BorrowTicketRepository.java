@@ -1,0 +1,47 @@
+package vn.qnu.edu.thietbiqnu.repository;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
+
+/**
+ * Repository truy vấn bảng BorrowTickets phục vụ cấp phát, thu hồi và chốt trễ hạn.
+ */
+public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Integer> {
+
+    boolean existsByDevice_DeviceIdAndStatusIn(String deviceId, Collection<String> statuses);
+
+    boolean existsByBorrower_UserIdAndStatusIn(Integer userId, Collection<String> statuses);
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "WHERE b.device.deviceId = :deviceId AND b.status IN :statuses")
+    Optional<BorrowTicket> findOpenByDeviceId(@Param("deviceId") String deviceId,
+                                              @Param("statuses") Collection<String> statuses);
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "WHERE b.ticketId = :ticketId")
+    Optional<BorrowTicket> findByIdWithDetails(@Param("ticketId") Integer ticketId);
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.device JOIN FETCH b.room "
+            + "WHERE b.status = 'Borrowing' AND b.deadlineTime < :now")
+    List<BorrowTicket> findOverdueCandidates(@Param("now") LocalDateTime now);
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "WHERE b.status IN ('Borrowing', 'Overdue') ORDER BY b.borrowTime DESC")
+    List<BorrowTicket> findAllOpenWithDetails();
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "WHERE b.borrower.userId = :userId ORDER BY b.borrowTime DESC")
+    List<BorrowTicket> findByBorrowerIdWithDetails(@Param("userId") Integer userId);
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "ORDER BY b.borrowTime DESC")
+    List<BorrowTicket> findAllWithDetailsForReport();
+
+    long countByStatus(String status);
+}
