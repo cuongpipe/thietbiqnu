@@ -54,6 +54,9 @@ public class IncidentTicket {
     @JoinColumn(name = "TechnicianId")
     private User technician;
 
+    @Column(name = "AdminReviewNote", length = 500)
+    private String adminReviewNote;
+
     @Column(name = "ResolutionNote", length = 500)
     private String resolutionNote;
 

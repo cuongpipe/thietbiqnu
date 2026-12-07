@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS `IncidentTickets` (
     `ReportTime` DATETIME(6) NOT NULL,
     `Status` VARCHAR(50) NOT NULL DEFAULT 'Pending',
     `TechnicianId` INT NULL,
+    `AdminReviewNote` VARCHAR(500) NULL,
     `ResolutionNote` VARCHAR(500) NULL,
     `ResolvedTime` DATETIME(6) NULL,
     PRIMARY KEY (`IncidentId`),

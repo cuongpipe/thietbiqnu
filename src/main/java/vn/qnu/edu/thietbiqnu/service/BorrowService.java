@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -93,6 +95,18 @@ public class BorrowService {
     @Transactional(readOnly = true)
     public List<BorrowTicket> getOpenBorrowTickets() {
         return borrowTicketRepository.findAllOpenWithDetails();
+    }
+
+    public Map<Integer, Long> getOpenOverdueMinutesByTicket(List<BorrowTicket> tickets) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<Integer, Long> overdueMinutes = new HashMap<>();
+        for (BorrowTicket ticket : tickets) {
+            if (ticket.getReturnTime() == null && now.isAfter(ticket.getDeadlineTime())) {
+                overdueMinutes.put(ticket.getTicketId(),
+                        Math.max(1, ChronoUnit.MINUTES.between(ticket.getDeadlineTime(), now)));
+            }
+        }
+        return Map.copyOf(overdueMinutes);
     }
 
     @Transactional(readOnly = true)

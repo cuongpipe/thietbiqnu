@@ -2,6 +2,7 @@ package vn.qnu.edu.thietbiqnu.controller;
 
 import java.time.Clock;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -31,6 +32,8 @@ import vn.qnu.edu.thietbiqnu.service.IncidentService;
 @RequiredArgsConstructor
 public class StorekeeperBorrowController {
 
+    private static final DateTimeFormatter DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+
     private final AuthService authService;
     private final BorrowService borrowService;
     private final IncidentService incidentService;
@@ -43,7 +46,9 @@ public class StorekeeperBorrowController {
     public String dashboard(Authentication authentication, Model model) {
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
         model.addAttribute("stats", borrowService.getDashboardStats());
-        model.addAttribute("openTickets", borrowService.getOpenBorrowTickets());
+        var openTickets = borrowService.getOpenBorrowTickets();
+        model.addAttribute("openTickets", openTickets);
+        model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(openTickets));
         model.addAttribute("activeShift", borrowService.findActiveShift(LocalTime.now(clock)).orElse(null));
         return "storekeeper/dashboard";
     }
@@ -86,7 +91,9 @@ public class StorekeeperBorrowController {
             BorrowTicket ticket = borrowService.borrowDevice(deviceId, userCode, authentication.getName());
             redirectAttributes.addFlashAttribute("successMessage",
                     "Đã cấp phát " + ticket.getDevice().getDeviceId() + " cho " + ticket.getBorrower().getFullName()
-                            + " (" + ticket.getBorrower().getUserCode() + ") - Hạn trả " + ticket.getShift().getEndTime() + ".");
+                            + " (" + ticket.getBorrower().getUserCode() + ") lúc "
+                            + ticket.getBorrowTime().format(DATE_TIME_FORMAT) + " - Hạn trả "
+                            + ticket.getDeadlineTime().format(DATE_TIME_FORMAT) + ".");
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }

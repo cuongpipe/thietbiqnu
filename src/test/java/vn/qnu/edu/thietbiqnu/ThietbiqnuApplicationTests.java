@@ -174,6 +174,16 @@ class ThietbiqnuApplicationTests {
 
         mockMvc.perform(get("/admin/dashboard").with(user("TEST_SV_01").roles("USER")))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/user/dashboard").with(user("TEST_SV_01").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Mượn lúc")));
+        mockMvc.perform(get("/storekeeper/dashboard").with(user("KHO01").roles("STOREKEEPER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Mượn lúc / Hạn trả")));
+        mockMvc.perform(get("/admin/reports").with(user("ADMIN01").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Lịch sử phiếu mượn")));
     }
 
     @Test
@@ -251,6 +261,14 @@ class ThietbiqnuApplicationTests {
         IncidentTicket reopened = incidentTicketRepository.findById(priorIncident.getIncidentId()).orElseThrow();
         assertThat(reopened.getStatus()).isEqualTo("Pending");
         assertThat(reopened.getImagePath()).isEqualTo("/uploads/incidents/original-proof.jpg");
+        assertThat(reopened.getAdminReviewNote()).isEqualTo("Vẫn có thể thay linh kiện, kiểm tra lại");
+
+        mockMvc.perform(get("/admin/incidents").with(user("ADMIN01").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Vẫn có thể thay linh kiện, kiểm tra lại")));
+        mockMvc.perform(get("/technician/dashboard").with(user("KTV01").roles("TECHNICIAN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Vẫn có thể thay linh kiện, kiểm tra lại")));
 
         // Chuyển lại Maintenance để test Admin xác nhận Disposed và UC01 tự ẩn
         reopened.setStatus("Maintenance");
@@ -487,6 +505,11 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertThat(deviceRepository.findById("DEV-PRJ-002").orElseThrow().getStatus()).isEqualTo("Ready");
+        assertThat(incidentTicketRepository.findById(inc1.getIncidentId()).orElseThrow().getResolutionNote())
+                .isEqualTo("Đã thay cáp HDMI mới");
+        mockMvc.perform(get("/admin/incidents").with(user("ADMIN01").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Đã thay cáp HDMI mới")));
 
         // UC06 + BR-06: Thu hồi hư hỏng thiết bị luân chuyển -> InspectionRequired, không phạt điểm hỏng
         LocalDate today = LocalDate.now();

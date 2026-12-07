@@ -119,6 +119,7 @@
                         <span class="badge-clean badge-accent" id="retStatusBadge">Borrowing</span>
                     </div>
                     <p class="clean-muted mb-3" style="font-size: 13.5px;" id="retDetails"></p>
+                    <p class="clean-muted mb-3 mono-data" style="font-size: 12px;" id="retTimes"></p>
                     <div class="d-flex flex-wrap gap-2">
                         <form th:action="@{/storekeeper/return}" method="post" class="m-0">
                             <input type="hidden" name="deviceId" id="retDeviceId">
@@ -137,7 +138,7 @@
                                 <th scope="col" class="col-nowrap">Phiếu</th>
                                 <th scope="col">Người mượn</th>
                                 <th scope="col">Thiết bị &amp; Phòng</th>
-                                <th scope="col" class="col-nowrap">Hạn chốt ca</th>
+                                <th scope="col" class="col-nowrap">Mượn lúc / Hạn trả</th>
                                 <th scope="col" class="col-nowrap">Trạng thái</th>
                                 <th scope="col" class="text-end col-nowrap">Thu hồi</th>
                             </tr>
@@ -158,11 +159,18 @@
                                         <code th:text="${t.device.deviceId}">DEV-MIC-01</code> &middot; <span th:text="${t.room.roomName}">A2-301</span>
                                     </div>
                                 </td>
-                                <td class="col-nowrap"><time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'HH:mm dd/MM')}">11:50</time></td>
+                                <td class="col-nowrap">
+                                    <time class="mono-data d-block" th:text="${#temporals.format(t.borrowTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 08:00:00</time>
+                                    <span class="clean-muted">Hạn trả: </span>
+                                    <time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 11:50:00</time>
+                                    <span th:if="${overdueMinutesByTicket.containsKey(t.ticketId)}"
+                                          class="badge-clean badge-danger d-block mt-1"
+                                          th:text="'QUÁ HẠN · ' + ${overdueMinutesByTicket[t.ticketId]} + ' phút'">QUÁ HẠN</span>
+                                </td>
                                 <td class="col-nowrap">
                                     <span class="badge-clean"
-                                          th:classappend="${t.status == 'Overdue'} ? ' badge-danger' : ' badge-accent'"
-                                          th:text="${t.status}">Borrowing</span>
+                                          th:classappend="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId)} ? ' badge-danger' : ' badge-accent'"
+                                          th:text="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId) ? 'Quá hạn' : 'Đang mượn'}">Đang mượn</span>
                                 </td>
                                 <td class="text-end col-nowrap">
                                     <div class="d-inline-flex gap-1">
@@ -295,6 +303,8 @@
             document.getElementById('retTitle').textContent = data.deviceName + ' (' + data.deviceId + ') — Phòng ' + data.roomName;
             document.getElementById('retStatusBadge').textContent = data.ticketStatus;
             document.getElementById('retDetails').textContent = 'Người mượn: ' + data.borrowerName + ' (' + data.borrowerCode + ')';
+            document.getElementById('retTimes').textContent =
+                'Mượn lúc: ' + formatTicketTime(data.borrowTime) + ' · Hạn trả: ' + formatTicketTime(data.deadlineTime);
             document.getElementById('retDeviceId').value = data.deviceId;
             returnCard.classList.remove('d-none');
             showFeedback('Thiết bị đang được mượn — đã mở phiếu #' + data.ticketId + ' để xác nhận thu hồi.', 'warning');
@@ -333,6 +343,17 @@
         showFeedback(userEligible ? 'Tài khoản ' + u.userCode + ' đủ điều kiện mượn.' : u.message,
             userEligible ? 'success' : 'danger');
         updateConfirmState();
+    }
+
+    function formatTicketTime(value) {
+        if (Array.isArray(value)) {
+            const [year, month, day, hour, minute, second = 0] = value;
+            return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
+        }
+        const parts = String(value || '').split('T');
+        if (parts.length !== 2) return String(value || '');
+        const [year, month, day] = parts[0].split('-');
+        return `${day}/${month}/${year} ${parts[1].slice(0, 8)}`;
     }
 
     document.getElementById('resetScanBtn').addEventListener('click', () => {

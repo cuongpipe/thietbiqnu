@@ -60,6 +60,65 @@
         </div>
     </section>
 
+    <details class="native-section mb-4">
+        <summary>
+            <span>Lịch sử phiếu mượn · trả · quá hạn</span>
+            <span class="badge-clean mono-data" th:text="${#lists.size(borrowTickets)} + ' phiếu'">0 phiếu</span>
+        </summary>
+        <div class="native-section-body">
+            <p class="clean-muted mt-0">Thời điểm mượn, hạn trả, thời điểm thu hồi và ghi chú đối soát được lưu trên từng phiếu.</p>
+            <div class="table-scroll">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Phiếu</th>
+                            <th scope="col">Người mượn</th>
+                            <th scope="col">Thiết bị · Phòng</th>
+                            <th scope="col">Ca</th>
+                            <th scope="col">Mượn lúc</th>
+                            <th scope="col">Hạn trả</th>
+                            <th scope="col">Thu hồi lúc</th>
+                            <th scope="col">Trạng thái</th>
+                            <th scope="col">Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${#lists.isEmpty(borrowTickets)}">
+                            <td colspan="9" class="text-center clean-muted py-4">Chưa có phiếu mượn nào.</td>
+                        </tr>
+                        <tr th:each="t : ${borrowTickets}">
+                            <td class="mono-data" th:text="'#' + ${t.ticketId}">#1</td>
+                            <td>
+                                <span th:text="${t.borrower.fullName}">Người mượn</span>
+                                <code th:text="${t.borrower.userCode}">CODE</code>
+                            </td>
+                            <td>
+                                <span th:text="${t.device.deviceName}">Thiết bị</span>
+                                <div class="clean-muted"><code th:text="${t.device.deviceId}">DEV-001</code> · <span th:text="${t.room.roomName}">A2-301</span></div>
+                            </td>
+                            <td th:text="${t.shift.shiftName}">Ca sáng</td>
+                            <td class="col-nowrap"><time class="mono-data" th:text="${#temporals.format(t.borrowTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 08:00:00</time></td>
+                            <td class="col-nowrap"><time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 11:50:00</time></td>
+                            <td class="col-nowrap">
+                                <time th:if="${t.returnTime != null}" class="mono-data" th:text="${#temporals.format(t.returnTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 11:40:00</time>
+                                <span th:if="${t.returnTime == null}" class="clean-muted">Chưa thu hồi</span>
+                            </td>
+                            <td class="col-nowrap">
+                                <span class="badge-clean"
+                                      th:classappend="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId)} ? ' badge-danger' : (${t.status == 'Completed'} ? ' badge-success' : ' badge-accent')"
+                                      th:text="${overdueMinutesByTicket.containsKey(t.ticketId) ? 'Quá hạn' : (t.status == 'Borrowing' ? 'Đang mượn' : (t.status == 'Overdue' ? 'Quá hạn' : (t.status == 'Completed' ? 'Đã trả' : (t.status == 'InspectionRequired' ? 'Chờ kiểm tra' : t.status))))}">Đang mượn</span>
+                                <span th:if="${overdueMinutesByTicket.containsKey(t.ticketId)}"
+                                      class="badge-clean badge-danger mt-1"
+                                      th:text="'Trễ ' + ${overdueMinutesByTicket[t.ticketId]} + ' phút'">Trễ 1 phút</span>
+                            </td>
+                            <td th:text="${t.notes != null ? t.notes : '-'}">-</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </details>
+
     <section class="clean-card p-4">
         <div class="section-header">
             <h2 class="clean-title fs-6 mb-0">Nhật ký hệ thống tra cứu đối soát (AuditLogs)</h2>

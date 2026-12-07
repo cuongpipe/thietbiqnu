@@ -20,8 +20,10 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
+import vn.qnu.edu.thietbiqnu.service.BorrowService;
 import vn.qnu.edu.thietbiqnu.service.ConfigService;
 import vn.qnu.edu.thietbiqnu.service.DeviceService;
+import vn.qnu.edu.thietbiqnu.service.IncidentService;
 import vn.qnu.edu.thietbiqnu.service.QrCodeService;
 import vn.qnu.edu.thietbiqnu.service.ReportService;
 import vn.qnu.edu.thietbiqnu.service.UserService;
@@ -35,11 +37,20 @@ import vn.qnu.edu.thietbiqnu.service.UserService;
 public class AdminController {
 
     private final AuthService authService;
+    private final BorrowService borrowService;
     private final DeviceService deviceService;
     private final UserService userService;
     private final ConfigService configService;
     private final QrCodeService qrCodeService;
     private final ReportService reportService;
+    private final IncidentService incidentService;
+
+    @GetMapping("/incidents")
+    public String incidentsPage(Authentication authentication, Model model) {
+        model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
+        model.addAttribute("incidents", incidentService.findAllIncidents());
+        return "admin/incidents";
+    }
 
     // --- UC09 & UC11: Quản lý thiết bị, xuất tem QR PDF và ngừng sử dụng (Disposed) ---
 
@@ -88,6 +99,7 @@ public class AdminController {
     public String rejectDispose(Authentication authentication,
                                 @PathVariable("deviceId") String deviceId,
                                 @RequestParam("reason") String reason,
+                                @RequestParam(value = "returnTo", required = false, defaultValue = "/admin/devices") String returnTo,
                                 RedirectAttributes redirectAttributes) {
         try {
             deviceService.rejectDisposeAndReinspect(deviceId, reason, authentication.getName());
@@ -96,7 +108,7 @@ public class AdminController {
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/admin/devices";
+        return deviceActionRedirect(returnTo);
     }
 
     @PostMapping("/devices/qr-pdf")
@@ -113,6 +125,7 @@ public class AdminController {
     public String disposeDevice(Authentication authentication,
                                 @PathVariable("deviceId") String deviceId,
                                 @RequestParam("reason") String reason,
+                                @RequestParam(value = "returnTo", required = false, defaultValue = "/admin/devices") String returnTo,
                                 RedirectAttributes redirectAttributes) {
         try {
             deviceService.disposeDevice(deviceId, reason, authentication.getName());
@@ -120,7 +133,11 @@ public class AdminController {
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/admin/devices";
+        return deviceActionRedirect(returnTo);
+    }
+
+    private String deviceActionRedirect(String returnTo) {
+        return "redirect:" + ("/admin/incidents".equals(returnTo) ? "/admin/incidents" : "/admin/devices");
     }
 
     // --- UC12: Quản lý người dùng & Import danh sách SV/GV ---
@@ -290,6 +307,9 @@ public class AdminController {
                               Model model) {
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
         model.addAttribute("stats", reportService.getSummaryStats());
+        var borrowTickets = reportService.getBorrowTicketHistory();
+        model.addAttribute("borrowTickets", borrowTickets);
+        model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowTickets));
         model.addAttribute("auditLogs", reportService.searchAuditLogs(keyword, fromDate, toDate));
         model.addAttribute("keyword", keyword);
         model.addAttribute("fromDate", fromDate);

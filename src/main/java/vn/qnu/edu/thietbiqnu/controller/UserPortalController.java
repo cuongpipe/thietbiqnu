@@ -77,7 +77,9 @@ public class UserPortalController {
         model.addAttribute("rooms", configService.findAllRooms());
         model.addAttribute("selectedRoomId", roomId);
         model.addAttribute("devices", deviceService.findActiveDevicesForLookup(roomId));
-        model.addAttribute("borrowHistory", borrowService.getUserBorrowHistory(currentUser.getUserId()));
+        var borrowHistory = borrowService.getUserBorrowHistory(currentUser.getUserId());
+        model.addAttribute("borrowHistory", borrowHistory);
+        model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowHistory));
         model.addAttribute("queryCode", queryCode);
 
         if (queryCode != null && !queryCode.isBlank()) {

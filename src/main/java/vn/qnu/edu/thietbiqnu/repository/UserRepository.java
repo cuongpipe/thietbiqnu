@@ -15,6 +15,8 @@ import vn.qnu.edu.thietbiqnu.entity.User;
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByUserCode(String userCode);
 
+    Optional<User> findByEmailIgnoreCase(String email);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.userCode = :userCode")
     Optional<User> findByUserCodeForUpdate(@Param("userCode") String userCode);

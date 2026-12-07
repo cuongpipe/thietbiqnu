@@ -205,6 +205,13 @@ public class IncidentService {
         if (!"Resolved".equalsIgnoreCase(outcome) && !"Maintenance".equalsIgnoreCase(outcome)) {
             throw new IllegalArgumentException("Kết quả xử lý chỉ nhận Resolved hoặc Maintenance.");
         }
+        String cleanResolutionNote = resolutionNote == null ? "" : resolutionNote.trim();
+        if (cleanResolutionNote.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập lý do xử lý trước khi cập nhật phiếu sự cố.");
+        }
+        if (cleanResolutionNote.length() > 500) {
+            throw new IllegalArgumentException("Lý do xử lý không được vượt quá 500 ký tự.");
+        }
         String normalizedOutcome = "Resolved".equalsIgnoreCase(outcome) ? "Resolved" : "Maintenance";
 
         IncidentTicket ticket = incidentTicketRepository.findByIdWithDetails(incidentId)
@@ -219,7 +226,7 @@ public class IncidentService {
 
         ticket.setStatus(normalizedOutcome);
         ticket.setTechnician(technician);
-        ticket.setResolutionNote(resolutionNote == null ? null : resolutionNote.trim());
+        ticket.setResolutionNote(cleanResolutionNote);
         ticket.setResolvedTime(LocalDateTime.now(clock));
         incidentTicketRepository.save(ticket);
 
@@ -230,7 +237,8 @@ public class IncidentService {
                 technician,
                 "XU_LY_SU_CO",
                 "KTV xử lý phiếu #INC-" + incidentId + " (" + device.getDeviceId() + ") -> "
-                        + normalizedOutcome + " (Thiết bị -> " + device.getStatus() + ")."
+                        + normalizedOutcome + " (Thiết bị -> " + device.getStatus() + "). Lý do xử lý: "
+                        + cleanResolutionNote
         ));
 
         sseService.broadcast("incident-update", Map.of(

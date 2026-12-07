@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Phiếu sự cố thiết bị')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <div class="page-header">
+        <hgroup>
+            <h1 class="page-header-title">Phiếu sự cố thiết bị</h1>
+            <p class="page-header-desc">Tra cứu mô tả báo hỏng, lý do Admin yêu cầu kiểm tra lại và kết luận xử lý của Kỹ thuật viên.</p>
+        </hgroup>
+        <span class="badge-clean mono-data" th:text="${#lists.size(incidents)} + ' phiếu'">0 phiếu</span>
+    </div>
+
+    <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3"
+         style="font-size: 13.5px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3"
+         style="font-size: 13.5px;" th:text="${errorMessage}"></div>
+
+    <section class="clean-card p-4">
+        <p th:if="${#lists.isEmpty(incidents)}" class="clean-muted mb-0">Chưa có phiếu sự cố nào được ghi nhận.</p>
+
+        <div class="incident-record-list">
+            <article class="incident-record" th:each="inc : ${incidents}">
+                <header class="incident-record-header">
+                    <div>
+                        <div class="incident-record-id mono-data">
+                            <span th:text="'#INC-' + ${inc.incidentId}">#INC-1</span>
+                            <span aria-hidden="true"> · </span>
+                            <time th:text="${#temporals.format(inc.reportTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 08:00:00</time>
+                        </div>
+                        <h2 class="incident-record-title" th:text="${inc.device.deviceName}">Thiết bị</h2>
+                        <p class="incident-record-meta mb-0">
+                            <code th:text="${inc.device.deviceId}">DEV-001</code>
+                            <span> · Phòng </span><strong th:text="${inc.device.room.roomName}">A2-301</strong>
+                            <span> · Người báo: </span><span th:text="${inc.reporter.fullName}">Người báo</span>
+                        </p>
+                    </div>
+                    <span class="badge-clean"
+                          th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
+                          th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : 'Chờ Admin duyệt')}">Chờ xử lý</span>
+                </header>
+
+                <div class="incident-record-grid">
+                    <section class="incident-description-box" aria-label="Mô tả báo hỏng">
+                        <h3 class="incident-section-label">Mô tả người báo</h3>
+                        <p class="incident-description" th:text="${inc.description}">Mô tả tình trạng hư hỏng</p>
+                        <a class="btn btn-sm btn-outline-clean" th:href="@{${inc.imagePath}}" target="_blank" rel="noopener">
+                            Xem ảnh hiện trường
+                        </a>
+                    </section>
+
+                    <section class="incident-action-box" aria-label="Lịch sử xử lý sự cố">
+                        <h3 class="incident-section-label">Lịch sử xử lý</h3>
+
+                        <div th:if="${inc.adminReviewNote != null}">
+                            <h4 class="incident-note-label">Admin yêu cầu sửa lại</h4>
+                            <p class="incident-description" th:text="${inc.adminReviewNote}">Lý do Admin</p>
+                        </div>
+                        <div th:if="${inc.adminReviewNote == null and inc.status == 'Pending' and inc.resolutionNote != null}">
+                            <h4 class="incident-note-label">Yêu cầu sửa lại trước đây</h4>
+                            <p class="incident-description" th:text="${inc.resolutionNote}">Lý do Admin</p>
+                        </div>
+
+                        <div th:if="${inc.resolutionNote != null and (inc.adminReviewNote != null or inc.status != 'Pending')}">
+                            <h4 class="incident-note-label">Lý do / kết luận của Kỹ thuật viên</h4>
+                            <p class="incident-description mb-1" th:text="${inc.resolutionNote}">Kết luận kỹ thuật</p>
+                        </div>
+
+                        <p th:if="${inc.resolvedTime != null}" class="incident-record-meta mb-0">
+                            Kỹ thuật viên:
+                            <span th:text="${inc.technician != null ? inc.technician.fullName : 'Không xác định'}">Kỹ thuật viên</span>
+                            ·
+                            <time th:text="${#temporals.format(inc.resolvedTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 09:00:00</time>
+                        </p>
+                        <p th:if="${inc.adminReviewNote == null and inc.resolutionNote == null and inc.resolvedTime == null}"
+                           class="clean-muted mb-0">Chưa có ghi chú xử lý.</p>
+                    </section>
+                </div>
+
+                <div th:if="${inc.status == 'Maintenance' and inc.device.status == 'Maintenance'}"
+                     class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            th:attr="data-id=${inc.device.deviceId},data-name=${inc.device.deviceName}"
+                            onclick="openDisposeDialog(this)">
+                        Xác nhận ngừng sử dụng
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-clean"
+                            th:attr="data-id=${inc.device.deviceId},data-name=${inc.device.deviceName}"
+                            onclick="openRejectDisposeDialog(this)">
+                        Yêu cầu sửa lại
+                    </button>
+                </div>
+            </article>
+        </div>
+    </section>
+</main>
+
+<dialog id="disposeDialog" closedby="any" class="native-dialog">
+    <form id="disposeForm" method="post" class="m-0">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input type="hidden" name="returnTo" value="/admin/incidents">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị (Disposed)</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('disposeDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 13.5px;">
+                Thiết bị <strong id="disposeTargetLabel"></strong> sẽ chuyển sang trạng thái <strong>Disposed</strong>
+                và ẩn khỏi danh sách tra cứu/cấp phát nhưng vẫn giữ nguyên lịch sử đối soát.
+            </p>
+            <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do ngừng sử dụng</label>
+            <textarea name="reason" class="form-control" rows="3"
+                      placeholder="Ghi rõ kết luận hư hỏng không thể sửa chữa..." required></textarea>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('disposeDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4">Xác nhận Disposed</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="rejectDisposeDialog" closedby="any" class="native-dialog">
+    <form id="rejectDisposeForm" method="post" class="m-0">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input type="hidden" name="returnTo" value="/admin/incidents">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Từ chối ngừng sử dụng / Yêu cầu sửa chữa lại</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('rejectDisposeDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 13.5px;">
+                Thiết bị <strong id="rejectTargetLabel"></strong> sẽ quay về trạng thái <strong>UnderInspection</strong>
+                và mở lại phiếu sự cố <strong>Pending</strong> cho Kỹ thuật viên tiếp tục xử lý.
+            </p>
+            <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do từ chối / Yêu cầu sửa chữa lại</label>
+            <textarea name="reason" class="form-control" rows="3" maxlength="500"
+                      placeholder="Ví dụ: Thiết bị vẫn có thể thay linh kiện, yêu cầu kiểm tra lại..." required></textarea>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('rejectDisposeDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Xác nhận yêu cầu sửa lại</button>
+        </div>
+    </form>
+</dialog>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    function openDisposeDialog(button) {
+        document.getElementById('disposeTargetLabel').textContent =
+            button.dataset.name + ' (' + button.dataset.id + ')';
+        document.getElementById('disposeForm').action =
+            '/admin/devices/' + encodeURIComponent(button.dataset.id) + '/dispose';
+        document.getElementById('disposeDialog').showModal();
+    }
+
+    function openRejectDisposeDialog(button) {
+        document.getElementById('rejectTargetLabel').textContent =
+            button.dataset.name + ' (' + button.dataset.id + ')';
+        document.getElementById('rejectDisposeForm').action =
+            '/admin/devices/' + encodeURIComponent(button.dataset.id) + '/reject-dispose';
+        document.getElementById('rejectDisposeDialog').showModal();
+    }
+</script>
+</body>
+</html>

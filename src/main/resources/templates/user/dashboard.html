@@ -260,7 +260,7 @@
                             <tr>
                                 <th scope="col" class="col-nowrap">Mã phiếu</th>
                                 <th scope="col">Thiết bị &amp; Phòng học</th>
-                                <th scope="col" class="col-nowrap">Ca &amp; Hạn chốt trả</th>
+                                <th scope="col">Mượn lúc · Hạn trả · Thu hồi</th>
                                 <th scope="col" class="col-nowrap">Trạng thái</th>
                             </tr>
                         </thead>
@@ -275,15 +275,22 @@
                                     (<code th:text="${t.device.deviceId}">DEV-MIC-01</code>) &middot;
                                     <span th:text="${t.room.roomName}">A2-301</span>
                                 </td>
-                                <td class="col-nowrap">
-                                    <span th:text="${t.shift.shiftName}">Ca Sáng</span> &middot;
-                                    <time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM HH:mm')}">11:50</time>
+                                <td>
+                                    <div><span class="clean-muted">Mượn lúc: </span><time class="mono-data" th:text="${#temporals.format(t.borrowTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 08:00:00</time></div>
+                                    <div><span class="clean-muted">Hạn trả: </span><time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 11:50:00</time></div>
+                                    <div th:if="${t.returnTime != null}">
+                                        <span class="clean-muted">Thu hồi lúc: </span><time class="mono-data" th:text="${#temporals.format(t.returnTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 11:40:00</time>
+                                    </div>
+                                    <small class="clean-muted" th:text="'Ca: ' + ${t.shift.shiftName}">Ca Sáng</small>
                                 </td>
                                 <td class="col-nowrap">
                                     <span class="badge-clean"
-                                          th:classappend="${t.status == 'Overdue'} ? ' badge-danger' : (${t.status == 'Borrowing'} ? ' badge-accent' : '')"
-                                          th:text="${t.status}">Borrowing</span>
-                                    <span class="clean-muted ms-1" th:if="${t.notes != null}" th:text="${t.notes}"></span>
+                                          th:classappend="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId)} ? ' badge-danger' : (${t.status == 'Borrowing'} ? ' badge-accent' : ' badge-success')"
+                                          th:text="${overdueMinutesByTicket.containsKey(t.ticketId) ? 'Quá hạn' : (t.status == 'Borrowing' ? 'Đang mượn' : (t.status == 'Completed' ? 'Đã trả' : (t.status == 'InspectionRequired' ? 'Chờ kiểm tra' : t.status)))}">Đang mượn</span>
+                                    <span th:if="${overdueMinutesByTicket.containsKey(t.ticketId)}"
+                                          class="badge-clean badge-danger mt-1"
+                                          th:text="'Trễ ' + ${overdueMinutesByTicket[t.ticketId]} + ' phút'">Trễ 1 phút</span>
+                                    <p class="clean-muted mb-0 mt-1" th:if="${t.notes != null}" th:text="${t.notes}"></p>
                                 </td>
                             </tr>
                         </tbody>
@@ -594,6 +601,9 @@
             reportStatus.textContent = 'Vui lòng mở camera và chụp ảnh minh chứng trước khi gửi.';
         }
     });
+
+    const borrowUpdates = new EventSource('/sse/events');
+    borrowUpdates.addEventListener('borrow-update', () => window.location.reload());
 </script>
 </body>
 </html>

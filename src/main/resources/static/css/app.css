@@ -786,6 +786,22 @@ dialog.native-dialog::backdrop {
   border-left: 3px solid var(--accent);
 }
 
+.admin-review-note {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--warning-border);
+  border-left: 3px solid var(--signal);
+  background: var(--warning-soft);
+}
+
+.admin-review-note h5,
+.incident-note-label {
+  margin: 0 0 6px;
+  color: var(--warning);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
 .incident-section-label {
   margin: 0 0 8px;
   color: var(--ink-muted);

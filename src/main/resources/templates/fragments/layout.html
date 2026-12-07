@@ -58,6 +58,7 @@
 
         <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
             <a th:href="@{/admin/dashboard}" class="nav-link-item">Tổng quan</a>
+            <a th:href="@{/admin/incidents}" class="nav-link-item">Phiếu sự cố</a>
             <a th:href="@{/admin/devices}" class="nav-link-item">Thiết bị &amp; Tem QR</a>
             <a th:href="@{/admin/users}" class="nav-link-item">Người dùng</a>
             <a th:href="@{/admin/config}" class="nav-link-item">Ca học &amp; Danh mục</a>
@@ -91,6 +92,7 @@
 
             <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
                 <a th:href="@{/admin/dashboard}" class="nav-link-item">Tổng quan</a>
+                <a th:href="@{/admin/incidents}" class="nav-link-item">Phiếu sự cố</a>
                 <a th:href="@{/admin/devices}" class="nav-link-item">Thiết bị &amp; Tem QR</a>
                 <a th:href="@{/admin/users}" class="nav-link-item">Người dùng</a>
                 <a th:href="@{/admin/config}" class="nav-link-item">Ca học &amp; Danh mục</a>

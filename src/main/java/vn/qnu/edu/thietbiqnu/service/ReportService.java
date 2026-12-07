@@ -88,6 +88,11 @@ public class ReportService {
     }
 
     @Transactional(readOnly = true)
+    public List<BorrowTicket> getBorrowTicketHistory() {
+        return borrowTicketRepository.findAllWithDetailsForReport();
+    }
+
+    @Transactional(readOnly = true)
     public List<AuditLog> searchAuditLogs(String keyword, LocalDate fromDate, LocalDate toDate) {
         String kw = keyword == null ? "" : keyword.trim().toLowerCase();
         return auditLogRepository.findAllWithUserOrderByTimestampDesc().stream()

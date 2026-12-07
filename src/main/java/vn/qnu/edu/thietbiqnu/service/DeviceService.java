@@ -34,6 +34,7 @@ public class DeviceService {
     private final AuditLogRepository auditLogRepository;
     private final QrCodeService qrCodeService;
     private final SseService sseService;
+    private final TelegramService telegramService;
 
     /**
      * Tra cứu danh sách thiết bị đang hoạt động cho Sinh viên/Giảng viên, tự động ẩn thiết bị Disposed (UC01, BR-14).
@@ -221,6 +222,9 @@ public class DeviceService {
         if (cleanReason.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng nhập lý do từ chối / yêu cầu sửa chữa lại.");
         }
+        if (cleanReason.length() > 500) {
+            throw new IllegalArgumentException("Lý do yêu cầu sửa chữa lại không được vượt quá 500 ký tự.");
+        }
 
         IncidentTicket reopened = incidentTicketRepository.findFirstByDevice_DeviceIdOrderByReportTimeDesc(deviceId)
                 .orElse(null);
@@ -236,7 +240,7 @@ public class DeviceService {
         reopened.setStatus("Pending");
         reopened.setTechnician(null);
         reopened.setResolvedTime(null);
-        reopened.setResolutionNote("Admin từ chối ngừng sử dụng: " + cleanReason);
+        reopened.setAdminReviewNote(cleanReason);
         incidentTicketRepository.save(reopened);
 
         auditLogRepository.save(new AuditLog(
@@ -245,5 +249,11 @@ public class DeviceService {
                 "Admin từ chối ngừng sử dụng thiết bị " + deviceId + ", chuyển về UnderInspection. Lý do: " + cleanReason
         ));
         sseService.broadcast("incident-update", java.util.Map.of("deviceId", deviceId, "status", "Pending"));
+        telegramService.sendReinspectionAlert(
+                reopened,
+                admin == null ? adminUserCode : admin.getFullName(),
+                adminUserCode,
+                cleanReason
+        );
     }
 }

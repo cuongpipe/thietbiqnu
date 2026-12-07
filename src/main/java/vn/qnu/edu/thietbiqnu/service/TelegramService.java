@@ -2,6 +2,7 @@ package vn.qnu.edu.thietbiqnu.service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
 
 /**
@@ -77,6 +79,44 @@ public class TelegramService {
                     .toBodilessEntity();
         } catch (Exception ex) {
             log.error("Không thể gửi cảnh báo Telegram cho phiếu #{}: {}", ticket.getIncidentId(), ex.getMessage());
+        }
+    }
+
+    public void sendReinspectionAlert(IncidentTicket ticket, String adminName, String adminCode, String reason) {
+        if (botToken == null || botToken.isBlank() || chatId == null || chatId.isBlank()) {
+            log.warn("Chưa cấu hình TELEGRAM_BOT_TOKEN hoặc TELEGRAM_CHAT_ID, bỏ qua cảnh báo yêu cầu kiểm tra lại phiếu #{}",
+                    ticket.getIncidentId());
+            return;
+        }
+
+        String message = String.format(
+                "YEU CAU SUA CHUA LAI (#INC-%d)\n"
+                        + "Admin: %s (%s)\n"
+                        + "Thiet bi: %s (%s)\n"
+                        + "Vi tri: Phong %s (%s)\n"
+                        + "Ly do yeu cau: %s\n"
+                        + "Mo ta su co: %s",
+                ticket.getIncidentId(),
+                adminName,
+                adminCode,
+                ticket.getDevice().getDeviceName(),
+                ticket.getDevice().getDeviceId(),
+                ticket.getDevice().getRoom().getRoomName(),
+                ticket.getDevice().getRoom().getBuilding(),
+                reason,
+                ticket.getDescription()
+        );
+
+        try {
+            restClient.post()
+                    .uri("https://api.telegram.org/bot{token}/sendMessage", botToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("chat_id", chatId, "text", message))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException ex) {
+            log.error("Không thể gửi cảnh báo yêu cầu kiểm tra lại cho phiếu #{}: {}",
+                    ticket.getIncidentId(), ex.getMessage());
         }
     }
 }

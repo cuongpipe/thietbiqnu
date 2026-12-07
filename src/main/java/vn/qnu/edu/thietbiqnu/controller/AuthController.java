@@ -2,8 +2,10 @@ package vn.qnu.edu.thietbiqnu.controller;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +22,7 @@ import vn.qnu.edu.thietbiqnu.service.AuthService;
 public class AuthController {
 
     private final AuthService authService;
+    private final ObjectProvider<ClientRegistrationRepository> clientRegistrationRepository;
 
     /**
      * Điều hướng trang gốc về đúng dashboard theo vai trò hiện tại.
@@ -38,12 +41,13 @@ public class AuthController {
      * Hiển thị trang đăng nhập (tự chuyển về dashboard nếu người dùng đã đăng nhập).
      */
     @GetMapping("/login")
-    public String loginPage(Authentication authentication) {
+    public String loginPage(Authentication authentication, Model model) {
         if (authentication != null && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken)) {
             User user = authService.getByUserCode(authentication.getName());
             return "redirect:" + authService.getLandingUrl(user);
         }
+        model.addAttribute("googleLoginEnabled", clientRegistrationRepository.getIfAvailable() != null);
         return "auth/login";
     }
 

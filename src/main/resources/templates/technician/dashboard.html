@@ -68,6 +68,14 @@
                     <section class="incident-description-box" aria-label="Mô tả sự cố và ảnh hiện trường">
                         <h4 class="incident-section-label">Mô tả người báo</h4>
                         <p class="incident-description" th:text="${inc.description}">Mô tả lỗi thiết bị</p>
+                        <div class="admin-review-note"
+                             th:if="${inc.adminReviewNote != null or (inc.status == 'Pending' and inc.resolutionNote != null)}">
+                            <h5 th:text="${inc.adminReviewNote != null ? 'Yêu cầu sửa lại từ Admin' : 'Ghi chú yêu cầu trước đây'}">
+                                Yêu cầu sửa lại từ Admin
+                            </h5>
+                            <p class="incident-description mb-0"
+                               th:text="${inc.adminReviewNote != null ? inc.adminReviewNote : inc.resolutionNote}">Lý do yêu cầu sửa lại</p>
+                        </div>
                         <button type="button" class="btn btn-sm btn-outline-clean"
                                 th:attr="data-img=@{${inc.imagePath}},data-title=${'#INC-' + inc.incidentId + ' — ' + inc.device.deviceName}"
                                 onclick="openEvidenceDialog(this)">
@@ -79,9 +87,11 @@
                         <h4 class="incident-section-label">Cập nhật kết quả xử lý</h4>
                         <form th:if="${inc.status == 'Pending'}"
                               th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/resolve'}" method="post" class="m-0">
-                            <label class="visually-hidden" th:for="'resolution-' + ${inc.incidentId}">Ghi chú xử lý</label>
+                            <label class="form-label fw-semibold" th:for="'resolution-' + ${inc.incidentId}">
+                                Lý do xử lý <span class="text-danger">*</span>
+                            </label>
                             <input type="text" th:id="'resolution-' + ${inc.incidentId}" name="resolutionNote" class="form-control form-control-sm mb-2"
-                                   placeholder="Ghi chú kiểm tra / linh kiện thay thế...">
+                                   placeholder="Nêu cách khắc phục hoặc căn cứ đề xuất ngừng sử dụng..." maxlength="500" required>
                             <div class="d-flex flex-wrap gap-2">
                                 <button type="submit" name="outcome" value="Resolved" class="btn btn-sm btn-primary-clean flex-grow-1">
                                     Đã khắc phục
