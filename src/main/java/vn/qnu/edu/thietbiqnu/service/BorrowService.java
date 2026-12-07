@@ -228,7 +228,7 @@ public class BorrowService {
             throw new IllegalArgumentException("Thiết bị hiện không ở trạng thái Sẵn sàng (Ready).");
         }
 
-        User borrower = userRepository.findByUserCode(userCode)
+        User borrower = userRepository.findByUserCodeForUpdate(userCode)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản người mượn: " + userCode));
         if (borrower.isAdminLocked()) {
             throw new IllegalArgumentException("Tài khoản " + userCode + " đang bị tạm khóa hành chính.");

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Kiểm kê thiết bị theo phòng học')}"></head>
 <body>
 
@@ -7,77 +7,90 @@
 
 <main class="app-container">
     <div class="page-header">
-        <div>
-            <h1 class="page-header-title">Kiểm kê Thiết bị theo Phòng học</h1>
-            <p class="page-header-desc">Quét liên tiếp tem QR các thiết bị có mặt trong phòng để đối soát tự động thành 3 nhóm: Khớp, Thiếu và Sai vị trí phòng (UC08).</p>
-        </div>
+        <hgroup>
+            <h1 class="page-header-title">Kiểm kê &amp; Đối soát Thiết bị Phòng học</h1>
+            <p class="page-header-desc">Chọn phòng học, quét tem QR từng thiết bị có mặt thực tế và chốt biên bản đối soát với sổ cái (UC08).</p>
+        </hgroup>
     </div>
 
-    <div th:if="${successMessage}" class="alert alert-success py-2 px-3 mb-3" style="font-size: 14px;" th:text="${successMessage}"></div>
-    <div th:if="${errorMessage}" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 14px;" th:text="${errorMessage}"></div>
+    <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
 
     <section class="clean-card p-4 mb-4">
-        <div class="row g-2 align-items-end mb-3">
-            <div class="col-12 col-md-5">
-                <label class="form-label fw-medium mb-1" style="font-size: 13.5px;">Chọn phòng cần kiểm kê</label>
+        <div class="row g-3 align-items-end mb-3">
+            <div class="col-12 col-md-4">
+                <label for="invRoomSelect" class="form-label fw-semibold mb-1" style="font-size: 13px;">1. PHÒNG HỌC KIỂM KÊ</label>
                 <select id="invRoomSelect" class="form-select">
                     <option th:each="r : ${rooms}" th:value="${r.roomId}" th:text="${r.roomName + ' (' + r.building + ')'}">A2-301</option>
                 </select>
             </div>
-            <div class="col-6 col-md-3 d-grid">
-                <button type="button" id="toggleInvScanBtn" class="btn btn-primary-clean">Bắt đầu quét QR</button>
+            <div class="col-12 col-md-5">
+                <label for="invManualCode" class="form-label fw-semibold mb-1" style="font-size: 13px;">2. NHẬP MÃ HOẶC QUÉT QR THIẾT BỊ</label>
+                <div class="input-group">
+                    <input type="text" id="invManualCode" class="form-control mono-data" placeholder="Gõ DeviceId rồi Enter...">
+                    <button type="button" id="invAddManualBtn" class="btn btn-outline-clean">Thêm mã</button>
+                </div>
             </div>
-            <div class="col-6 col-md-4 d-grid">
-                <button type="button" id="reconcileBtn" class="btn btn-outline-clean">Đối chiếu kết quả</button>
+            <div class="col-12 col-md-3 d-grid">
+                <button type="button" id="toggleInvScanBtn" class="btn btn-primary-clean py-2">Quét QR bằng camera</button>
             </div>
         </div>
 
-        <div id="invQrWrapper" class="d-none mb-3 p-3 rounded" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
-            <div id="inv-qr-reader" style="max-width: 380px; margin: 0 auto;"></div>
-            <div id="invScanToast" class="text-center clean-muted mt-2" style="font-size: 13px;">Quét liên tiếp mã QR thiết bị trong phòng...</div>
+        <div id="invQrWrapper" class="d-none mb-3 p-3 rounded-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+            <div id="inv-qr-reader" style="max-width: 360px; margin: 0 auto;"></div>
+            <output id="invScanToast" class="d-block text-center clean-muted mt-2" style="font-size: 13px;">Đưa camera vào tem QR trên thiết bị...</output>
         </div>
 
-        <div class="input-group input-group-sm mb-3">
-            <input type="text" id="invManualCode" class="form-control" placeholder="Nhập mã DeviceId thủ công nếu tem mờ (vd: DEV-PRJ-002)...">
-            <button type="button" id="invAddManualBtn" class="btn btn-outline-clean">Thêm vào phiên</button>
-            <button type="button" id="invClearBtn" class="btn btn-outline-clean">Xóa danh sách quét</button>
+        <div class="d-flex justify-content-between align-items-center mb-2 pt-2 border-top" style="border-color: var(--border-color) !important;">
+            <div class="fw-semibold" style="font-size: 13.5px;">
+                Mã đã ghi nhận trong phiên (<output id="scannedCount" class="mono-data">0</output>)
+                <span class="clean-muted fw-normal" style="font-size: 12.5px;">— bấm vào thẻ mã để xóa nhầm</span>
+            </div>
+            <button type="button" id="invClearBtn" class="btn btn-link btn-sm text-danger p-0 text-decoration-none d-none">Xóa toàn bộ</button>
         </div>
-
-        <div>
-            <div class="fw-medium mb-1" style="font-size: 13.5px;">Danh sách mã thiết bị đã quét (<span id="scannedCount">0</span>):</div>
-            <div id="scannedTags" class="d-flex flex-wrap gap-1"></div>
+        <div id="scannedTags" class="d-flex flex-wrap gap-1.5">
+            <span class="clean-muted" style="font-size: 13px;">Chưa quét mã nào.</span>
         </div>
     </section>
 
-    <section id="reconcileResultSection" class="clean-card p-4 d-none">
+    <section id="reconcileResultSection" class="clean-card p-4">
         <div class="section-header">
             <div>
-                <h2 class="clean-title fs-6 mb-0" id="recTitle">Kết quả đối soát</h2>
-                <div class="clean-muted" style="font-size: 13px;" id="recSubtitle"></div>
+                <h2 class="clean-title fs-6 mb-0" id="recTitle">Kết quả đối soát sổ cái</h2>
+                <output class="clean-muted" style="font-size: 13px;" id="recSubtitle">Đang tải dữ liệu phòng...</output>
             </div>
-            <form th:action="@{/storekeeper/inventory/save}" method="post" class="m-0">
+            <form th:action="@{/storekeeper/inventory/save}" method="post" id="saveInventoryForm" class="m-0">
                 <input type="hidden" name="roomId" id="saveRoomId">
                 <input type="hidden" name="codesText" id="saveCodesText">
-                <button type="submit" class="btn btn-primary-clean btn-sm px-4 py-2">Lưu kết quả đối soát vào AuditLogs</button>
+                <button type="submit" id="saveInventoryBtn" class="btn btn-primary-clean px-4 py-2" disabled>3. Chốt &amp; Lưu kiểm kê</button>
             </form>
         </div>
 
         <div class="row g-3">
             <div class="col-12 col-md-4">
-                <div class="p-3 rounded h-100" style="background-color: var(--success-soft); border: 1px solid #A7F3D0;">
-                    <div class="fw-semibold mb-2" style="color: var(--success);">Khớp (<span id="cntMatched">0</span>)</div>
+                <div class="p-3 rounded-3 h-100" style="background-color: var(--success-soft); border: 1px solid var(--success-border);">
+                    <div class="fw-bold mb-2 d-flex justify-content-between" style="color: var(--success);">
+                        <span>Khớp tại phòng</span>
+                        <output id="cntMatched" class="mono-data">0</output>
+                    </div>
                     <ul id="listMatched" class="list-unstyled mb-0" style="font-size: 13.5px;"></ul>
                 </div>
             </div>
             <div class="col-12 col-md-4">
-                <div class="p-3 rounded h-100" style="background-color: var(--danger-soft); border: 1px solid #FECACA;">
-                    <div class="fw-semibold mb-2" style="color: var(--danger);">Thiếu (<span id="cntMissing">0</span>)</div>
+                <div class="p-3 rounded-3 h-100" style="background-color: var(--danger-soft); border: 1px solid var(--danger-border);">
+                    <div class="fw-bold mb-2 d-flex justify-content-between" style="color: var(--danger);">
+                        <span>Chưa quét thấy / Thiếu</span>
+                        <output id="cntMissing" class="mono-data">0</output>
+                    </div>
                     <ul id="listMissing" class="list-unstyled mb-0" style="font-size: 13.5px;"></ul>
                 </div>
             </div>
             <div class="col-12 col-md-4">
-                <div class="p-3 rounded h-100" style="background-color: var(--warning-soft); border: 1px solid #FDE68A;">
-                    <div class="fw-semibold mb-2" style="color: var(--warning);">Sai vị trí phòng (<span id="cntWrong">0</span>)</div>
+                <div class="p-3 rounded-3 h-100" style="background-color: var(--warning-soft); border: 1px solid var(--warning-border);">
+                    <div class="fw-bold mb-2 d-flex justify-content-between" style="color: var(--warning);">
+                        <span>Sai phòng / Mã lạ</span>
+                        <output id="cntWrong" class="mono-data">0</output>
+                    </div>
                     <ul id="listWrong" class="list-unstyled mb-0" style="font-size: 13.5px;"></ul>
                 </div>
             </div>
@@ -91,35 +104,87 @@
     const scannedSet = new Set();
     let invScanner = null;
     let invScanning = false;
+    let currentRoomId = document.getElementById('invRoomSelect').value;
 
-    function addScannedCode(raw) {
+    function normalizeCode(raw) {
         const clean = (raw || '').trim();
-        if (!clean) return;
-        const normalized = clean.includes('/') ? clean.substring(clean.lastIndexOf('/') + 1).trim().toUpperCase() : clean.toUpperCase();
+        if (!clean) return '';
+        return clean.includes('/')
+            ? clean.substring(clean.lastIndexOf('/') + 1).trim().toUpperCase()
+            : clean.toUpperCase();
+    }
+
+    async function stopCamera() {
+        const wrapper = document.getElementById('invQrWrapper');
+        const btn = document.getElementById('toggleInvScanBtn');
+        if (invScanning && invScanner) {
+            try { await invScanner.stop(); } catch (e) {}
+        }
+        invScanning = false;
+        wrapper.classList.add('d-none');
+        btn.textContent = 'Quét QR bằng camera';
+    }
+
+    function updateSaveButtonState() {
+        document.getElementById('saveInventoryBtn').disabled = (scannedSet.size === 0);
+    }
+
+    async function addScannedCode(raw, fromCamera = false) {
+        const normalized = normalizeCode(raw);
+        if (!normalized) return;
+
+        const toast = document.getElementById('invScanToast');
         if (scannedSet.has(normalized)) {
-            document.getElementById('invScanToast').textContent = 'Đã quét mã ' + normalized + ' trước đó (bỏ qua trùng lặp).';
+            toast.textContent = 'Mã ' + normalized + ' đã có trong phiên.';
+            if (fromCamera) await stopCamera();
             return;
         }
         scannedSet.add(normalized);
-        document.getElementById('invScanToast').textContent = 'Đã ghi nhận: ' + normalized;
+        toast.textContent = 'Đã quét: ' + normalized;
         renderScannedTags();
+        updateSaveButtonState();
+        if (fromCamera) await stopCamera();
+        await runReconcile();
+    }
+
+    async function removeScannedCode(code) {
+        scannedSet.delete(code);
+        renderScannedTags();
+        updateSaveButtonState();
+        await runReconcile();
     }
 
     function renderScannedTags() {
         document.getElementById('scannedCount').textContent = scannedSet.size;
+        const clearBtn = document.getElementById('invClearBtn');
         const container = document.getElementById('scannedTags');
-        container.innerHTML = '';
+        container.replaceChildren();
+
+        if (scannedSet.size === 0) {
+            clearBtn.classList.add('d-none');
+            const empty = document.createElement('span');
+            empty.className = 'clean-muted';
+            empty.style.fontSize = '13px';
+            empty.textContent = 'Chưa quét mã nào.';
+            container.appendChild(empty);
+            return;
+        }
+
+        clearBtn.classList.remove('d-none');
         scannedSet.forEach(code => {
-            const span = document.createElement('span');
-            span.className = 'badge-clean badge-accent mono-data';
-            span.textContent = code;
-            container.appendChild(span);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-sm badge-clean badge-accent mono-data';
+            btn.title = 'Bấm để xóa mã này';
+            btn.textContent = code + ' ×';
+            btn.addEventListener('click', () => removeScannedCode(code));
+            container.appendChild(btn);
         });
     }
 
     function renderList(elId, items) {
         const ul = document.getElementById(elId);
-        ul.innerHTML = '';
+        ul.replaceChildren();
         if (!items || items.length === 0) {
             const li = document.createElement('li');
             li.className = 'clean-muted';
@@ -130,65 +195,109 @@
         items.forEach(item => {
             const li = document.createElement('li');
             li.className = 'mb-2';
-            li.innerHTML = '<strong>' + item.deviceId + '</strong> - ' + item.deviceName
-                + '<div class="clean-muted" style="font-size: 12px;">' + item.note + '</div>';
+            const deviceId = document.createElement('strong');
+            deviceId.className = 'mono-data';
+            deviceId.textContent = item.deviceId || '';
+            li.appendChild(deviceId);
+            li.appendChild(document.createTextNode(' - ' + (item.deviceName || '')));
+
+            const note = document.createElement('div');
+            note.className = 'clean-muted';
+            note.style.fontSize = '12px';
+            note.textContent = item.note || '';
+            li.appendChild(note);
             ul.appendChild(li);
         });
     }
 
-    document.getElementById('invAddManualBtn').addEventListener('click', () => {
-        const input = document.getElementById('invManualCode');
-        addScannedCode(input.value);
-        input.value = '';
-    });
+    async function runReconcile() {
+        const roomSelect = document.getElementById('invRoomSelect');
+        if (!roomSelect.value) return;
 
-    document.getElementById('invClearBtn').addEventListener('click', () => {
-        scannedSet.clear();
-        renderScannedTags();
-        document.getElementById('reconcileResultSection').classList.add('d-none');
-    });
-
-    document.getElementById('reconcileBtn').addEventListener('click', async () => {
-        const roomId = Number(document.getElementById('invRoomSelect').value);
+        const roomId = Number(roomSelect.value);
         const codes = Array.from(scannedSet);
         const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
         const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
 
-        const resp = await fetch('/storekeeper/inventory/reconcile', {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify({ roomId: roomId, codes: codes })
-        });
-        const data = await resp.json();
-        if (!resp.ok) {
-            alert(data.error || 'Lỗi đối soát kiểm kê.');
+        try {
+            const resp = await fetch('/storekeeper/inventory/reconcile', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ roomId: roomId, codes: codes })
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                document.getElementById('recSubtitle').textContent = data.error || 'Lỗi đối soát kiểm kê.';
+                return;
+            }
+            document.getElementById('recTitle').textContent = 'Đối soát Phòng ' + data.roomName;
+            document.getElementById('recSubtitle').textContent =
+                'Sổ cái phòng: ' + data.ledgerCount + ' thiết bị · Đã khớp: ' + data.matched.length + '/' + data.ledgerCount;
+            document.getElementById('cntMatched').textContent = data.matched.length;
+            document.getElementById('cntMissing').textContent = data.missing.length;
+            document.getElementById('cntWrong').textContent = data.wrongRoom.length;
+            renderList('listMatched', data.matched);
+            renderList('listMissing', data.missing);
+            renderList('listWrong', data.wrongRoom);
+            document.getElementById('saveRoomId').value = roomId;
+            document.getElementById('saveCodesText').value = codes.join(',');
+        } catch (e) {
+            document.getElementById('recSubtitle').textContent = 'Không kết nối được máy chủ để đối soát.';
+        }
+    }
+
+    document.getElementById('invRoomSelect').addEventListener('change', async (e) => {
+        if (scannedSet.size > 0 && !confirm('Đổi phòng sẽ xóa danh sách mã đang quét ở phòng cũ. Tiếp tục?')) {
+            e.target.value = currentRoomId;
             return;
         }
-        document.getElementById('recTitle').textContent = 'Kết quả đối soát Phòng ' + data.roomName;
-        document.getElementById('recSubtitle').textContent = 'Sổ cái phòng: ' + data.ledgerCount + ' thiết bị';
-        document.getElementById('cntMatched').textContent = data.matched.length;
-        document.getElementById('cntMissing').textContent = data.missing.length;
-        document.getElementById('cntWrong').textContent = data.wrongRoom.length;
-        renderList('listMatched', data.matched);
-        renderList('listMissing', data.missing);
-        renderList('listWrong', data.wrongRoom);
-        document.getElementById('saveRoomId').value = roomId;
-        document.getElementById('saveCodesText').value = codes.join(',');
-        document.getElementById('reconcileResultSection').classList.remove('d-none');
+        await stopCamera();
+        currentRoomId = e.target.value;
+        scannedSet.clear();
+        renderScannedTags();
+        updateSaveButtonState();
+        await runReconcile();
+    });
+
+    document.getElementById('invAddManualBtn').addEventListener('click', async () => {
+        const input = document.getElementById('invManualCode');
+        await addScannedCode(input.value, false);
+        input.value = '';
+        input.focus();
+    });
+
+    document.getElementById('invManualCode').addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const input = e.target;
+            await addScannedCode(input.value, false);
+            input.value = '';
+        }
+    });
+
+    document.getElementById('invClearBtn').addEventListener('click', async () => {
+        scannedSet.clear();
+        renderScannedTags();
+        updateSaveButtonState();
+        await runReconcile();
+    });
+
+    document.getElementById('saveInventoryForm').addEventListener('submit', (e) => {
+        if (scannedSet.size === 0) {
+            e.preventDefault();
+            alert('Hãy quét hoặc thêm ít nhất 1 mã thiết bị trước khi chốt lưu kiểm kê.');
+        }
     });
 
     document.getElementById('toggleInvScanBtn').addEventListener('click', async () => {
-        const wrapper = document.getElementById('invQrWrapper');
-        const btn = document.getElementById('toggleInvScanBtn');
-        if (invScanning && invScanner) {
-            try { await invScanner.stop(); } catch (e) {}
-            invScanning = false;
-            wrapper.classList.add('d-none');
-            btn.textContent = 'Bắt đầu quét QR';
+        if (invScanning) {
+            await stopCamera();
             return;
         }
+        const wrapper = document.getElementById('invQrWrapper');
+        const btn = document.getElementById('toggleInvScanBtn');
         wrapper.classList.remove('d-none');
         btn.textContent = 'Dừng camera';
         if (!invScanner) invScanner = new Html5Qrcode('inv-qr-reader');
@@ -196,12 +305,17 @@
             await invScanner.start(
                 { facingMode: 'environment' },
                 { fps: 10, qrbox: { width: 220, height: 220 } },
-                (decodedText) => addScannedCode(decodedText)
+                (decodedText) => addScannedCode(decodedText, true)
             );
             invScanning = true;
         } catch (err) {
-            document.getElementById('invScanToast').textContent = 'Không mở được camera (cần HTTPS). Dùng ô nhập mã thủ công.';
+            document.getElementById('invScanToast').textContent = 'Không mở được camera (cần HTTPS hoặc localhost). Hãy nhập mã thủ công ở ô trên.';
         }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        updateSaveButtonState();
+        runReconcile();
     });
 </script>
 </body>

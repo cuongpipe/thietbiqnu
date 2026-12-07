@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Không có quyền truy cập (403)')}"></head>
 <body>
 
-<main class="auth-wrapper">
-    <section class="clean-card p-4 p-md-5 text-center" style="max-width: 460px;">
-        <div class="badge-clean badge-danger mb-3">HTTP 403 Forbidden</div>
+<main class="app-container error-shell d-flex justify-content-center align-items-center" style="min-height: 90dvh;">
+    <section class="clean-card p-4 p-md-5 text-center w-100" style="max-width: 460px;">
+        <span class="badge-clean badge-danger mono-data mb-3">HTTP 403 FORBIDDEN</span>
         <h1 class="clean-title fs-4 mb-2">Không có quyền truy cập</h1>
         <p class="clean-muted mb-4" style="font-size: 14px;">
-            Tài khoản hiện tại không có quyền truy cập vào chức năng hoặc đường dẫn này.
+            Vai trò tài khoản hiện tại không được phân quyền sử dụng chức năng hoặc đường dẫn này.
         </p>
-        <a th:href="@{${homeUrl}}" class="btn btn-primary-clean px-4 py-2">Về trang chính của bạn</a>
+        <a th:href="@{${homeUrl}}" class="btn btn-primary-clean px-4 py-2">Quay về trang chính của bạn</a>
     </section>
 </main>
 

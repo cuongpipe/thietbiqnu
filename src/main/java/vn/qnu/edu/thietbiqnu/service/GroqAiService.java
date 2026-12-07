@@ -13,6 +13,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.Room;
@@ -28,6 +29,11 @@ import vn.qnu.edu.thietbiqnu.repository.ShiftConfigRepository;
 @Service
 @Slf4j
 public class GroqAiService {
+
+    private static final String BUSY_MESSAGE =
+            "Trợ lý AI hiện đang bận, vui lòng thử lại sau hoặc tra cứu thủ công";
+    private static final int MAX_HTTP_TIMEOUT_MS = 4500;
+    private static final int CONNECT_TIMEOUT_MS = 1500;
 
     private final RoomRepository roomRepository;
     private final DeviceRepository deviceRepository;
@@ -54,10 +60,12 @@ public class GroqAiService {
         this.shiftConfigRepository = shiftConfigRepository;
         this.clock = clock;
 
-        // Cấu hình timeout ngắt kết nối tối đa 5,0 giây theo NFR-01.4
+        int boundedTimeoutMs = Math.max(1, Math.min(timeoutMs, MAX_HTTP_TIMEOUT_MS));
+        int connectTimeoutMs = Math.min(CONNECT_TIMEOUT_MS, boundedTimeoutMs);
+        int readTimeoutMs = Math.max(1, boundedTimeoutMs - connectTimeoutMs);
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(timeoutMs);
-        factory.setReadTimeout(timeoutMs);
+        factory.setConnectTimeout(connectTimeoutMs);
+        factory.setReadTimeout(readTimeoutMs);
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.groq.com/openai/v1")
                 .requestFactory(factory)
@@ -112,10 +120,10 @@ public class GroqAiService {
                     return msgMap.get("content").toString().trim();
                 }
             }
-            return "Trợ lý AI hiện đang bận, vui lòng thử lại sau hoặc tra cứu thủ công.";
-        } catch (Exception ex) {
-            log.error("Lỗi kết nối hoặc quá thời gian chờ (5s) Groq Cloud API: {}", ex.getMessage());
-            return "Trợ lý AI hiện đang bận, vui lòng thử lại sau hoặc tra cứu thủ công.";
+            return BUSY_MESSAGE;
+        } catch (RestClientException ex) {
+            log.error("Lỗi kết nối hoặc quá thời gian chờ Groq Cloud API: {}", ex.getMessage());
+            return BUSY_MESSAGE;
         }
     }
 

@@ -28,5 +28,7 @@ public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, 
             + "WHERE i.incidentId = :incidentId")
     Optional<IncidentTicket> findByIdWithDetails(@Param("incidentId") Integer incidentId);
 
+    Optional<IncidentTicket> findFirstByDevice_DeviceIdOrderByReportTimeDesc(String deviceId);
+
     long countByStatus(String status);
 }

@@ -56,9 +56,7 @@
                 <span class="fw-medium" th:text="'Phòng ' + ${ru.roomName}">A2-301</span>
                 <span class="clean-muted mono-data" th:text="${ru.borrowCount + ' lượt'}">0 lượt</span>
             </div>
-            <div class="progress" style="height: 8px; background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
-                <div class="progress-bar" role="progressbar" th:style="'width:' + ${ru.percent} + '%; background-color: var(--accent);'"></div>
-            </div>
+            <meter class="usage-meter" min="0" max="100" th:value="${ru.percent}" aria-label="Tần suất sử dụng theo phòng"></meter>
         </div>
     </section>
 

@@ -37,18 +37,21 @@ import org.springframework.web.context.WebApplicationContext;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
+import vn.qnu.edu.thietbiqnu.entity.ShiftConfig;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.BorrowTicketRepository;
 import vn.qnu.edu.thietbiqnu.repository.CategoryRepository;
 import vn.qnu.edu.thietbiqnu.repository.DeviceRepository;
 import vn.qnu.edu.thietbiqnu.repository.IncidentTicketRepository;
 import vn.qnu.edu.thietbiqnu.repository.RoomRepository;
+import vn.qnu.edu.thietbiqnu.repository.ShiftConfigRepository;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 import vn.qnu.edu.thietbiqnu.service.BorrowService;
+import vn.qnu.edu.thietbiqnu.service.DeviceService;
 import vn.qnu.edu.thietbiqnu.service.GroqAiService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.jpa.database-platform=org.hibernate.dialect.MariaDBDialect")
 @Transactional
 class ThietbiqnuApplicationTests {
 
@@ -63,6 +66,9 @@ class ThietbiqnuApplicationTests {
 
     @Autowired
     private RoomRepository roomRepository;
+
+    @Autowired
+    private ShiftConfigRepository shiftConfigRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -83,6 +89,9 @@ class ThietbiqnuApplicationTests {
     private IncidentService incidentService;
 
     @Autowired
+    private DeviceService deviceService;
+
+    @Autowired
     private IncidentTicketRepository incidentTicketRepository;
 
     @Autowired
@@ -95,6 +104,33 @@ class ThietbiqnuApplicationTests {
         this.mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
                 .build();
+        normalizeShiftConfigurations();
+    }
+
+    private void normalizeShiftConfigurations() {
+        List<ShiftConfig> shifts = shiftConfigRepository.findAll();
+        java.util.Set<String> foundShifts = new java.util.HashSet<>();
+        for (ShiftConfig shift : shifts) {
+            String name = shift.getShiftName().trim().toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("sáng")) {
+                shift.setStartTime(LocalTime.of(6, 0));
+                shift.setEndTime(LocalTime.of(11, 50));
+                foundShifts.add("Sáng");
+            } else if (name.contains("chiều")) {
+                shift.setStartTime(LocalTime.of(12, 0));
+                shift.setEndTime(LocalTime.of(17, 50));
+                foundShifts.add("Chiều");
+            } else if (name.contains("tối")) {
+                shift.setStartTime(LocalTime.of(18, 0));
+                shift.setEndTime(LocalTime.of(22, 0));
+                foundShifts.add("Tối");
+            } else {
+                shift.setStartTime(LocalTime.MIDNIGHT);
+                shift.setEndTime(LocalTime.MIDNIGHT.plusMinutes(1));
+            }
+        }
+        assertThat(foundShifts).containsExactlyInAnyOrder("Sáng", "Chiều", "Tối");
+        shiftConfigRepository.saveAll(shifts);
     }
 
     @Test
@@ -195,6 +231,13 @@ class ThietbiqnuApplicationTests {
 
         // Sau khi thiết bị ở trạng thái Maintenance, Admin có thể từ chối để đưa về UnderInspection
         Device d = deviceRepository.findById("DEV-TEST-99").orElseThrow();
+        IncidentTicket priorIncident = new IncidentTicket();
+        priorIncident.setReporter(userRepository.findByUserCode("KTV01").orElseThrow());
+        priorIncident.setDevice(d);
+        priorIncident.setDescription("Thiết bị cần được kiểm tra lại sau bảo trì.");
+        priorIncident.setImagePath("/uploads/incidents/original-proof.jpg");
+        priorIncident.setStatus("Maintenance");
+        incidentTicketRepository.save(priorIncident);
         d.setStatus("Maintenance");
         deviceRepository.save(d);
 
@@ -205,8 +248,13 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertThat(deviceRepository.findById("DEV-TEST-99").orElseThrow().getStatus()).isEqualTo("UnderInspection");
+        IncidentTicket reopened = incidentTicketRepository.findById(priorIncident.getIncidentId()).orElseThrow();
+        assertThat(reopened.getStatus()).isEqualTo("Pending");
+        assertThat(reopened.getImagePath()).isEqualTo("/uploads/incidents/original-proof.jpg");
 
         // Chuyển lại Maintenance để test Admin xác nhận Disposed và UC01 tự ẩn
+        reopened.setStatus("Maintenance");
+        incidentTicketRepository.save(reopened);
         d.setStatus("Maintenance");
         deviceRepository.save(d);
 
@@ -221,6 +269,51 @@ class ThietbiqnuApplicationTests {
                         .param("code", "DEV-TEST-99")
                         .with(user("4651050032").roles("USER")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void cannotChangeDeviceCategoryOrRoomWhileInUseOrUnderInspection() {
+        Device device = deviceRepository.findById("DEV-MIC-01").orElseThrow();
+        var fixedCategory = categoryRepository.findAll().stream()
+                .filter(category -> "FIXED".equalsIgnoreCase(category.getGroupType()))
+                .findFirst().orElseThrow();
+        var otherRoom = roomRepository.findAll().stream()
+                .filter(room -> !room.getRoomId().equals(device.getRoom().getRoomId()))
+                .findFirst().orElseThrow();
+
+        device.setStatus("InUse");
+        deviceRepository.save(device);
+        assertThatThrownBy(() -> deviceService.updateDevice(
+                device.getDeviceId(), device.getDeviceName(), fixedCategory.getCategoryId(),
+                device.getRoom().getRoomId(), device.getSpecifications(), "KHO01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Không thể thay đổi nhóm quản lý hoặc phòng học");
+
+        device.setStatus("UnderInspection");
+        deviceRepository.save(device);
+        assertThatThrownBy(() -> deviceService.updateDevice(
+                device.getDeviceId(), device.getDeviceName(), device.getCategory().getCategoryId(),
+                otherRoom.getRoomId(), device.getSpecifications(), "KHO01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Không thể thay đổi nhóm quản lý hoặc phòng học");
+    }
+
+    @Test
+    void rejectingDisposeWithoutIncidentDoesNotChangeDeviceStatus() {
+        Integer categoryId = categoryRepository.findAll().get(0).getCategoryId();
+        Integer roomId = roomRepository.findAll().get(0).getRoomId();
+        deviceService.createDevice("DEV-TEST-NO-INC", "Thiết bị không có phiếu sự cố",
+                categoryId, roomId, null, "KHO01");
+        Device device = deviceRepository.findById("DEV-TEST-NO-INC").orElseThrow();
+        device.setStatus("Maintenance");
+        deviceRepository.save(device);
+
+        assertThatThrownBy(() -> deviceService.rejectDisposeAndReinspect(
+                device.getDeviceId(), "Yêu cầu sửa lại", "ADMIN01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("chưa có phiếu sự cố");
+        assertThat(deviceRepository.findById(device.getDeviceId()).orElseThrow().getStatus())
+                .isEqualTo("Maintenance");
     }
 
     @Test

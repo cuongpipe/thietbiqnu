@@ -1,113 +1,118 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:fragment="head(pageTitle)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
-    <title th:text="${pageTitle} + ' | Quản lý Thiết bị QNU'">Quản lý Thiết bị QNU</title>
+    <title th:text="${pageTitle} + ' | Hệ thống Thiết bị QNU'">Hệ thống Thiết bị QNU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link th:href="@{/css/app.css}" rel="stylesheet">
 </head>
 <body>
 
 <header th:fragment="navbar(currentUser)" class="app-navbar">
-    <nav class="app-container py-2 d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <!-- Thương hiệu và liên kết điều hướng trên màn hình lớn -->
-        <div class="d-flex align-items-center gap-4">
-            <a th:href="@{/}" class="d-flex align-items-center gap-2 text-decoration-none py-1">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="7" height="7"></rect>
-                    <rect x="14" y="3" width="7" height="7"></rect>
-                    <rect x="3" y="14" width="7" height="7"></rect>
-                    <path d="M14 14h3v3h-3z"></path>
-                    <path d="M20 14v7h-7"></path>
-                </svg>
-                <span class="clean-title fs-6">QNU Thiết bị</span>
-            </a>
+    <a th:href="@{/}" class="brand-link" aria-label="QNU Equipment, về trang chính">
+        <span class="brand-emblem" aria-hidden="true">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+                <path d="M14 14h3v3h-3zM20 14v7h-7"></path>
+            </svg>
+        </span>
+        <span>
+            <strong class="brand-name">QNU Equipment</strong>
+            <small class="brand-caption">Thiết bị · Phòng học</small>
+        </span>
+    </a>
 
-            <div class="d-none d-md-flex flex-wrap align-items-center gap-1" th:if="${currentUser != null}">
-                <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/dashboard}" class="nav-link-item">Tra cứu &amp; QR</a>
+    <section class="rail-profile" th:if="${currentUser != null}" aria-label="Tài khoản hiện tại">
+        <span class="rail-overline">Đang đăng nhập</span>
+        <strong class="rail-user-name" th:text="${currentUser.fullName}">Người dùng</strong>
+        <span class="rail-user-code mono-data">
+            <span th:text="${currentUser.userCode}">CODE</span>
+            <span aria-hidden="true"> · </span>
+            <span th:text="${currentUser.role.roleName}">ROLE</span>
+        </span>
+    </section>
 
-                <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
-                    <a th:href="@{/storekeeper/dashboard}" class="nav-link-item">Quét QR Phòng trực</a>
-                    <a th:href="@{/storekeeper/devices}" class="nav-link-item">Kho &amp; Tem QR</a>
-                    <a th:href="@{/storekeeper/inventory}" class="nav-link-item">Kiểm kê phòng</a>
-                    <a th:href="@{/storekeeper/unlock}" class="nav-link-item">Mở khóa 3-Strike</a>
-                </th:block>
+    <nav class="rail-navigation" th:if="${currentUser != null}" aria-label="Điều hướng chính">
+        <span class="rail-section-label">Không gian làm việc</span>
 
-                <th:block th:if="${currentUser.role.roleName == 'TECHNICIAN'}">
-                    <a th:href="@{/technician/dashboard}" class="nav-link-item">Xử lý sự cố</a>
-                </th:block>
+        <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/dashboard}" class="nav-link-item">Tra cứu &amp; QR cá nhân</a>
 
-                <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
-                    <a th:href="@{/admin/dashboard}" class="nav-link-item">Tổng quan</a>
-                    <a th:href="@{/admin/devices}" class="nav-link-item">Thiết bị &amp; Tem QR</a>
-                    <a th:href="@{/admin/users}" class="nav-link-item">Người dùng</a>
-                    <a th:href="@{/admin/config}" class="nav-link-item">Ca học &amp; Danh mục</a>
-                    <a th:href="@{/admin/reports}" class="nav-link-item">Thống kê &amp; AuditLog</a>
-                </th:block>
-            </div>
-        </div>
+        <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
+            <a th:href="@{/storekeeper/dashboard}" class="nav-link-item">Phòng trực QR</a>
+            <a th:href="@{/storekeeper/devices}" class="nav-link-item">Kho &amp; Tem QR</a>
+            <a th:href="@{/storekeeper/inventory}" class="nav-link-item">Kiểm kê phòng</a>
+            <a th:href="@{/storekeeper/unlock}" class="nav-link-item">Mở khóa 3-Strike</a>
+        </th:block>
 
-        <!-- Thông tin tài khoản (desktop) -->
-        <div class="d-none d-md-flex align-items-center gap-2" th:if="${currentUser != null}">
-            <div class="text-end me-2">
-                <div class="fw-semibold" style="font-size: 13.5px;" th:text="${currentUser.fullName}">Người dùng</div>
-                <div class="clean-muted mono-data" style="font-size: 12px;">
-                    <span th:text="${currentUser.userCode}">CODE</span>
-                    <span>&middot;</span>
-                    <span th:text="${currentUser.role.roleName}">ROLE</span>
-                </div>
-            </div>
-            <a th:href="@{/change-password}" class="btn btn-sm btn-outline-clean px-3">Đổi mật khẩu</a>
-            <form th:action="@{/logout}" method="post" class="m-0">
-                <button type="submit" class="btn btn-sm btn-outline-clean px-3">Đăng xuất</button>
-            </form>
-        </div>
+        <th:block th:if="${currentUser.role.roleName == 'TECHNICIAN'}">
+            <a th:href="@{/technician/dashboard}" class="nav-link-item">Xử lý sự cố</a>
+        </th:block>
 
-        <!-- Menu rút gọn trên di động dùng thẻ <details> chuẩn HTML 2026 -->
-        <details class="mobile-nav-details d-md-none w-100" th:if="${currentUser != null}">
-            <summary class="w-100">
-                <span>
-                    <span th:text="${currentUser.fullName}">Người dùng</span>
-                    <span class="clean-muted mono-data ms-1" style="font-size: 12px;" th:text="'(' + ${currentUser.userCode} + ')'"></span>
-                </span>
-                <span class="clean-muted" style="font-size: 13px;">Danh mục</span>
-            </summary>
-            <div class="d-grid gap-2 mt-2 pt-2 border-top" style="border-color: var(--border-color) !important;">
-                <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/dashboard}" class="btn btn-sm btn-outline-clean">Tra cứu &amp; QR</a>
-
-                <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
-                    <a th:href="@{/storekeeper/dashboard}" class="btn btn-sm btn-outline-clean">Quét QR Phòng trực</a>
-                    <a th:href="@{/storekeeper/devices}" class="btn btn-sm btn-outline-clean">Kho &amp; Tem QR</a>
-                    <a th:href="@{/storekeeper/inventory}" class="btn btn-sm btn-outline-clean">Kiểm kê phòng</a>
-                    <a th:href="@{/storekeeper/unlock}" class="btn btn-sm btn-outline-clean">Mở khóa 3-Strike</a>
-                </th:block>
-
-                <th:block th:if="${currentUser.role.roleName == 'TECHNICIAN'}">
-                    <a th:href="@{/technician/dashboard}" class="btn btn-sm btn-outline-clean">Xử lý sự cố</a>
-                </th:block>
-
-                <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
-                    <a th:href="@{/admin/dashboard}" class="btn btn-sm btn-outline-clean">Tổng quan</a>
-                    <a th:href="@{/admin/devices}" class="btn btn-sm btn-outline-clean">Thiết bị &amp; Tem QR</a>
-                    <a th:href="@{/admin/users}" class="btn btn-sm btn-outline-clean">Người dùng</a>
-                    <a th:href="@{/admin/config}" class="btn btn-sm btn-outline-clean">Ca học &amp; Danh mục</a>
-                    <a th:href="@{/admin/reports}" class="btn btn-sm btn-outline-clean">Thống kê &amp; AuditLog</a>
-                </th:block>
-
-                <a th:href="@{/change-password}" class="btn btn-sm btn-outline-clean">Đổi mật khẩu</a>
-                <form th:action="@{/logout}" method="post" class="m-0 d-grid">
-                    <button type="submit" class="btn btn-sm btn-outline-danger">Đăng xuất</button>
-                </form>
-            </div>
-        </details>
+        <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
+            <a th:href="@{/admin/dashboard}" class="nav-link-item">Tổng quan</a>
+            <a th:href="@{/admin/devices}" class="nav-link-item">Thiết bị &amp; Tem QR</a>
+            <a th:href="@{/admin/users}" class="nav-link-item">Người dùng</a>
+            <a th:href="@{/admin/config}" class="nav-link-item">Ca học &amp; Danh mục</a>
+            <a th:href="@{/admin/reports}" class="nav-link-item">Thống kê &amp; AuditLog</a>
+        </th:block>
     </nav>
+
+    <div class="rail-footer" th:if="${currentUser != null}">
+        <a th:href="@{/change-password}">Đổi mật khẩu</a>
+        <form th:action="@{/logout}" method="post" class="m-0">
+            <button type="submit" class="rail-signout">Đăng xuất hệ thống</button>
+        </form>
+        <p class="rail-footnote">TRƯỜNG ĐẠI HỌC QUY NHƠN · NỘI BỘ</p>
+    </div>
+
+    <details class="mobile-nav-details" th:if="${currentUser != null}">
+        <summary>Điều hướng</summary>
+        <nav class="mobile-nav-panel" aria-label="Điều hướng trên thiết bị di động">
+            <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/dashboard}" class="nav-link-item">Tra cứu &amp; QR cá nhân</a>
+
+            <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
+                <a th:href="@{/storekeeper/dashboard}" class="nav-link-item">Phòng trực QR</a>
+                <a th:href="@{/storekeeper/devices}" class="nav-link-item">Kho &amp; Tem QR</a>
+                <a th:href="@{/storekeeper/inventory}" class="nav-link-item">Kiểm kê phòng</a>
+                <a th:href="@{/storekeeper/unlock}" class="nav-link-item">Mở khóa 3-Strike</a>
+            </th:block>
+
+            <th:block th:if="${currentUser.role.roleName == 'TECHNICIAN'}">
+                <a th:href="@{/technician/dashboard}" class="nav-link-item">Xử lý sự cố</a>
+            </th:block>
+
+            <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
+                <a th:href="@{/admin/dashboard}" class="nav-link-item">Tổng quan</a>
+                <a th:href="@{/admin/devices}" class="nav-link-item">Thiết bị &amp; Tem QR</a>
+                <a th:href="@{/admin/users}" class="nav-link-item">Người dùng</a>
+                <a th:href="@{/admin/config}" class="nav-link-item">Ca học &amp; Danh mục</a>
+                <a th:href="@{/admin/reports}" class="nav-link-item">Thống kê &amp; AuditLog</a>
+            </th:block>
+
+            <a th:href="@{/change-password}" class="nav-link-item">Đổi mật khẩu</a>
+            <form th:action="@{/logout}" method="post" class="m-0">
+                <button type="submit" class="rail-signout">Đăng xuất</button>
+            </form>
+        </nav>
+    </details>
 </header>
 
 <div th:fragment="scripts">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.querySelectorAll('.nav-link-item').forEach((link) => {
+            if (window.location.pathname === link.getAttribute('href')) {
+                link.classList.add('is-active');
+            }
+        });
+    </script>
 </div>
 
 </body>

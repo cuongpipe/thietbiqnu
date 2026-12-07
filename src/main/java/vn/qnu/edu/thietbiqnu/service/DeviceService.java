@@ -143,6 +143,15 @@ public class DeviceService {
         if ("Disposed".equalsIgnoreCase(device.getStatus())) {
             throw new IllegalArgumentException("Thiết bị đã ngừng sử dụng (Disposed), không thể chỉnh sửa.");
         }
+        boolean locationOrCategoryChanged =
+                !device.getCategory().getCategoryId().equals(categoryId)
+                        || !device.getRoom().getRoomId().equals(roomId);
+        if (locationOrCategoryChanged
+                && ("InUse".equalsIgnoreCase(device.getStatus())
+                        || "UnderInspection".equalsIgnoreCase(device.getStatus()))) {
+            throw new IllegalArgumentException(
+                    "Không thể thay đổi nhóm quản lý hoặc phòng học khi thiết bị đang được mượn hoặc kiểm tra.");
+        }
 
         String cleanName = deviceName == null ? "" : deviceName.trim();
         if (cleanName.isEmpty()) {
@@ -213,30 +222,22 @@ public class DeviceService {
             throw new IllegalArgumentException("Vui lòng nhập lý do từ chối / yêu cầu sửa chữa lại.");
         }
 
+        IncidentTicket reopened = incidentTicketRepository.findFirstByDevice_DeviceIdOrderByReportTimeDesc(deviceId)
+                .orElse(null);
+        if (reopened == null) {
+            throw new IllegalArgumentException(
+                    "Không thể yêu cầu kiểm tra lại vì thiết bị chưa có phiếu sự cố lưu ảnh minh chứng.");
+        }
+
         device.setStatus("UnderInspection");
         deviceRepository.save(device);
 
         User admin = userRepository.findByUserCode(adminUserCode).orElse(null);
-        IncidentTicket reopened = incidentTicketRepository.findAllWithDetails().stream()
-                .filter(i -> i.getDevice().getDeviceId().equals(deviceId) && "Maintenance".equalsIgnoreCase(i.getStatus()))
-                .findFirst()
-                .orElse(null);
-
-        if (reopened != null) {
-            reopened.setStatus("Pending");
-            reopened.setTechnician(null);
-            reopened.setResolvedTime(null);
-            reopened.setResolutionNote("Admin từ chối ngừng sử dụng: " + cleanReason);
-            incidentTicketRepository.save(reopened);
-        } else {
-            IncidentTicket ticket = new IncidentTicket();
-            ticket.setReporter(admin);
-            ticket.setDevice(device);
-            ticket.setDescription("Admin yêu cầu kiểm tra/sửa chữa lại: " + cleanReason);
-            ticket.setImagePath("/uploads/admin-reinspect");
-            ticket.setStatus("Pending");
-            incidentTicketRepository.save(ticket);
-        }
+        reopened.setStatus("Pending");
+        reopened.setTechnician(null);
+        reopened.setResolvedTime(null);
+        reopened.setResolutionNote("Admin từ chối ngừng sử dụng: " + cleanReason);
+        incidentTicketRepository.save(reopened);
 
         auditLogRepository.save(new AuditLog(
                 admin,

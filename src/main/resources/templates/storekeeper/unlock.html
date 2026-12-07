@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Mở khóa tài khoản vi phạm 3-Strike')}"></head>
 <body>
 
@@ -7,14 +7,14 @@
 
 <main class="app-container">
     <div class="page-header">
-        <div>
+        <hgroup>
             <h1 class="page-header-title">Quản lý Vi phạm 3-Strike &amp; Mở khóa Quyền mượn</h1>
             <p class="page-header-desc">Tiếp nhận giải trình và đặt lại điểm vi phạm Penalty = 0 cho các tài khoản bị khóa tự động do trả trễ ca 3 lần (UC07, BR-04).</p>
-        </div>
+        </hgroup>
     </div>
 
-    <div th:if="${successMessage}" class="alert alert-success py-2 px-3 mb-3" style="font-size: 14px;" th:text="${successMessage}"></div>
-    <div th:if="${errorMessage}" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 14px;" th:text="${errorMessage}"></div>
+    <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
 
     <section class="clean-card p-4">
         <div class="table-scroll">
@@ -23,9 +23,9 @@
                     <tr>
                         <th scope="col" class="col-nowrap">Mã TK</th>
                         <th scope="col">Họ tên &amp; Email</th>
-                        <th scope="col" class="col-nowrap">Vi phạm</th>
+                        <th scope="col" class="col-nowrap">Mức vi phạm</th>
                         <th scope="col" class="col-nowrap">Trạng thái khóa</th>
-                        <th scope="col">Mở khóa quyền mượn (Reset 0)</th>
+                        <th scope="col">Xử lý giải trình &amp; Mở khóa (Reset 0)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -35,23 +35,26 @@
                     <tr th:each="u : ${penaltyUsers}">
                         <td class="col-nowrap"><code th:text="${u.userCode}">4651050032</code></td>
                         <td>
-                            <div class="fw-medium" th:text="${u.fullName}">Sinh viên</div>
+                            <div class="fw-semibold" th:text="${u.fullName}">Sinh viên</div>
                             <div class="clean-muted" style="font-size: 12px;" th:text="${u.email}">email</div>
                         </td>
                         <td class="col-nowrap">
-                            <span class="badge-clean mono-data"
-                                  th:classappend="${u.penaltyCount >= 3} ? ' badge-danger' : ' badge-warning'"
-                                  th:text="${u.penaltyCount + '/3'}">3/3</span>
+                            <div class="d-inline-flex align-items-center gap-2">
+                                <meter class="penalty-meter" min="0" max="3" low="1" high="2" optimum="0" th:value="${u.penaltyCount}"></meter>
+                                <span class="badge-clean mono-data"
+                                      th:classappend="${u.penaltyCount >= 3} ? ' badge-danger' : ' badge-warning'"
+                                      th:text="${u.penaltyCount + '/3'}">3/3</span>
+                            </div>
                         </td>
                         <td class="col-nowrap">
                             <span th:if="${u.adminLocked}" class="badge-clean badge-danger">Khóa hành chính (Admin)</span>
                             <span th:if="${!u.adminLocked and u.borrowLocked}" class="badge-clean badge-danger">Khóa 3-Strike</span>
                             <span th:if="${!u.adminLocked and !u.borrowLocked}" class="badge-clean badge-warning">Đang cảnh báo</span>
                         </td>
-                        <td style="min-width: 280px;">
+                        <td style="min-width: 290px;">
                             <span th:if="${u.adminLocked}" class="clean-muted" style="font-size: 13px;">Cần Admin mở khóa hành chính</span>
                             <form th:if="${!u.adminLocked}" th:action="@{'/storekeeper/unlock/' + ${u.userId}}" method="post" class="d-flex mobile-stack gap-2 m-0">
-                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Nhập ghi chú giải trình..." required>
+                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Nhập lý do giải trình hợp lệ..." required>
                                 <button type="submit" class="btn btn-primary-clean btn-sm text-nowrap px-3">Mở khóa (Reset 0)</button>
                             </form>
                         </td>

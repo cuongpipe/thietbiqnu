@@ -1,237 +1,157 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Tra cứu thiết bị & Mã QR tài khoản')}"></head>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cổng tra cứu thiết bị & Mã QR cá nhân')}"></head>
 <body>
 
 <header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
 
-<main class="app-container" style="padding-bottom: 84px;">
+<main class="app-container" style="padding-bottom: 92px;">
     <div class="page-header">
-        <div>
-            <h1 class="page-header-title">Cổng Tra cứu Thiết bị &amp; Mã QR Cá nhân</h1>
-            <p class="page-header-desc">Quét mã QR dán trên thiết bị phòng học, xuất trình mã QR cá nhân khi mượn thiết bị hoặc báo hỏng tại chỗ.</p>
-        </div>
-        <div>
+        <hgroup>
+            <h1 class="page-header-title">Cổng Tra cứu Thiết bị &amp; Định danh QR</h1>
+            <p class="page-header-desc">Xuất trình thẻ QR cá nhân tại Phòng trực, quét QR thiết bị phòng học hoặc gửi báo hỏng trực tiếp tại chỗ.</p>
+        </hgroup>
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <span th:if="${currentUser.borrowLocked}" class="badge-clean badge-danger">Đang khóa quyền mượn (3/3 vi phạm)</span>
-            <span th:if="${!currentUser.borrowLocked}" class="badge-clean badge-success"
-                  th:text="'Quyền mượn hợp lệ (' + ${currentUser.penaltyCount} + '/3 vi phạm)'">Hợp lệ</span>
+            <span th:if="${!currentUser.borrowLocked}" class="badge-clean badge-success">
+                Quyền mượn hợp lệ &middot; Vi phạm:
+                <meter class="penalty-meter mx-1" min="0" max="3" low="1" high="2" optimum="0" th:value="${currentUser.penaltyCount}"></meter>
+                <span class="mono-data" th:text="${currentUser.penaltyCount} + '/3'">0/3</span>
+            </span>
         </div>
     </div>
 
-    <div th:if="${param.passwordChanged}" class="alert alert-success py-2 px-3 mb-4" style="font-size: 14px;">
+    <div th:if="${param.passwordChanged}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;">
         Đổi mật khẩu thành công.
     </div>
-    <div th:if="${successMessage}" class="alert alert-success py-2 px-3 mb-4" style="font-size: 14px;" th:text="${successMessage}"></div>
-    <div th:if="${errorMessage}" class="alert alert-danger py-2 px-3 mb-4" style="font-size: 14px;" th:text="${errorMessage}"></div>
+    <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
 
-    <!-- Khu vực quét mã QR camera và tìm kiếm -->
-    <section class="clean-card p-4 mb-4">
-        <div class="section-header">
-            <div>
-                <h2 class="clean-title fs-6 mb-0">Tra cứu nhanh thiết bị phòng học</h2>
-                <div class="clean-muted" style="font-size: 13px;">
-                    Quét mã QR trên thân thiết bị hoặc nhập mã định danh. Thông tin người đang mượn được ẩn bảo mật (BR-14).
-                </div>
-            </div>
-            <button type="button" id="toggleScanBtn" class="btn btn-primary-clean btn-sm px-3 py-2">
-                Mở camera quét QR
-            </button>
-        </div>
-
-        <!-- Khung ngắm camera html5-qrcode -->
-        <div id="qrReaderWrapper" class="d-none mb-3 p-3 rounded" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
-            <div id="qr-reader" style="max-width: 400px; margin: 0 auto;"></div>
-            <div id="qrStatusText" class="text-center clean-muted mt-2" style="font-size: 13px;">
-                Hướng camera sau vào mã QR trên thân thiết bị.
-            </div>
-        </div>
-
-        <!-- Thẻ <search> chuẩn HTML 2026 -->
-        <search>
-            <form th:action="@{/user/dashboard}" method="get" class="row g-2">
-                <div class="col-12 col-md-5">
-                    <input type="text" name="q" class="form-control" th:value="${queryCode}" placeholder="Nhập mã thiết bị (vd: DEV-PRJ-002)...">
-                </div>
-                <div class="col-12 col-md-4">
-                    <select name="roomId" class="form-select">
-                        <option value="">Tất cả phòng học</option>
-                        <option th:each="r : ${rooms}"
-                                th:value="${r.roomId}"
-                                th:selected="${selectedRoomId != null and selectedRoomId == r.roomId}"
-                                th:text="${r.roomName + ' (' + r.building + ')'}">A2-301</option>
-                    </select>
-                </div>
-                <div class="col-12 col-md-3 d-grid">
-                    <button type="submit" class="btn btn-outline-clean">Tra cứu / Lọc</button>
-                </div>
-            </form>
-        </search>
-
-        <div id="lookupErrorBox" class="alert alert-danger py-2 px-3 mt-3 mb-0" style="font-size: 14px;"
-             th:classappend="${lookupError == null} ? ' d-none' : ''"
-             th:text="${lookupError}">
-            Không tìm thấy thiết bị.
-        </div>
-
-        <div id="scannedDeviceCard" class="mt-3 p-3 rounded"
-             style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);"
-             th:classappend="${scannedDevice == null} ? ' d-none' : ''">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                <span class="clean-muted text-uppercase fw-semibold" style="font-size: 12px;">Kết quả tra cứu thiết bị</span>
-                <span id="resStatusBadge" class="badge-clean badge-accent"
-                      th:text="${scannedDevice != null ? scannedDevice.status : ''}">Ready</span>
-            </div>
-            <h3 id="resDeviceName" class="clean-title fs-6 mb-1"
-                th:text="${scannedDevice != null ? scannedDevice.deviceName + ' (' + scannedDevice.deviceId + ')' : ''}">
-                Thiết bị
-            </h3>
-            <p class="clean-muted mb-1" style="font-size: 14px;">
-                Vị trí: <strong id="resRoom" th:text="${scannedDevice != null ? scannedDevice.room.roomName + ' - ' + scannedDevice.room.building : ''}">A2-301</strong>
-                &middot; Phân loại: <span id="resCategory" th:text="${scannedDevice != null ? scannedDevice.category.categoryName : ''}">Máy chiếu</span>
-                (<span id="resGroup" th:text="${scannedDevice != null ? (scannedDevice.category.groupType == 'FIXED' ? 'Cố định' : 'Luân chuyển') : ''}">Cố định</span>)
-            </p>
-            <p class="clean-muted mb-0" style="font-size: 13.5px;">
-                Cấu hình: <span id="resSpecs" th:text="${scannedDevice != null and scannedDevice.specifications != null ? scannedDevice.specifications : 'Chưa cập nhật'}">Full HD</span>
-            </p>
-            <div class="mt-3" id="quickReportWrap"
-                 th:classappend="${scannedDevice != null and scannedDevice.category.groupType == 'FIXED' and scannedDevice.status == 'Ready'} ? '' : ' d-none'">
-                <button type="button" id="quickReportBtn" class="btn btn-sm btn-outline-danger"
-                        th:attr="data-id=${scannedDevice != null ? scannedDevice.deviceId : ''}"
-                        onclick="selectDeviceForReport(this.dataset.id)">
-                    Báo hỏng thiết bị này (UC02)
-                </button>
-            </div>
-        </div>
-    </section>
-
-    <!-- 4 tab chức năng chính -->
-    <ul class="nav nav-tabs mb-3" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabAccountQr" type="button" role="tab">
-                Mã QR Tài khoản
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tabReportBtn" data-bs-toggle="tab" data-bs-target="#tabReportIncident" type="button" role="tab">
-                Báo hỏng tại chỗ (UC02)
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDeviceList" type="button" role="tab">
-                Danh sách thiết bị (<span th:text="${#lists.size(devices)}">0</span>)
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAiAssistant" type="button" role="tab">
-                Tra cứu phòng trống
-            </button>
-        </li>
-    </ul>
-
-    <div class="tab-content">
-        <!-- Tab 1: Mã QR tài khoản cố định & Lịch sử mượn trả -->
-        <div class="tab-pane fade show active" id="tabAccountQr" role="tabpanel">
-            <section class="clean-card p-4">
-                <div class="row align-items-center g-4">
-                    <div class="col-12 col-md-auto text-center">
-                        <img th:src="${accountQrBase64}" alt="Mã QR tài khoản" class="p-2 bg-white rounded" style="width: 176px; height: 176px; border: 1px solid var(--border-color);">
+    <!-- Hàng trên: Thẻ định danh QR cá nhân (2s quét tại Phòng trực) + Trạm tra cứu QR thiết bị -->
+    <div class="row g-4 mb-4">
+        <!-- Thẻ QR định danh cá nhân luôn sẵn sàng -->
+        <div class="col-12 col-lg-4">
+            <section class="clean-card p-4 h-100 d-flex flex-column justify-content-between"
+                     style="background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="badge-clean badge-accent">Thẻ QR Cá nhân (UC04)</span>
+                        <span class="clean-muted mono-data" style="font-size: 12px;" th:text="${currentUser.userType != null ? currentUser.userType : 'USER'}">Student</span>
                     </div>
-                    <div class="col-12 col-md">
-                        <h2 class="clean-title fs-5 mb-1" th:text="${currentUser.fullName}">Sinh viên</h2>
-                        <p class="clean-muted mb-2" style="font-size: 14px;">
-                            Mã QR định danh: <code th:text="${accountQrCode}">USR-4651050032</code>
-                            &middot; Đối tượng: <span th:text="${currentUser.userType != null ? currentUser.userType : 'User'}">Student</span>
-                        </p>
-                        <p class="clean-muted mb-0" style="font-size: 13.5px;">
-                            Xuất trình mã QR này cho Cán bộ quản lý thiết bị tại Phòng trực khi mượn thiết bị luân chuyển theo ca học.
-                        </p>
+
+                    <div class="text-center my-2">
+                        <div class="d-inline-block p-2 bg-white rounded-3" style="border: 1.5px solid var(--border-strong);">
+                            <img th:src="${accountQrBase64}" alt="Mã QR định danh cá nhân" style="width: 168px; height: 168px; display: block;">
+                        </div>
+                    </div>
+
+                    <div class="text-center mt-2">
+                        <h2 class="clean-title fs-6 mb-0" th:text="${currentUser.fullName}">Long Quốc Cường</h2>
+                        <div class="mt-1"><code th:text="${accountQrCode}">USR-4651050032</code></div>
                     </div>
                 </div>
 
-                <div class="mt-4 pt-3 border-top" style="border-color: var(--border-color) !important;">
-                    <h3 class="clean-title fs-6 mb-3">Lịch sử mượn thiết bị cá nhân</h3>
-                    <div class="table-scroll">
-                        <table class="table table-hover align-middle">
-                            <thead>
-                                <tr>
-                                    <th scope="col" class="col-nowrap">Phiếu</th>
-                                    <th scope="col">Thiết bị &amp; Phòng</th>
-                                    <th scope="col" class="col-nowrap">Ca &amp; Hạn trả</th>
-                                    <th scope="col" class="col-nowrap">Trạng thái</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr th:if="${#lists.isEmpty(borrowHistory)}">
-                                    <td colspan="4" class="text-center clean-muted py-4">Chưa phát sinh lượt mượn nào.</td>
-                                </tr>
-                                <tr th:each="t : ${borrowHistory}">
-                                    <td class="col-nowrap mono-data" th:text="'#' + ${t.ticketId}">#1</td>
-                                    <td>
-                                        <span class="fw-medium" th:text="${t.device.deviceName}">Micro</span>
-                                        (<code th:text="${t.device.deviceId}">DEV-MIC-01</code>) &middot;
-                                        <span th:text="${t.room.roomName}">A2-301</span>
-                                    </td>
-                                    <td class="col-nowrap">
-                                        <span th:text="${t.shift.shiftName}">Ca Sáng</span> &middot;
-                                        <time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM HH:mm')}">11:50</time>
-                                    </td>
-                                    <td class="col-nowrap">
-                                        <span class="badge-clean"
-                                              th:classappend="${t.status == 'Overdue'} ? ' badge-danger' : (${t.status == 'Borrowing'} ? ' badge-accent' : '')"
-                                              th:text="${t.status}">Borrowing</span>
-                                        <span class="clean-muted ms-1" th:if="${t.notes != null}" th:text="${t.notes}"></span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                <p class="clean-muted text-center mb-0 mt-3 pt-2 border-top" style="font-size: 12.5px; border-color: var(--border-color) !important;">
+                    Đưa mã QR này cho Thủ kho quét khi mượn thiết bị luân chuyển theo ca học.
+                </p>
             </section>
         </div>
 
-        <!-- Tab 2: Báo hỏng tại chỗ -->
-        <div class="tab-pane fade" id="tabReportIncident" role="tabpanel">
-            <section class="clean-card p-4">
+        <!-- Trạm quét QR & tra cứu thiết bị tại chỗ -->
+        <div class="col-12 col-lg-8">
+            <section class="clean-card p-4 h-100">
                 <div class="section-header">
                     <div>
-                        <h2 class="clean-title fs-6 mb-0">Báo cáo sự cố thiết bị cố định tại phòng học</h2>
+                        <h2 class="clean-title fs-6 mb-0">Tra cứu nhanh thiết bị phòng học (UC01)</h2>
                         <div class="clean-muted" style="font-size: 13px;">
-                            Áp dụng cho thiết bị cố định (TV, Máy chiếu, PC Lab...) đang ở trạng thái Ready. Thiết bị luân chuyển bị hỏng vui lòng mang trực tiếp ra Phòng trực.
+                            Quét tem QR trên thiết bị hoặc lọc theo phòng học. Thông tin người đang mượn được ẩn bảo mật (BR-14).
                         </div>
                     </div>
+                    <button type="button" id="toggleScanBtn" class="btn btn-primary-clean btn-sm px-3 py-2">
+                        Quét tem QR thiết bị
+                    </button>
                 </div>
-                <form th:action="@{/user/report-incident}" method="post" enctype="multipart/form-data">
-                    <div class="mb-3">
-                        <label for="reportDeviceId" class="form-label fw-medium" style="font-size: 14px;">Mã thiết bị cố định</label>
-                        <input type="text" id="reportDeviceId" name="deviceId" class="form-control" placeholder="Quét QR hoặc nhập mã (vd: DEV-PRJ-002)" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="reportDesc" class="form-label fw-medium" style="font-size: 14px;">Mô tả chi tiết lỗi (tối thiểu 10 ký tự)</label>
-                        <textarea id="reportDesc" name="description" class="form-control" rows="3" minlength="10" placeholder="Ví dụ: Máy chiếu mất tín hiệu HDMI, màn hình bị nhòe đỏ..." required></textarea>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-medium" style="font-size: 14px;">Ảnh chụp minh chứng trực tiếp từ camera sau (BR-10)</label>
-                        <input type="file" id="reportPhotoInput" name="photo" class="d-none" accept="image/*">
-                        <div class="p-3 rounded" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
-                            <div class="d-flex flex-wrap gap-2 mb-2">
-                                <button type="button" id="startReportCamBtn" class="btn btn-sm btn-outline-clean px-3">Mở camera sau</button>
-                                <button type="button" id="captureReportCamBtn" class="btn btn-sm btn-primary-clean px-3 d-none">Chụp ảnh</button>
-                                <button type="button" id="retakeReportCamBtn" class="btn btn-sm btn-outline-clean px-3 d-none">Chụp lại</button>
-                            </div>
-                            <video id="reportCamVideo" class="w-100 rounded d-none" style="max-height: 260px; background: #000;" autoplay playsinline muted></video>
-                            <img id="reportCamPreview" class="w-100 rounded d-none" style="max-height: 260px; object-fit: contain;" alt="Ảnh đã chụp">
-                            <div id="reportCamStatus" class="clean-muted mt-1" style="font-size: 12.5px;">
-                                Bắt buộc chụp trực tiếp từ camera sau (không cho chọn ảnh từ thư viện).
-                            </div>
+
+                <!-- Khung ngắm camera html5-qrcode -->
+                <div id="qrReaderWrapper" class="d-none mb-3 p-3 rounded-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                    <div id="qr-reader" style="max-width: 380px; margin: 0 auto;"></div>
+                    <output id="qrStatusText" class="d-block text-center clean-muted mt-2" style="font-size: 13px;">
+                        Hướng camera sau vào tem QR dán trên thân thiết bị.
+                    </output>
+                </div>
+
+                <!-- Thẻ <search> + <datalist> chuẩn HTML 2026 -->
+                <search>
+                    <form th:action="@{/user/dashboard}" method="get" class="row g-2">
+                        <div class="col-12 col-md-5">
+                            <input type="search" name="q" list="deviceCodeHints" class="form-control mono-data"
+                                   th:value="${queryCode}" placeholder="Mã thiết bị (vd: DEV-PRJ-002)...">
+                            <datalist id="deviceCodeHints">
+                                <option th:each="d : ${devices}" th:value="${d.deviceId}" th:text="${d.deviceName + ' - ' + d.room.roomName}"></option>
+                            </datalist>
                         </div>
+                        <div class="col-12 col-md-4">
+                            <select name="roomId" class="form-select">
+                                <option value="">Tất cả phòng học</option>
+                                <option th:each="r : ${rooms}"
+                                        th:value="${r.roomId}"
+                                        th:selected="${selectedRoomId != null and selectedRoomId == r.roomId}"
+                                        th:text="${r.roomName + ' (' + r.building + ')'}">A2-301</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3 d-grid">
+                            <button type="submit" class="btn btn-outline-clean">Tra cứu / Lọc</button>
+                        </div>
+                    </form>
+                </search>
+
+                <div id="lookupErrorBox" role="alert" class="alert alert-danger py-2 px-3 mt-3 mb-0" style="font-size: 13.5px;"
+                     th:classappend="${lookupError == null} ? ' d-none' : ''"
+                     th:text="${lookupError}">
+                    Không tìm thấy thiết bị.
+                </div>
+
+                <!-- Kết quả tra cứu thiết bị -->
+                <article id="scannedDeviceCard" class="mt-3 p-3 rounded-3"
+                         style="background-color: var(--bg-subtle); border: 1px solid var(--border-strong);"
+                         th:classappend="${scannedDevice == null} ? ' d-none' : ''">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <span class="clean-muted fw-semibold" style="font-size: 12px;">KẾT QUẢ ĐỊNH DANH THIẾT BỊ</span>
+                        <span id="resStatusBadge" class="badge-clean badge-accent"
+                              th:text="${scannedDevice != null ? scannedDevice.status : ''}">Ready</span>
                     </div>
-                    <button type="submit" id="submitReportBtn" class="btn btn-danger px-4 py-2">Gửi báo hỏng</button>
-                </form>
+                    <h3 id="resDeviceName" class="clean-title fs-6 mb-1"
+                        th:text="${scannedDevice != null ? scannedDevice.deviceName + ' (' + scannedDevice.deviceId + ')' : ''}">
+                        Thiết bị
+                    </h3>
+                    <p class="clean-muted mb-1" style="font-size: 13.5px;">
+                        Vị trí: <strong id="resRoom" th:text="${scannedDevice != null ? scannedDevice.room.roomName + ' - ' + scannedDevice.room.building : ''}">A2-301</strong>
+                        &middot; Loại: <span id="resCategory" th:text="${scannedDevice != null ? scannedDevice.category.categoryName : ''}">Máy chiếu</span>
+                        (<span id="resGroup" th:text="${scannedDevice != null ? (scannedDevice.category.groupType == 'FIXED' ? 'Cố định' : 'Luân chuyển') : ''}">Cố định</span>)
+                    </p>
+                    <p class="clean-muted mb-0" style="font-size: 13px;">
+                        Cấu hình: <span id="resSpecs" th:text="${scannedDevice != null and scannedDevice.specifications != null ? scannedDevice.specifications : 'Chưa cập nhật'}">Full HD</span>
+                    </p>
+                    <div class="mt-3" id="quickReportWrap"
+                         th:classappend="${scannedDevice != null and scannedDevice.category.groupType == 'FIXED' and scannedDevice.status == 'Ready'} ? '' : ' d-none'">
+                        <button type="button" id="quickReportBtn" class="btn btn-sm btn-outline-danger"
+                                th:attr="data-id=${scannedDevice != null ? scannedDevice.deviceId : ''}"
+                                onclick="selectDeviceForReport(this.dataset.id)">
+                            Báo hỏng thiết bị này tại chỗ (UC02)
+                        </button>
+                    </div>
+                </article>
             </section>
         </div>
+    </div>
 
-        <!-- Tab 3: Danh sách thiết bị -->
-        <div class="tab-pane fade" id="tabDeviceList" role="tabpanel">
+    <div class="portal-sections">
+        <details id="tabDeviceList" name="portal-sections" class="native-section" open>
+            <summary>
+                <span>Danh mục thiết bị</span>
+                <span class="badge-clean mono-data" th:text="${#lists.size(devices)}">0</span>
+            </summary>
+            <div class="native-section-body">
             <section class="clean-card p-4">
                 <div class="table-scroll">
                     <table class="table table-hover align-middle">
@@ -239,9 +159,9 @@
                             <tr>
                                 <th scope="col" class="col-nowrap">Mã thiết bị</th>
                                 <th scope="col">Tên thiết bị</th>
-                                <th scope="col" class="col-nowrap">Phòng</th>
+                                <th scope="col" class="col-nowrap">Phòng học</th>
                                 <th scope="col" class="col-nowrap">Nhóm</th>
-                                <th scope="col">Cấu hình</th>
+                                <th scope="col">Thông số cấu hình</th>
                                 <th scope="col" class="col-nowrap">Trạng thái</th>
                             </tr>
                         </thead>
@@ -252,7 +172,7 @@
                             <tr th:each="d : ${devices}">
                                 <td class="col-nowrap"><code th:text="${d.deviceId}">DEV-PRJ-002</code></td>
                                 <td>
-                                    <div class="fw-medium" th:text="${d.deviceName}">Máy chiếu</div>
+                                    <div class="fw-semibold" th:text="${d.deviceName}">Máy chiếu</div>
                                     <div class="clean-muted" style="font-size: 12px;" th:text="${d.category.categoryName}">Máy chiếu</div>
                                 </td>
                                 <td class="col-nowrap" th:text="${d.room.roomName + ' (' + d.room.building + ')'}">A2-301</td>
@@ -271,46 +191,148 @@
                     </table>
                 </div>
             </section>
-        </div>
+            </div>
+        </details>
 
+        <details id="tabReportIncident" name="portal-sections" class="native-section">
+            <summary>Báo hỏng tại chỗ <span class="clean-muted">(UC02)</span></summary>
+            <div class="native-section-body">
+            <section class="clean-card p-4">
+                <div class="section-header">
+                    <div>
+                        <h2 class="clean-title fs-6 mb-0">Gửi phiếu báo hỏng thiết bị cố định tại phòng học</h2>
+                        <div class="clean-muted" style="font-size: 13px;">
+                            Chỉ áp dụng cho thiết bị cố định (TV, Máy chiếu, PC Lab...) đang ở trạng thái <code>Ready</code>. Thiết bị luân chuyển bị hỏng vui lòng mang trực tiếp ra Phòng trực.
+                        </div>
+                    </div>
+                </div>
+                <form th:action="@{/user/report-incident}" method="post" enctype="multipart/form-data">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="reportDeviceId" class="form-label fw-semibold" style="font-size: 13.5px;">Mã thiết bị cố định</label>
+                            <input type="text" id="reportDeviceId" name="deviceId" list="fixedDeviceHints" class="form-control mono-data"
+                                   placeholder="Nhập hoặc chọn mã (vd: DEV-PRJ-002)" required>
+                            <datalist id="fixedDeviceHints">
+                                <option th:each="d : ${devices}" th:if="${d.category.groupType == 'FIXED' and d.status == 'Ready'}"
+                                        th:value="${d.deviceId}" th:text="${d.deviceName + ' - Phòng ' + d.room.roomName}"></option>
+                            </datalist>
+                        </div>
+                        <div class="col-12">
+                            <label for="reportDesc" class="form-label fw-semibold" style="font-size: 13.5px;">Mô tả chi tiết tình trạng lỗi (tối thiểu 10 ký tự)</label>
+                            <textarea id="reportDesc" name="description" class="form-control" rows="3" minlength="10"
+                                      placeholder="Ví dụ: Máy chiếu phòng A2-301 mất tín hiệu cổng HDMI, quạt tản nhiệt kêu to..." required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" style="font-size: 13.5px;">Ảnh chụp hiện trường trực tiếp từ camera sau (BR-10)</label>
+                            <input type="file" id="reportPhotoInput" name="photo" class="d-none" accept="image/*" capture="environment">
+                            <div class="p-3 rounded-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    <button type="button" id="startReportCamBtn" class="btn btn-sm btn-outline-clean px-3">Mở camera sau</button>
+                                    <button type="button" id="captureReportCamBtn" class="btn btn-sm btn-primary-clean px-3 d-none">Chụp ảnh minh chứng</button>
+                                    <button type="button" id="retakeReportCamBtn" class="btn btn-sm btn-outline-clean px-3 d-none">Chụp lại</button>
+                                </div>
+                                <video id="reportCamVideo" class="w-100 rounded-2 d-none" style="max-height: 280px; background: #000;" autoplay playsinline muted></video>
+                                <img id="reportCamPreview" class="w-100 rounded-2 d-none" style="max-height: 280px; object-fit: contain;" alt="Ảnh hiện trường đã chụp">
+                                <output id="reportCamStatus" class="d-block clean-muted mt-1" style="font-size: 12.5px;">
+                                    Bắt buộc chụp trực tiếp từ camera sau (không cho phép tải ảnh có sẵn từ thư viện).
+                                </output>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <button type="submit" id="submitReportBtn" class="btn btn-danger px-4 py-2 fw-semibold">Gửi phiếu báo hỏng</button>
+                    </div>
+                </form>
+            </section>
+            </div>
+        </details>
+
+        <details id="tabBorrowHistory" name="portal-sections" class="native-section">
+            <summary>
+                <span>Lịch sử mượn trả</span>
+                <span class="badge-clean mono-data" th:text="${#lists.size(borrowHistory)}">0</span>
+            </summary>
+            <div class="native-section-body">
+            <section class="clean-card p-4">
+                <div class="table-scroll">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="col-nowrap">Mã phiếu</th>
+                                <th scope="col">Thiết bị &amp; Phòng học</th>
+                                <th scope="col" class="col-nowrap">Ca &amp; Hạn chốt trả</th>
+                                <th scope="col" class="col-nowrap">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${#lists.isEmpty(borrowHistory)}">
+                                <td colspan="4" class="text-center clean-muted py-4">Bạn chưa phát sinh lượt mượn thiết bị nào.</td>
+                            </tr>
+                            <tr th:each="t : ${borrowHistory}">
+                                <td class="col-nowrap mono-data" th:text="'#' + ${t.ticketId}">#1</td>
+                                <td>
+                                    <span class="fw-semibold" th:text="${t.device.deviceName}">Micro</span>
+                                    (<code th:text="${t.device.deviceId}">DEV-MIC-01</code>) &middot;
+                                    <span th:text="${t.room.roomName}">A2-301</span>
+                                </td>
+                                <td class="col-nowrap">
+                                    <span th:text="${t.shift.shiftName}">Ca Sáng</span> &middot;
+                                    <time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM HH:mm')}">11:50</time>
+                                </td>
+                                <td class="col-nowrap">
+                                    <span class="badge-clean"
+                                          th:classappend="${t.status == 'Overdue'} ? ' badge-danger' : (${t.status == 'Borrowing'} ? ' badge-accent' : '')"
+                                          th:text="${t.status}">Borrowing</span>
+                                    <span class="clean-muted ms-1" th:if="${t.notes != null}" th:text="${t.notes}"></span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            </div>
+        </details>
     </div>
 </main>
 
-<!-- Nút nổi góc dưới phải và Popup Trò chuyện với AI (UC03) -->
-<button type="button" id="aiPopupToggleBtn" class="btn btn-primary-clean px-3 py-2"
-        style="position: fixed; right: 20px; bottom: 20px; z-index: 1050; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);"
-        onclick="toggleAiPopup()">
-    Trò chuyện với AI
+<!-- Trợ lý AI sử dụng HTML 2026 Native Popover API (UC03) -->
+<button type="button" popovertarget="aiChatPopover" class="btn btn-primary-clean px-3 py-2.5 d-flex align-items-center gap-2"
+        style="position: fixed; right: 20px; bottom: 20px; z-index: 1040; border-radius: 999px; box-shadow: var(--shadow-lg);">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+    <span>Trợ lý Tra cứu AI</span>
 </button>
 
-<section id="aiChatPopup" class="clean-card p-3 d-none"
-         style="position: fixed; right: 20px; bottom: 72px; width: min(380px, calc(100vw - 32px)); z-index: 1050; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);">
+<section id="aiChatPopover" popover="auto" class="qnu-popover p-3"
+         style="inset: auto; right: 20px; bottom: 72px; width: min(390px, calc(100vw - 32px));">
     <div class="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom" style="border-color: var(--border-color) !important;">
         <div>
-            <h2 class="clean-title fs-6 mb-0">Trò chuyện với AI</h2>
-            <div class="clean-muted" style="font-size: 12px;">Tra cứu thiết bị &amp; phòng trống theo ca</div>
+            <h2 class="clean-title fs-6 mb-0">Trợ lý Tra cứu Phòng &amp; Thiết bị</h2>
+            <div class="clean-muted" style="font-size: 12px;">Gợi ý phòng trống theo ca học hiện tại</div>
         </div>
-        <button type="button" class="btn-close" onclick="toggleAiPopup()" aria-label="Đóng"></button>
+        <button type="button" popovertarget="aiChatPopover" popovertargetaction="hide" class="btn-close" aria-label="Đóng"></button>
     </div>
 
-    <div id="aiChatMessages" class="p-2 rounded mb-2" style="background-color: var(--bg-page); border: 1px solid var(--border-color); height: 240px; overflow-y: auto; font-size: 13px;">
+    <div id="aiChatMessages" class="p-2.5 rounded-2 mb-2"
+         style="background-color: var(--bg-page); border: 1px solid var(--border-color); height: 240px; overflow-y: auto; font-size: 13px;">
         <div class="mb-2">
             <span class="badge-clean badge-accent me-1">AI</span>
-            Xin chào! Bạn có thể hỏi về cấu hình, trạng thái thiết bị hoặc gợi ý phòng học chưa có lượt mượn trong ca hiện tại.
+            Xin chào! Bạn có thể hỏi cấu hình thiết bị hoặc gợi ý phòng học chưa có lượt mượn trong ca hiện tại.
         </div>
     </div>
 
     <div class="d-flex flex-wrap gap-1 mb-2">
-        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 12px;" onclick="sendQuickAi('Gợi ý phòng học chưa có lượt mượn trong ca hiện tại?')">
-            Gợi ý phòng rảnh ca hiện tại
+        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 11.5px;" onclick="sendQuickAi('Gợi ý phòng học chưa có lượt mượn trong ca hiện tại?')">
+            Phòng rảnh ca hiện tại
         </button>
-        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 12px;" onclick="sendQuickAi('Máy chiếu phòng A2-301 cấu hình và trạng thái thế nào?')">
+        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 11.5px;" onclick="sendQuickAi('Máy chiếu phòng A2-301 cấu hình và trạng thái thế nào?')">
             Tra máy chiếu A2-301
         </button>
     </div>
 
     <div class="input-group input-group-sm">
-        <input type="text" id="aiQuestionInput" class="form-control" placeholder="Nhập câu hỏi...">
+        <input type="text" id="aiQuestionInput" class="form-control" placeholder="Nhập câu hỏi tra cứu...">
         <button type="button" id="aiSendBtn" class="btn btn-primary-clean px-3">Gửi</button>
     </div>
 </section>
@@ -344,7 +366,7 @@
             isScanning = false;
         }
         wrapper.classList.add('d-none');
-        toggleBtn.textContent = 'Mở camera quét QR';
+        toggleBtn.textContent = 'Quét tem QR thiết bị';
     }
 
     async function lookupByQrCode(code) {
@@ -358,11 +380,7 @@
         try {
             const resp = await fetch('/user/api/devices/lookup?code=' + encodeURIComponent(normalizedCode));
             let data = {};
-            try {
-                data = await resp.json();
-            } catch (_) {
-                data = {};
-            }
+            try { data = await resp.json(); } catch (_) { data = {}; }
             if (!resp.ok) {
                 card.classList.add('d-none');
                 errorBox.textContent = data.error || 'Không tìm thấy thiết bị "' + normalizedCode + '" trong danh mục quản lý.';
@@ -425,7 +443,7 @@
             statusText.textContent = 'Hướng camera sau vào mã QR trên thân thiết bị.';
         } catch (err) {
             wrapper.classList.add('d-none');
-            toggleBtn.textContent = 'Mở camera quét QR';
+            toggleBtn.textContent = 'Quét tem QR thiết bị';
             errorBox.textContent = 'Không thể mở camera (cần HTTPS hoặc localhost và cấp quyền camera). Hãy nhập mã thiết bị thủ công.';
             errorBox.classList.remove('d-none');
         }
@@ -435,11 +453,11 @@
         const cleanId = normalizeQrCode(deviceId);
         if (!cleanId) return;
         document.getElementById('reportDeviceId').value = cleanId;
-        const tabBtn = document.getElementById('tabReportBtn');
-        if (tabBtn && window.bootstrap && bootstrap.Tab) {
-            bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+        const reportPanel = document.getElementById('tabReportIncident');
+        if (reportPanel) {
+            reportPanel.open = true;
+            reportPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
-        document.getElementById('tabReportIncident')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     const aiBox = document.getElementById('aiChatMessages');
@@ -448,7 +466,7 @@
 
     function appendChatLine(sender, text, isUser) {
         const div = document.createElement('div');
-        div.className = 'mb-2 p-2 rounded ' + (isUser ? 'bg-white border' : '');
+        div.className = 'mb-2 p-2 rounded-2 ' + (isUser ? 'bg-white border' : '');
         const badge = document.createElement('span');
         badge.className = 'badge-clean me-2 ' + (isUser ? '' : 'badge-accent');
         badge.textContent = sender;
@@ -487,13 +505,9 @@
         }
     }
 
-    function toggleAiPopup() {
-        const popup = document.getElementById('aiChatPopup');
-        popup.classList.toggle('d-none');
-        if (!popup.classList.contains('d-none')) {
-            document.getElementById('aiQuestionInput').focus();
-        }
-    }
+    document.getElementById('aiChatPopover')?.addEventListener('toggle', (e) => {
+        if (e.newState === 'open') aiInput.focus();
+    });
 
     function sendQuickAi(text) {
         sendAiQuestion(text);
@@ -516,6 +530,18 @@
     const captureReportCamBtn = document.getElementById('captureReportCamBtn');
     const retakeReportCamBtn = document.getElementById('retakeReportCamBtn');
 
+    async function openRearCamera() {
+        try {
+            return await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { exact: 'environment' } },
+                audio: false
+            });
+        } catch (error) {
+            if (error.name !== 'OverconstrainedError' && error.name !== 'NotFoundError') throw error;
+            return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        }
+    }
+
     function stopReportCam() {
         if (reportStream) {
             reportStream.getTracks().forEach(t => t.stop());
@@ -526,13 +552,13 @@
 
     async function startReportCam() {
         try {
-            reportStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            reportStream = await openRearCamera();
             reportVideo.srcObject = reportStream;
             reportVideo.classList.remove('d-none');
             reportPreview.classList.add('d-none');
             captureReportCamBtn.classList.remove('d-none');
             retakeReportCamBtn.classList.add('d-none');
-            reportStatus.textContent = 'Camera đang bật. Bấm "Chụp ảnh" để lấy ảnh minh chứng.';
+            reportStatus.textContent = 'Camera đang bật. Bấm "Chụp ảnh minh chứng" để lưu ảnh.';
         } catch (err) {
             reportStatus.textContent = 'Không thể truy cập camera (cần HTTPS và cấp quyền camera).';
         }
@@ -558,7 +584,7 @@
             captureReportCamBtn.classList.add('d-none');
             retakeReportCamBtn.classList.remove('d-none');
             stopReportCam();
-            reportStatus.textContent = 'Đã chụp ảnh minh chứng từ camera.';
+            reportStatus.textContent = 'Đã chụp ảnh minh chứng trực tiếp từ camera.';
         }, 'image/jpeg', 0.9);
     });
 

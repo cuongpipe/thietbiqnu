@@ -1,64 +1,102 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Đăng nhập')}"></head>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Đăng nhập hệ thống')}"></head>
 <body>
 
-<!-- Khung căn giữa trang đăng nhập (UC15) -->
-<main class="auth-wrapper">
-    <section class="clean-card auth-card p-4 p-md-5">
-        <!-- Tiêu đề hệ thống -->
-        <div class="mb-4">
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="7" height="7"></rect>
-                    <rect x="14" y="3" width="7" height="7"></rect>
-                    <rect x="3" y="14" width="7" height="7"></rect>
-                    <path d="M14 14h3v3h-3z"></path>
-                    <path d="M20 14v7h-7"></path>
-                </svg>
-                <span class="clean-title fs-5">QNU Thiết bị Phòng học</span>
-            </div>
-            <p class="clean-muted mb-0" style="font-size: 14px;">Đăng nhập bằng mã sinh viên, mã giảng viên hoặc mã cán bộ.</p>
-        </div>
-
-        <!-- Thông báo trạng thái đăng nhập -->
-        <div th:if="${param.error}" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 14px;">
-            Mã tài khoản hoặc mật khẩu không chính xác.
-        </div>
-        <div th:if="${param.locked}" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 14px;">
-            Tài khoản đã bị tạm khóa, vui lòng liên hệ Ban quản lý.
-        </div>
-        <div th:if="${param.logout}" class="alert alert-success py-2 px-3 mb-3" style="font-size: 14px;">
-            Bạn đã đăng xuất khỏi hệ thống.
-        </div>
-
-        <!-- Biểu mẫu xác thực tài khoản kèm CSRF Token -->
-        <form th:action="@{/login}" method="post">
-            <div class="mb-3">
-                <label for="username" class="form-label fw-medium" style="font-size: 14px;">Mã tài khoản</label>
-                <input type="text" id="username" name="username" class="form-control" placeholder="Ví dụ: 4651050032 hoặc QNU0123" required autofocus>
+<main class="auth-shell">
+    <!-- Cột trái: Nhận diện hệ thống vận hành thiết bị QNU -->
+    <aside class="auth-brand-pane">
+        <div style="position: relative; z-index: 1;">
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill mb-4"
+                 style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16); font-size: 12.5px;">
+                <span style="width: 8px; height: 8px; border-radius: 50%; background: #34d399;"></span>
+                Trường Đại học Quy Nhơn &middot; Hệ thống Nội bộ
             </div>
 
+            <hgroup>
+                <h1 class="fw-bold mb-3" style="font-size: clamp(1.6rem, 2.8vw, 2.25rem); letter-spacing: -0.025em; line-height: 1.2;">
+                    Quản lý &amp; Điều phối Thiết bị Phòng học bằng Mã QR
+                </h1>
+                <p style="color: rgba(248,250,252,0.78); font-size: 15px; max-width: 48ch;">
+                    Cấp phát thiết bị luân chuyển theo ca học, tra cứu cấu hình tại chỗ và tiếp nhận báo hỏng trực tiếp qua mã định danh QR.
+                </p>
+            </hgroup>
+        </div>
+
+        <dl class="row g-3 m-0 pt-4 border-top" style="border-color: rgba(255,255,255,0.14) !important; position: relative; z-index: 1;">
+            <div class="col-6">
+                <dt class="mono-data fw-bold fs-5 text-white">2 Bước QR</dt>
+                <dd class="mb-0" style="font-size: 13px; color: rgba(248,250,252,0.7);">Quét thiết bị + QR cá nhân tại Phòng trực</dd>
+            </div>
+            <div class="col-6">
+                <dt class="mono-data fw-bold fs-5 text-white">Theo Ca học</dt>
+                <dd class="mb-0" style="font-size: 13px; color: rgba(248,250,252,0.7);">Tự động chốt hạn trả và cảnh báo vi phạm</dd>
+            </div>
+        </dl>
+    </aside>
+
+    <!-- Cột phải: Form đăng nhập -->
+    <section class="auth-form-pane">
+        <div class="clean-card p-4 p-md-5 w-100" style="max-width: 440px;">
             <div class="mb-4">
-                <label for="password" class="form-label fw-medium" style="font-size: 14px;">Mật khẩu</label>
-                <input type="password" id="password" name="password" class="form-control" placeholder="Nhập mật khẩu" required>
+                <h2 class="clean-title fs-4 mb-1">Đăng nhập tài khoản</h2>
+                <p class="clean-muted mb-0" style="font-size: 13.5px;">
+                    Sử dụng mã sinh viên, mã giảng viên hoặc mã cán bộ kỹ thuật.
+                </p>
             </div>
 
-            <button type="submit" class="btn btn-primary-clean w-100 py-2">Đăng nhập</button>
-        </form>
+            <div th:if="${param.error}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;">
+                Mã tài khoản hoặc mật khẩu không chính xác.
+            </div>
+            <div th:if="${param.locked}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;">
+                Tài khoản đã bị tạm khóa, vui lòng liên hệ Ban quản lý.
+            </div>
+            <div th:if="${param.logout}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;">
+                Bạn đã đăng xuất khỏi hệ thống.
+            </div>
 
-        <!-- Ghi chú quy ước mật khẩu mặc định (không có nút quên mật khẩu theo UC15) -->
-        <div class="mt-4 pt-3 border-top" style="border-color: var(--border-color) !important;">
-            <p class="clean-muted mb-1" style="font-size: 13px;">
-                Mật khẩu mặc định lần đầu: <code>QNU@[Mã SV/GV]</code>.
-            </p>
-            <p class="clean-muted mb-0" style="font-size: 13px;">
-                Nếu quên mật khẩu, vui lòng liên hệ Ban quản lý để được cấp lại.
-            </p>
+            <form th:action="@{/login}" method="post">
+                <div class="mb-3">
+                    <label for="username" class="form-label fw-semibold" style="font-size: 13.5px;">Mã tài khoản</label>
+                    <input type="text" id="username" name="username" class="form-control py-2 mono-data"
+                           autocomplete="username" placeholder="Ví dụ: 4651050032 hoặc QNU0123" required autofocus>
+                </div>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label for="password" class="form-label fw-semibold mb-0" style="font-size: 13.5px;">Mật khẩu</label>
+                        <button type="button" id="togglePwdBtn" class="btn btn-link btn-sm p-0 text-decoration-none clean-muted" style="font-size: 12.5px;">
+                            Hiện mật khẩu
+                        </button>
+                    </div>
+                    <input type="password" id="password" name="password" class="form-control py-2"
+                           autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary-clean w-100 py-2">Đăng nhập hệ thống</button>
+            </form>
+
+            <aside class="mt-4 pt-3 border-top" style="border-color: var(--border-color) !important;">
+                <p class="clean-muted mb-1" style="font-size: 12.5px;">
+                    Mật khẩu mặc định lần đầu: <code>QNU@[Mã SV/GV]</code>
+                </p>
+                <p class="clean-muted mb-0" style="font-size: 12.5px;">
+                    Nếu quên mật khẩu, vui lòng liên hệ Ban quản lý để được cấp lại.
+                </p>
+            </aside>
         </div>
     </section>
 </main>
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    const pwdInput = document.getElementById('password');
+    const togglePwdBtn = document.getElementById('togglePwdBtn');
+    togglePwdBtn?.addEventListener('click', () => {
+        const isHidden = pwdInput.type === 'password';
+        pwdInput.type = isHidden ? 'text' : 'password';
+        togglePwdBtn.textContent = isHidden ? 'Ẩn mật khẩu' : 'Hiện mật khẩu';
+    });
+</script>
 </body>
 </html>
