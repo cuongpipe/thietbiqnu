@@ -724,6 +724,86 @@ dialog.native-dialog::backdrop {
   accent-color: var(--accent);
 }
 
+.incident-record-list {
+  display: grid;
+  gap: 12px;
+}
+
+.incident-record {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--signal);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.incident-record-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.incident-record-id {
+  color: var(--accent-hover);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.incident-record-title {
+  margin: 3px 0 2px;
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.incident-record-meta {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+.incident-record-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(250px, 0.7fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.incident-description-box,
+.incident-action-box {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.incident-description-box {
+  border-left: 3px solid var(--accent);
+}
+
+.incident-section-label {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.incident-description {
+  margin: 0 0 12px;
+  color: var(--ink-primary);
+  font-size: 0.95rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .auth-shell {
   display: grid;
   min-height: 100dvh;
@@ -960,6 +1040,18 @@ dialog.native-dialog::backdrop {
 
   .section-header {
     align-items: flex-start;
+  }
+
+  .incident-record {
+    padding: 13px;
+  }
+
+  .incident-record-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .incident-record-header {
+    gap: 10px;
   }
 
   .native-section-body {

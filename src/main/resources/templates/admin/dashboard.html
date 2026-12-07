@@ -33,6 +33,44 @@
         </div>
     </section>
 
+    <section class="clean-card p-4 mb-4">
+        <div class="section-header">
+            <div>
+                <h2 class="clean-title fs-5 mb-1">Phiếu báo hỏng thiết bị</h2>
+                <p class="clean-muted mb-0">Mô tả do người báo gửi, kèm thiết bị, phòng học và thời điểm ghi nhận.</p>
+            </div>
+            <span class="badge-clean mono-data" th:text="${#lists.size(incidents)} + ' phiếu'">0 phiếu</span>
+        </div>
+
+        <p th:if="${#lists.isEmpty(incidents)}" class="clean-muted mb-0">Chưa có phiếu báo hỏng nào.</p>
+
+        <div class="incident-record-list">
+            <article class="incident-record" th:each="inc : ${incidents}">
+                <header class="incident-record-header">
+                    <div>
+                        <div class="incident-record-id mono-data" th:text="'#INC-' + ${inc.incidentId}">#INC-1</div>
+                        <h3 class="incident-record-title" th:text="${inc.device.deviceName}">Thiết bị</h3>
+                        <p class="incident-record-meta mb-0">
+                            <code th:text="${inc.device.deviceId}">DEV-001</code>
+                            <span> · Phòng </span><strong th:text="${inc.device.room.roomName}">A2-301</strong>
+                            <span> · Người báo: </span><span th:text="${inc.reporter.fullName}">Người báo</span>
+                            <span> · </span>
+                            <time th:text="${#temporals.format(inc.reportTime, 'dd/MM/yyyy HH:mm')}">12/05/2026 08:00</time>
+                        </p>
+                    </div>
+                    <span class="badge-clean"
+                          th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
+                          th:text="${inc.status}">Pending</span>
+                </header>
+
+                <section class="incident-description-box" aria-label="Mô tả sự cố">
+                    <h4 class="incident-section-label">Mô tả người báo</h4>
+                    <p class="incident-description" th:text="${inc.description}">Mô tả lỗi thiết bị</p>
+                </section>
+            </article>
+        </div>
+    </section>
+
     <section class="metrics-grid">
         <a th:href="@{/admin/devices}" class="clean-card p-4 text-decoration-none d-block">
             <div class="clean-title fs-6 mb-1">Thiết bị &amp; In tem QR</div>
