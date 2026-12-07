@@ -118,7 +118,7 @@
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                         <span class="clean-muted fw-semibold" style="font-size: 12px;">KẾT QUẢ ĐỊNH DANH THIẾT BỊ</span>
                         <span id="resStatusBadge" class="badge-clean badge-accent"
-                              th:text="${scannedDevice != null ? scannedDevice.status : ''}">Ready</span>
+                              th:text="${scannedDevice != null ? (scannedDevice.status == 'Ready' ? 'Sẵn sàng' : (scannedDevice.status == 'InUse' ? 'Đang được mượn' : (scannedDevice.status == 'UnderInspection' ? 'Chờ kiểm tra' : (scannedDevice.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : (scannedDevice.status == 'Disposed' ? 'Đã ngừng sử dụng' : scannedDevice.status))))) : ''}">Sẵn sàng</span>
                     </div>
                     <h3 id="resDeviceName" class="clean-title fs-6 mb-1"
                         th:text="${scannedDevice != null ? scannedDevice.deviceName + ' (' + scannedDevice.deviceId + ')' : ''}">
@@ -184,7 +184,7 @@
                                 <td class="col-nowrap">
                                     <span class="badge-clean"
                                           th:classappend="${d.status == 'Ready'} ? ' badge-success' : (${d.status == 'UnderInspection' or d.status == 'Maintenance'} ? ' badge-warning' : '')"
-                                          th:text="${d.status}">Ready</span>
+                                          th:text="${d.status == 'Ready' ? 'Sẵn sàng' : (d.status == 'InUse' ? 'Đang được mượn' : (d.status == 'UnderInspection' ? 'Chờ kiểm tra' : (d.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : (d.status == 'Disposed' ? 'Đã ngừng sử dụng' : d.status))))}">Sẵn sàng</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -202,7 +202,7 @@
                     <div>
                         <h2 class="clean-title fs-6 mb-0">Gửi phiếu báo hỏng thiết bị cố định tại phòng học</h2>
                         <div class="clean-muted" style="font-size: 13px;">
-                            Chỉ áp dụng cho thiết bị cố định (TV, Máy chiếu, PC Lab...) đang ở trạng thái <code>Ready</code>. Thiết bị luân chuyển bị hỏng vui lòng mang trực tiếp ra Phòng trực.
+                            Chỉ áp dụng cho thiết bị cố định (TV, Máy chiếu, PC Lab...) đang ở trạng thái <strong>Sẵn sàng</strong>. Thiết bị luân chuyển bị hỏng vui lòng mang trực tiếp ra Phòng trực.
                         </div>
                     </div>
                 </div>
@@ -404,7 +404,14 @@
             document.getElementById('resCategory').textContent = data.categoryName || '';
             document.getElementById('resGroup').textContent = groupUpper === 'FIXED' ? 'Cố định' : 'Luân chuyển';
             document.getElementById('resSpecs').textContent = data.specifications || 'Chưa cập nhật';
-            document.getElementById('resStatusBadge').textContent = data.status || '';
+            const statusLabels = {
+                ready: 'Sẵn sàng',
+                inuse: 'Đang được mượn',
+                underinspection: 'Chờ kiểm tra',
+                maintenance: 'Chờ duyệt ngừng sử dụng',
+                disposed: 'Đã ngừng sử dụng'
+            };
+            document.getElementById('resStatusBadge').textContent = statusLabels[statusLower] || data.status || '';
 
             const quickWrap = document.getElementById('quickReportWrap');
             const quickBtn = document.getElementById('quickReportBtn');

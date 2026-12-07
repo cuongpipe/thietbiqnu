@@ -79,7 +79,7 @@
                             <span class="badge-clean" id="step1Status">Chờ quét</span>
                         </div>
                         <div class="mono-data fw-bold" style="font-size: 14px;" id="borrowDeviceCodeText">Chưa nhận diện thiết bị</div>
-                        <div class="clean-muted" style="font-size: 12.5px;" id="borrowDeviceInfo">Quét tem QR trên thiết bị trạng thái Ready.</div>
+                        <div class="clean-muted" style="font-size: 12.5px;" id="borrowDeviceInfo">Quét tem QR trên thiết bị đang ở trạng thái sẵn sàng.</div>
                     </div>
 
                     <div class="step-box mb-3" id="step2Box">
@@ -116,7 +116,7 @@
                 <div id="returnActionCard" class="p-3 rounded-3 mb-3 d-none" style="background-color: var(--accent-soft); border: 1px solid var(--accent-border);">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                         <span class="fw-bold" style="font-size: 14px;" id="retTitle">Thiết bị đang mượn</span>
-                        <span class="badge-clean badge-accent" id="retStatusBadge">Borrowing</span>
+                        <span class="badge-clean badge-accent" id="retStatusBadge">Đang mượn</span>
                     </div>
                     <p class="clean-muted mb-3" style="font-size: 13.5px;" id="retDetails"></p>
                     <p class="clean-muted mb-3 mono-data" style="font-size: 12px;" id="retTimes"></p>
@@ -203,7 +203,7 @@
         </div>
         <div class="native-dialog-body">
             <p class="clean-muted mb-3" style="font-size: 13.5px;">
-                Thiết bị <strong id="damageDeviceLabel"></strong> sẽ chuyển sang <code>UnderInspection</code>, đóng phiếu sang <code>InspectionRequired</code> và gửi cảnh báo cho Kỹ thuật viên.
+                Thiết bị <strong id="damageDeviceLabel"></strong> sẽ chuyển sang trạng thái <strong>Chờ kiểm tra</strong>, phiếu mượn chuyển sang <strong>Chờ kiểm tra thiết bị</strong> và gửi cảnh báo cho Kỹ thuật viên.
             </p>
             <input type="hidden" name="deviceId" id="damageDeviceIdInput">
             <div class="mb-3">
@@ -292,7 +292,7 @@
             returnCard.classList.add('d-none');
             document.getElementById('borrowDeviceId').value = data.deviceId;
             document.getElementById('borrowDeviceCodeText').textContent = data.deviceId + ' — ' + data.deviceName;
-            document.getElementById('borrowDeviceInfo').textContent = 'Phòng ' + data.roomName + ' · Trạng thái Ready';
+            document.getElementById('borrowDeviceInfo').textContent = 'Phòng ' + data.roomName + ' · Trạng thái: Sẵn sàng';
             document.getElementById('step1Box').classList.add('is-ready');
             const s1 = document.getElementById('step1Status');
             s1.className = 'badge-clean badge-success';
@@ -301,7 +301,14 @@
             updateConfirmState();
         } else if (data.mode === 'RETURN') {
             document.getElementById('retTitle').textContent = data.deviceName + ' (' + data.deviceId + ') — Phòng ' + data.roomName;
-            document.getElementById('retStatusBadge').textContent = data.ticketStatus;
+            const ticketStatusLabels = {
+                borrowing: 'Đang mượn',
+                overdue: 'Quá hạn',
+                completed: 'Đã trả',
+                inspectionrequired: 'Chờ kiểm tra thiết bị'
+            };
+            document.getElementById('retStatusBadge').textContent =
+                ticketStatusLabels[String(data.ticketStatus || '').toLowerCase()] || data.ticketStatus || '';
             document.getElementById('retDetails').textContent = 'Người mượn: ' + data.borrowerName + ' (' + data.borrowerCode + ')';
             document.getElementById('retTimes').textContent =
                 'Mượn lúc: ' + formatTicketTime(data.borrowTime) + ' · Hạn trả: ' + formatTicketTime(data.deadlineTime);
@@ -361,7 +368,7 @@
         document.getElementById('borrowDeviceId').value = '';
         document.getElementById('borrowUserCode').value = '';
         document.getElementById('borrowDeviceCodeText').textContent = 'Chưa nhận diện thiết bị';
-        document.getElementById('borrowDeviceInfo').textContent = 'Quét tem QR trên thiết bị trạng thái Ready.';
+        document.getElementById('borrowDeviceInfo').textContent = 'Quét tem QR trên thiết bị đang ở trạng thái sẵn sàng.';
         document.getElementById('borrowUserCodeText').textContent = 'Chưa nhận diện tài khoản';
         document.getElementById('borrowUserInfo').textContent = 'Quét mã QR hiển thị trên điện thoại SV/GV.';
         document.getElementById('step1Box').classList.remove('is-ready');

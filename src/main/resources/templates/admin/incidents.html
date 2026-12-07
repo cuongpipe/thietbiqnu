@@ -40,7 +40,7 @@
                     </div>
                     <span class="badge-clean"
                           th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
-                          th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : 'Chờ Admin duyệt')}">Chờ xử lý</span>
+                          th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : inc.status))}">Chờ xử lý</span>
                 </header>
 
                 <div class="incident-record-grid">
@@ -103,12 +103,12 @@
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
         <input type="hidden" name="returnTo" value="/admin/incidents">
         <div class="native-dialog-header">
-            <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị (Disposed)</h2>
+            <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị</h2>
             <button type="button" class="btn-close" onclick="document.getElementById('disposeDialog').close()" aria-label="Đóng"></button>
         </div>
         <div class="native-dialog-body">
             <p class="clean-muted mb-3" style="font-size: 13.5px;">
-                Thiết bị <strong id="disposeTargetLabel"></strong> sẽ chuyển sang trạng thái <strong>Disposed</strong>
+                Thiết bị <strong id="disposeTargetLabel"></strong> sẽ chuyển sang trạng thái <strong>Đã ngừng sử dụng</strong>
                 và ẩn khỏi danh sách tra cứu/cấp phát nhưng vẫn giữ nguyên lịch sử đối soát.
             </p>
             <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do ngừng sử dụng</label>
@@ -117,7 +117,7 @@
         </div>
         <div class="native-dialog-footer">
             <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('disposeDialog').close()">Hủy</button>
-            <button type="submit" class="btn btn-danger btn-sm px-4">Xác nhận Disposed</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4">Xác nhận ngừng sử dụng</button>
         </div>
     </form>
 </dialog>
@@ -132,8 +132,8 @@
         </div>
         <div class="native-dialog-body">
             <p class="clean-muted mb-3" style="font-size: 13.5px;">
-                Thiết bị <strong id="rejectTargetLabel"></strong> sẽ quay về trạng thái <strong>UnderInspection</strong>
-                và mở lại phiếu sự cố <strong>Pending</strong> cho Kỹ thuật viên tiếp tục xử lý.
+                Thiết bị <strong id="rejectTargetLabel"></strong> sẽ quay về trạng thái <strong>Chờ kiểm tra</strong>
+                và mở lại phiếu sự cố <strong>Chờ xử lý</strong> cho Kỹ thuật viên tiếp tục xử lý.
             </p>
             <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do từ chối / Yêu cầu sửa chữa lại</label>
             <textarea name="reason" class="form-control" rows="3" maxlength="500"

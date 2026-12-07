@@ -22,9 +22,9 @@
              class="clean-card p-3 p-md-4 mb-4" style="background-color: var(--warning-soft); border-color: #FDE68A;">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
             <span class="fw-semibold" style="color: var(--warning); font-size: 14px;">
-                Đề xuất ngừng sử dụng thiết bị (UC11, BR-08): có <span th:text="${#lists.size(maintenanceDevices)}">0</span> thiết bị ở trạng thái Maintenance
+                Đề xuất ngừng sử dụng thiết bị (UC11, BR-08): có <span th:text="${#lists.size(maintenanceDevices)}">0</span> thiết bị đang chờ duyệt ngừng sử dụng
             </span>
-            <a th:href="@{/admin/devices(status='Maintenance')}" class="btn btn-sm btn-outline-clean">Xem &amp; Xác nhận Disposed</a>
+            <a th:href="@{/admin/devices(status='Maintenance')}" class="btn btn-sm btn-outline-clean">Xem &amp; Xác nhận ngừng sử dụng</a>
         </div>
         <div class="clean-muted" style="font-size: 13.5px;">
             <span th:each="md, iter : ${maintenanceDevices}">

@@ -46,11 +46,11 @@
                 <div class="col-6 col-md-3">
                     <select name="status" class="form-select form-select-sm">
                         <option value="">Tất cả trạng thái</option>
-                        <option value="Ready" th:selected="${selectedStatus == 'Ready'}">Ready</option>
-                        <option value="InUse" th:selected="${selectedStatus == 'InUse'}">InUse</option>
-                        <option value="UnderInspection" th:selected="${selectedStatus == 'UnderInspection'}">UnderInspection</option>
-                        <option value="Maintenance" th:selected="${selectedStatus == 'Maintenance'}">Maintenance</option>
-                        <option value="Disposed" th:selected="${selectedStatus == 'Disposed'}">Disposed</option>
+                        <option value="Ready" th:selected="${selectedStatus == 'Ready'}">Sẵn sàng</option>
+                        <option value="InUse" th:selected="${selectedStatus == 'InUse'}">Đang được mượn</option>
+                        <option value="UnderInspection" th:selected="${selectedStatus == 'UnderInspection'}">Chờ kiểm tra</option>
+                        <option value="Maintenance" th:selected="${selectedStatus == 'Maintenance'}">Chờ duyệt ngừng sử dụng</option>
+                        <option value="Disposed" th:selected="${selectedStatus == 'Disposed'}">Đã ngừng sử dụng</option>
                     </select>
                 </div>
                 <div class="col-12 col-md-2 d-grid">
@@ -99,7 +99,7 @@
                             <td class="col-nowrap">
                                 <span class="badge-clean"
                                       th:classappend="${d.status == 'Ready'} ? ' badge-success' : (${d.status == 'Disposed'} ? ' badge-danger' : (${d.status == 'UnderInspection' or d.status == 'Maintenance'} ? ' badge-warning' : ''))"
-                                      th:text="${d.status}">Ready</span>
+                                      th:text="${d.status == 'Ready' ? 'Sẵn sàng' : (d.status == 'InUse' ? 'Đang được mượn' : (d.status == 'UnderInspection' ? 'Chờ kiểm tra' : (d.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : (d.status == 'Disposed' ? 'Đã ngừng sử dụng' : d.status))))}">Sẵn sàng</span>
                             </td>
                             <td class="text-end col-nowrap">
                                 <div class="d-inline-flex gap-1">
@@ -180,19 +180,19 @@
     <form id="disposeForm" method="post" class="m-0">
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
         <div class="native-dialog-header">
-            <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị (Disposed)</h2>
+            <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị</h2>
             <button type="button" class="btn-close" onclick="document.getElementById('disposeDialog').close()" aria-label="Đóng"></button>
         </div>
         <div class="native-dialog-body">
             <p class="clean-muted mb-3" style="font-size: 13.5px;">
-                Thiết bị <strong id="disposeTargetLabel"></strong> sẽ chuyển sang trạng thái <strong>Disposed</strong> và ẩn khỏi danh sách tra cứu/cấp phát nhưng vẫn giữ nguyên lịch sử đối soát.
+                Thiết bị <strong id="disposeTargetLabel"></strong> sẽ chuyển sang trạng thái <strong>Đã ngừng sử dụng</strong> và ẩn khỏi danh sách tra cứu/cấp phát nhưng vẫn giữ nguyên lịch sử đối soát.
             </p>
             <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do ngừng sử dụng</label>
             <textarea name="reason" class="form-control" rows="3" placeholder="Ghi rõ kết luận hư hỏng không thể sửa chữa..." required></textarea>
         </div>
         <div class="native-dialog-footer">
             <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('disposeDialog').close()">Hủy</button>
-            <button type="submit" class="btn btn-danger btn-sm px-4">Xác nhận Disposed</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4">Xác nhận ngừng sử dụng</button>
         </div>
     </form>
 </dialog>
@@ -206,7 +206,7 @@
         </div>
         <div class="native-dialog-body">
             <p class="clean-muted mb-3" style="font-size: 13.5px;">
-                Thiết bị <strong id="rejectTargetLabel"></strong> sẽ quay về trạng thái <strong>UnderInspection</strong> và mở lại phiếu sự cố <strong>Pending</strong> cho Kỹ thuật viên tiếp tục xử lý.
+                Thiết bị <strong id="rejectTargetLabel"></strong> sẽ quay về trạng thái <strong>Chờ kiểm tra</strong> và mở lại phiếu sự cố <strong>Chờ xử lý</strong> cho Kỹ thuật viên tiếp tục xử lý.
             </p>
             <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do từ chối / Yêu cầu sửa chữa lại</label>
             <textarea name="reason" class="form-control" rows="3" maxlength="500" placeholder="Ví dụ: Thiết bị vẫn có thể thay linh kiện, yêu cầu kiểm tra lại..." required></textarea>

@@ -20,15 +20,15 @@
 
     <section class="metrics-grid mb-4">
         <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">CHỜ KIỂM TRA (PENDING)</div>
+            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">CHỜ KIỂM TRA</div>
             <div class="metric-value fs-3 mt-1" style="color: var(--danger);" th:text="${stats.pendingCount}">0</div>
         </div>
         <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">ĐÃ KHẮC PHỤC (RESOLVED)</div>
+            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">ĐÃ KHẮC PHỤC</div>
             <div class="metric-value fs-3 mt-1" style="color: var(--success);" th:text="${stats.resolvedCount}">0</div>
         </div>
         <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">ĐỀ XUẤT THANH LÝ (MAINTENANCE)</div>
+            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">CHỜ DUYỆT NGỪNG SỬ DỤNG</div>
             <div class="metric-value fs-3 mt-1" style="color: var(--warning);" th:text="${stats.maintenanceCount}">0</div>
         </div>
     </section>
@@ -37,7 +37,7 @@
         <div class="section-header">
             <div>
                 <h2 class="clean-title fs-6 mb-0">Danh sách Ticket Sự cố Phòng học</h2>
-                <div class="clean-muted" style="font-size: 12.5px;">Chọn <strong>Đã khắc phục</strong> (đưa thiết bị về Ready) hoặc <strong>Cần thay thế</strong> (chuyển Maintenance chờ Admin duyệt).</div>
+                <div class="clean-muted" style="font-size: 12.5px;">Chọn <strong>Đã khắc phục</strong> (đưa thiết bị về trạng thái sẵn sàng) hoặc <strong>Cần thay thế</strong> (chờ Admin duyệt ngừng sử dụng).</div>
             </div>
         </div>
 
@@ -61,7 +61,7 @@
                     </div>
                     <span class="badge-clean"
                           th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
-                          th:text="${inc.status}">Pending</span>
+                          th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : inc.status))}">Chờ xử lý</span>
                 </header>
 
                 <div class="incident-record-grid">

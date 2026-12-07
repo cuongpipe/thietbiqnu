@@ -27,7 +27,7 @@
             <div class="metric-value fs-4 mt-1" th:text="${stats.totalManagedDevices}">0</div>
         </div>
         <div class="clean-card p-3">
-            <div class="clean-muted" style="font-size: 13px;">Thiết bị sẵn sàng (Ready)</div>
+            <div class="clean-muted" style="font-size: 13px;">Thiết bị sẵn sàng</div>
             <div class="metric-value fs-4 mt-1" style="color: var(--success);"
                  th:text="${stats.readyDevices + ' (' + stats.readyRatePercent + '%)'}">0</div>
         </div>
@@ -37,7 +37,7 @@
                  th:text="${stats.totalBorrows + ' / ' + stats.lateBorrows}">0 / 0</div>
         </div>
         <div class="clean-card p-3">
-            <div class="clean-muted" style="font-size: 13px;">Maintenance / Disposed</div>
+            <div class="clean-muted" style="font-size: 13px;">Chờ duyệt ngừng sử dụng / Đã ngừng sử dụng</div>
             <div class="metric-value fs-4 mt-1" style="color: var(--danger);"
                  th:text="${stats.maintenanceDevices + ' / ' + stats.disposedDevices}">0 / 0</div>
         </div>
