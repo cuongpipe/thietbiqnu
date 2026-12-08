@@ -103,7 +103,7 @@
                         <div id="stepUserInfo" class="small clean-muted mt-1">Chưa nhận diện người mượn.</div>
                     </div>
 
-                    <form th:action="@{/storekeeper/borrow}" method="post" class="d-flex gap-2">
+                    <form id="borrowConfirmForm" th:action="@{/storekeeper/borrow}" method="post" class="d-flex gap-2">
                         <input type="hidden" name="deviceId" id="borrowDeviceId">
                         <input type="hidden" name="userCode" id="borrowUserCode">
                         <button type="submit" id="confirmBorrowBtn" class="btn btn-primary-clean flex-grow-1" disabled>
@@ -256,6 +256,7 @@
 
     const feedbackEl = document.getElementById('scanFeedback');
     const confirmBorrowBtn = document.getElementById('confirmBorrowBtn');
+    const borrowConfirmForm = document.getElementById('borrowConfirmForm');
     const damageModalEl = document.getElementById('damageReturnModal');
 
     function normalizeScannedCode(raw) {
@@ -266,6 +267,18 @@
         const qIdx = code.indexOf('?');
         if (qIdx > 0) code = code.substring(0, qIdx);
         return code.trim();
+    }
+
+    function formatQrUserCode(scannedCode, apiUserCode) {
+        const cleanScanned = (scannedCode || '').trim().toUpperCase();
+        if (cleanScanned.startsWith('USR-')) {
+            return cleanScanned;
+        }
+        const rawApiCode = (apiUserCode || cleanScanned).trim();
+        if (!rawApiCode) return '';
+        return rawApiCode.toUpperCase().startsWith('USR-')
+            ? rawApiCode.toUpperCase()
+            : 'USR-' + rawApiCode;
     }
 
     document.querySelectorAll('[data-close-dialog]').forEach(btn => {
@@ -281,7 +294,8 @@
     }
 
     function updateBorrowButtonState() {
-        confirmBorrowBtn.disabled = !(selectedDevice && selectedUser && selectedUser.eligible);
+        const userCodeVal = document.getElementById('borrowUserCode').value.trim();
+        confirmBorrowBtn.disabled = !(selectedDevice && selectedUser && selectedUser.eligible && userCodeVal);
     }
 
     function resetCounterFlow() {
@@ -301,6 +315,12 @@
         document.getElementById('returnFlowBox').classList.add('d-none');
         updateBorrowButtonState();
     }
+
+    borrowConfirmForm.addEventListener('submit', () => {
+        if (!confirmBorrowBtn.disabled) {
+            confirmBorrowBtn.disabled = true;
+        }
+    });
 
     async function handleScannedCode(rawCode, fromCamera = false) {
         const code = normalizeScannedCode(rawCode);
@@ -322,17 +342,18 @@
                 setFeedback(data.error || 'Không nhận diện được tài khoản.', 'danger');
                 return;
             }
-            selectedUser = data;
-            document.getElementById('borrowUserCode').value = data.userCode;
+            const qrUserCode = formatQrUserCode(code, data.userCode);
+            selectedUser = { ...data, qrUserCode };
+            document.getElementById('borrowUserCode').value = qrUserCode;
             const userBox = document.getElementById('stepUserBox');
             const userBadge = document.getElementById('stepUserBadge');
             document.getElementById('stepUserInfo').textContent =
-                `${data.fullName} (${data.userCode}) — ${data.message}`;
+                `${data.fullName} (${qrUserCode}) — ${data.message}`;
             if (data.eligible) {
                 userBox.classList.add('is-ready');
                 userBadge.textContent = 'Hợp lệ';
                 userBadge.className = 'badge-clean badge-success';
-                setFeedback(`Đã quét tài khoản ${data.fullName} (${data.userCode}).`, 'success');
+                setFeedback(`Đã quét tài khoản ${data.fullName} (${qrUserCode}).`, 'success');
             } else {
                 userBox.classList.remove('is-ready');
                 userBadge.textContent = 'Không đủ ĐK';
@@ -353,27 +374,30 @@
         if (data.mode === 'BORROW') {
             document.getElementById('borrowFlowBox').classList.remove('d-none');
             document.getElementById('returnFlowBox').classList.add('d-none');
-            selectedDevice = data;
-            document.getElementById('borrowDeviceId').value = data.deviceId;
+            const normalizedDeviceId = (data.deviceId || code).trim().toUpperCase();
+            selectedDevice = { ...data, deviceId: normalizedDeviceId };
+            document.getElementById('borrowDeviceId').value = normalizedDeviceId;
             document.getElementById('stepDeviceBox').classList.add('is-ready');
             document.getElementById('stepDeviceBadge').textContent = 'Ready';
             document.getElementById('stepDeviceBadge').className = 'badge-clean badge-success';
             document.getElementById('stepDeviceInfo').textContent =
-                `${data.deviceId} - ${data.deviceName} (Phòng ${data.roomName})`;
-            setFeedback(`Đã chọn thiết bị ${data.deviceId}. Tiếp tục quét QR tài khoản người mượn.`, 'info');
+                `${normalizedDeviceId} - ${data.deviceName} (Phòng ${data.roomName})`;
+            setFeedback(`Đã chọn thiết bị ${normalizedDeviceId}. Tiếp tục quét QR tài khoản người mượn.`, 'info');
             updateBorrowButtonState();
         } else if (data.mode === 'RETURN') {
+            const normalizedDeviceId = (data.deviceId || code).trim().toUpperCase();
+            const borrowerQrCode = formatQrUserCode('', data.borrowerCode);
             document.getElementById('borrowFlowBox').classList.add('d-none');
             document.getElementById('returnFlowBox').classList.remove('d-none');
-            document.getElementById('returnDeviceId').value = data.deviceId;
-            document.getElementById('damageDeviceId').value = data.deviceId;
-            document.getElementById('damageDeviceLabel').textContent = `${data.deviceId} - ${data.deviceName}`;
+            document.getElementById('returnDeviceId').value = normalizedDeviceId;
+            document.getElementById('damageDeviceId').value = normalizedDeviceId;
+            document.getElementById('damageDeviceLabel').textContent = `${normalizedDeviceId} - ${data.deviceName}`;
             document.getElementById('returnTicketBadge').textContent = `#TK-${data.ticketId}`;
             document.getElementById('returnSummary').innerHTML =
-                `<strong>${data.deviceId} - ${data.deviceName}</strong><br>` +
-                `Người mượn: ${data.borrowerName} (${data.borrowerCode})<br>` +
+                `<strong>${normalizedDeviceId} - ${data.deviceName}</strong><br>` +
+                `Người mượn: ${data.borrowerName} (${borrowerQrCode})<br>` +
                 `Trạng thái phiếu: <strong>${data.ticketStatus}</strong>`;
-            setFeedback(`Thiết bị ${data.deviceId} đang mượn — sẵn sàng thu hồi hoặc ghi nhận hư hỏng.`, 'warning');
+            setFeedback(`Thiết bị ${normalizedDeviceId} đang mượn — sẵn sàng thu hồi hoặc ghi nhận hư hỏng.`, 'warning');
         }
     }
 
