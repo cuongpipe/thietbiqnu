@@ -231,7 +231,9 @@ public class IncidentService {
 
         User technician = userRepository.findByUserCode(technicianCode)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản Kỹ thuật viên."));
-        Device device = ticket.getDevice();
+        Device device = deviceRepository.findByIdForUpdate(ticket.getDevice().getDeviceId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Không tìm thấy thiết bị: " + ticket.getDevice().getDeviceId()));
 
         ticket.setStatus(normalizedOutcome);
         ticket.setTechnician(technician);

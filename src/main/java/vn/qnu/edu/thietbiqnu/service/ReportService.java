@@ -58,18 +58,24 @@ public class ReportService {
     }
 
     @Transactional(readOnly = true)
-    public DashboardReportStats getSummaryStats(Integer roomId, LocalDate fromDate, LocalDate toDate) {
-        List<Device> filteredDevices = deviceRepository.findAllWithDetails().stream()
+    public List<Device> getDevicesByRoom(Integer roomId) {
+        return deviceRepository.findAllWithDetails().stream()
                 .filter(d -> roomId == null || d.getRoom().getRoomId().equals(roomId))
                 .toList();
+    }
 
+    @Transactional(readOnly = true)
+    public DashboardReportStats getSummaryStats(Integer roomId, LocalDate fromDate, LocalDate toDate) {
+        return getSummaryStats(getDevicesByRoom(roomId), getBorrowTicketHistory(roomId, fromDate, toDate));
+    }
+
+    public DashboardReportStats getSummaryStats(List<Device> filteredDevices, List<BorrowTicket> borrows) {
         long totalManaged = filteredDevices.stream().filter(d -> !"Disposed".equalsIgnoreCase(d.getStatus())).count();
         long ready = filteredDevices.stream().filter(d -> "Ready".equalsIgnoreCase(d.getStatus())).count();
         long maintenance = filteredDevices.stream().filter(d -> "Maintenance".equalsIgnoreCase(d.getStatus())).count();
         long disposed = filteredDevices.stream().filter(d -> "Disposed".equalsIgnoreCase(d.getStatus())).count();
         double readyRate = totalManaged == 0 ? 0.0 : Math.round((ready * 1000.0) / totalManaged) / 10.0;
 
-        List<BorrowTicket> borrows = getBorrowTicketHistory(roomId, fromDate, toDate);
         long totalBorrows = borrows.size();
         long lateBorrows = borrows.stream()
                 .filter(b -> "Overdue".equalsIgnoreCase(b.getStatus())
@@ -110,16 +116,24 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public boolean hasIncidentOrDisposeData(Integer roomId) {
-        boolean hasIncidents = incidentTicketRepository.findAllWithDetails().stream()
-                .anyMatch(i -> roomId == null || i.getDevice().getRoom().getRoomId().equals(roomId));
-        if (hasIncidents) {
-            return true;
-        }
-        return !getDevicesByStatusAndRoom("Maintenance", roomId).isEmpty()
-                || !getDevicesByStatusAndRoom("Disposed", roomId).isEmpty();
+        return hasIncidentOrDisposeData(
+                roomId,
+                getDevicesByStatusAndRoom("Maintenance", roomId),
+                getDevicesByStatusAndRoom("Disposed", roomId)
+        );
     }
 
-
+    @Transactional(readOnly = true)
+    public boolean hasIncidentOrDisposeData(Integer roomId,
+                                            List<Device> maintenanceDevices,
+                                            List<Device> disposedDevices) {
+        if (!maintenanceDevices.isEmpty() || !disposedDevices.isEmpty()) {
+            return true;
+        }
+        return roomId == null
+                ? incidentTicketRepository.count() > 0
+                : incidentTicketRepository.existsByDevice_Room_RoomId(roomId);
+    }
 
     @Transactional(readOnly = true)
     public List<AuditLog> searchAuditLogs(String keyword, LocalDate fromDate, LocalDate toDate) {
@@ -138,7 +152,7 @@ public class ReportService {
     /**
      * Kết xuất báo cáo thống kê mượn - trả - trễ hạn định dạng Excel (.xlsx) qua Apache POI (UC14, BR-13).
      */
-@Transactional(readOnly = true)
+    @Transactional(readOnly = true)
     public byte[] exportBorrowExcel(Integer roomId, LocalDate fromDate, LocalDate toDate) {
         List<BorrowTicket> tickets = getBorrowTicketHistory(roomId, fromDate, toDate);
         if (tickets.isEmpty()) {

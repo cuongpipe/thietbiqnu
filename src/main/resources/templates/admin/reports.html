@@ -1,3 +1,8 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Thống kê Khai thác & Nhật ký Đối soát')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
 <main class="app-container">
     <div class="page-header">
         <div>
@@ -15,7 +20,6 @@
                     title="Không có dữ liệu mượn - trả để xuất Excel">
                 Xuất Excel (.xlsx)
             </button>
-
             <a th:if="${hasIncidentPdfData}"
                th:href="@{/admin/reports/pdf(roomId=${selectedRoomId})}"
                class="btn btn-primary-clean btn-sm px-3 py-2">
@@ -28,10 +32,7 @@
             </button>
         </div>
     </div>
-
     <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
-
-    <!-- Bộ lọc phòng học, khoảng thời gian & từ khóa nhật ký -->
     <section class="clean-card p-3 mb-4">
         <search>
             <form th:action="@{/admin/reports}" method="get" class="row g-2 align-items-end">
@@ -68,223 +69,249 @@
             </form>
         </search>
     </section>
-
-    <!-- 4 thẻ chỉ số tổng hợp -->
-    <section class="row g-3 mb-4">
-        <div class="col-6 col-lg-3">
-            <div class="clean-card p-3 h-100">
-                <div class="clean-muted" style="font-size: 12.5px;">Thiết bị đang quản lý</div>
-                <div class="fs-4 fw-bold mono-data mt-1" th:text="${stats.totalManagedDevices}">0</div>
-                <div class="clean-muted mt-1" style="font-size: 12px;">
-                    Sẵn sàng: <strong class="mono-data" th:text="${stats.readyDevices}">0</strong>
-                    (<span class="mono-data" th:text="${stats.readyRatePercent + '%'}">0%</span>)
+    <div id="adminReportsContent">
+        <section class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <div class="clean-card p-3 h-100">
+                    <div class="clean-muted" style="font-size: 12.5px;">Thiết bị đang quản lý</div>
+                    <div class="fs-4 fw-bold mono-data mt-1" th:text="${stats.totalManagedDevices}">0</div>
+                    <div class="clean-muted mt-1" style="font-size: 12px;">
+                        Sẵn sàng: <strong class="mono-data" th:text="${stats.readyDevices}">0</strong>
+                        (<span class="mono-data" th:text="${stats.readyRatePercent + '%'}">0%</span>)
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="clean-card p-3 h-100">
-                <div class="clean-muted" style="font-size: 12.5px;">Bảo trì / Ngừng sử dụng</div>
-                <div class="fs-4 fw-bold mono-data mt-1">
-                    <span th:text="${stats.maintenanceDevices}">0</span>
-                    <span class="clean-muted fw-normal fs-6">/</span>
-                    <span th:text="${stats.disposedDevices}">0</span>
-                </div>
-                <div class="clean-muted mt-1" style="font-size: 12px;">Maintenance / Disposed</div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="clean-card p-3 h-100">
-                <div class="clean-muted" style="font-size: 12.5px;">Tổng lượt mượn</div>
-                <div class="fs-4 fw-bold mono-data mt-1" th:text="${stats.totalBorrows}">0</div>
-                <div class="clean-muted mt-1" style="font-size: 12px;">Theo bộ lọc hiện tại</div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="clean-card p-3 h-100">
-                <div class="clean-muted" style="font-size: 12.5px;">Lượt trả quá hạn</div>
-                <div class="fs-4 fw-bold mono-data mt-1 text-danger" th:text="${stats.lateBorrows}">0</div>
-                <div class="clean-muted mt-1" style="font-size: 12px;">
-                    Tỷ lệ quá hạn: <strong class="mono-data" th:text="${stats.lateRatePercent + '%'}">0%</strong>
+            <div class="col-6 col-lg-3">
+                <div class="clean-card p-3 h-100">
+                    <div class="clean-muted" style="font-size: 12.5px;">Bảo trì / Ngừng sử dụng</div>
+                    <div class="fs-4 fw-bold mono-data mt-1">
+                        <span th:text="${stats.maintenanceDevices}">0</span>
+                        <span class="clean-muted fw-normal fs-6">/</span>
+                        <span th:text="${stats.disposedDevices}">0</span>
+                    </div>
+                    <div class="clean-muted mt-1" style="font-size: 12px;">Maintenance / Disposed</div>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <!-- Tần suất sử dụng theo phòng học -->
-    <section class="clean-card p-4 mb-4">
-        <h2 class="h6 fw-bold mb-3">Tần suất mượn thiết bị theo phòng học</h2>
-        <div th:if="${#lists.isEmpty(stats.roomUsage)}" class="clean-muted" style="font-size: 13.5px;">
-            Chưa có dữ liệu mượn thiết bị trong khoảng thời gian đã chọn.
-        </div>
-        <div th:each="ru : ${stats.roomUsage}" class="mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 13px;">
-                <span class="fw-semibold" th:text="${ru.roomName}">A2-301</span>
-                <span class="mono-data clean-muted" th:text="${ru.borrowCount + ' lượt (' + ru.percent + '%)'}">0 lượt</span>
-            </div>
-            <div class="progress" style="height: 8px; background-color: var(--bg-subtle);">
-                <div class="progress-bar" role="progressbar"
-                     th:style="'width:' + ${ru.percent} + '%; background-color: var(--accent);'"
-                     th:aria-valuenow="${ru.percent}" aria-valuemin="0" aria-valuemax="100"></div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Danh sách thiết bị Maintenance & Disposed (Mục 2.7) -->
-    <section class="row g-3 mb-4">
-        <div class="col-12 col-lg-6">
-            <div class="clean-card p-4 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h6 fw-bold mb-0">Thiết bị đang bảo trì (Maintenance)</h2>
-                    <span class="badge-clean badge-warning mono-data" th:text="${#lists.size(maintenanceDevices)}">0</span>
-                </div>
-                <div class="table-scroll">
-                    <table class="table table-sm table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th scope="col" class="col-nowrap">Mã TB</th>
-                                <th scope="col">Tên thiết bị</th>
-                                <th scope="col" class="col-nowrap">Phòng</th>
-                                <th scope="col">Ghi chú / Cấu hình</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:if="${#lists.isEmpty(maintenanceDevices)}">
-                                <td colspan="4" class="text-center clean-muted py-3">Không có thiết bị đang bảo trì.</td>
-                            </tr>
-                            <tr th:each="d : ${maintenanceDevices}">
-                                <td class="col-nowrap"><code th:text="${d.deviceId}">DEV-01</code></td>
-                                <td class="fw-medium" th:text="${d.deviceName}">Máy chiếu</td>
-                                <td class="col-nowrap" th:text="${d.room.roomName}">A2-301</td>
-                                <td class="clean-muted" style="font-size: 12px;"
-                                    th:text="${d.specifications != null ? d.specifications : '-'}">-</td>
-                            </tr>
-                        </tbody>
-                    </table>
+            <div class="col-6 col-lg-3">
+                <div class="clean-card p-3 h-100">
+                    <div class="clean-muted" style="font-size: 12.5px;">Tổng lượt mượn</div>
+                    <div class="fs-4 fw-bold mono-data mt-1" th:text="${stats.totalBorrows}">0</div>
+                    <div class="clean-muted mt-1" style="font-size: 12px;">Theo bộ lọc hiện tại</div>
                 </div>
             </div>
-        </div>
-
-        <div class="col-12 col-lg-6">
-            <div class="clean-card p-4 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h6 fw-bold mb-0">Thiết bị ngừng sử dụng (Disposed)</h2>
-                    <span class="badge-clean badge-danger mono-data" th:text="${#lists.size(disposedDevices)}">0</span>
-                </div>
-                <div class="table-scroll">
-                    <table class="table table-sm table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th scope="col" class="col-nowrap">Mã TB</th>
-                                <th scope="col">Tên thiết bị</th>
-                                <th scope="col" class="col-nowrap">Phòng</th>
-                                <th scope="col">Ghi chú / Cấu hình</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:if="${#lists.isEmpty(disposedDevices)}">
-                                <td colspan="4" class="text-center clean-muted py-3">Không có thiết bị ngừng sử dụng.</td>
-                            </tr>
-                            <tr th:each="d : ${disposedDevices}">
-                                <td class="col-nowrap"><code th:text="${d.deviceId}">DEV-02</code></td>
-                                <td class="fw-medium" th:text="${d.deviceName}">Loa trợ giảng</td>
-                                <td class="col-nowrap" th:text="${d.room.roomName}">A2-302</td>
-                                <td class="clean-muted" style="font-size: 12px;"
-                                    th:text="${d.specifications != null ? d.specifications : '-'}">-</td>
-                            </tr>
-                        </tbody>
-                    </table>
+            <div class="col-6 col-lg-3">
+                <div class="clean-card p-3 h-100">
+                    <div class="clean-muted" style="font-size: 12.5px;">Lượt trả quá hạn</div>
+                    <div class="fs-4 fw-bold mono-data mt-1 text-danger" th:text="${stats.lateBorrows}">0</div>
+                    <div class="clean-muted mt-1" style="font-size: 12px;">
+                        Tỷ lệ quá hạn: <strong class="mono-data" th:text="${stats.lateRatePercent + '%'}">0%</strong>
+                    </div>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <!-- Lịch sử mượn - trả thiết bị -->
-    <section class="clean-card p-4 mb-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h6 fw-bold mb-0">Lịch sử mượn - trả thiết bị</h2>
-            <span class="clean-muted mono-data" style="font-size: 12.5px;"
-                  th:text="'Tổng: ' + ${#lists.size(borrowTickets)} + ' phiếu'">Tổng: 0 phiếu</span>
-        </div>
-        <div class="table-scroll">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col" class="col-nowrap">Mã phiếu</th>
-                        <th scope="col">Người mượn</th>
-                        <th scope="col">Thiết bị</th>
-                        <th scope="col" class="col-nowrap">Phòng / Ca</th>
-                        <th scope="col" class="col-nowrap">Thời gian mượn</th>
-                        <th scope="col" class="col-nowrap">Thời gian trả</th>
-                        <th scope="col" class="col-nowrap">Trạng thái</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:if="${#lists.isEmpty(borrowTickets)}">
-                        <td colspan="7" class="text-center clean-muted py-4">Không có phiếu mượn - trả phù hợp bộ lọc.</td>
-                    </tr>
-                    <tr th:each="t : ${borrowTickets}"
-                        th:with="overdueMins=${overdueMinutesByTicket[t.ticketId]}">
-                        <td class="col-nowrap"><strong class="mono-data" th:text="'#TK-' + ${t.ticketId}">#TK-1</strong></td>
-                        <td>
-                            <div class="fw-semibold" th:text="${t.borrower.fullName}">Sinh viên</div>
-                            <div class="clean-muted mono-data" style="font-size: 12px;" th:text="${t.borrower.userCode}">4651050001</div>
-                        </td>
-                        <td>
-                            <div><code th:text="${t.device.deviceId}">DEV-01</code> · <span th:text="${t.device.deviceName}">Máy chiếu</span></div>
-                            <div th:if="${t.notes != null and !t.notes.isEmpty()}" class="clean-muted" style="font-size: 12px;" th:text="${t.notes}"></div>
-                        </td>
-                        <td class="col-nowrap">
-                            <div th:text="${t.room.roomName}">A2-301</div>
-                            <div class="clean-muted" style="font-size: 12px;" th:text="${t.shift.shiftName}">Ca 1</div>
-                        </td>
-                        <td class="col-nowrap mono-data" style="font-size: 12.5px;"
-                            th:text="${#temporals.format(t.borrowTime, 'dd/MM/yyyy HH:mm')}">01/01/2026 07:00</td>
-                        <td class="col-nowrap mono-data" style="font-size: 12.5px;">
-                            <span th:if="${t.returnTime != null}" th:text="${#temporals.format(t.returnTime, 'dd/MM/yyyy HH:mm')}">01/01/2026 11:30</span>
-                            <span th:if="${t.returnTime == null}" class="clean-muted">Chưa trả</span>
-                        </td>
-                        <td class="col-nowrap">
-                            <span th:if="${t.status == 'Completed'}" class="badge-clean badge-success">Hoàn tất</span>
-                            <span th:if="${t.status == 'Borrowing'}" class="badge-clean badge-accent">Đang mượn</span>
-                            <span th:if="${t.status == 'Overdue'}" class="badge-clean badge-danger"
-                                  th:text="${overdueMins != null ? 'Quá hạn ' + overdueMins + 'p' : 'Quá hạn'}">Quá hạn</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- Nhật ký đối soát hệ thống (Audit Logs) -->
-    <section class="clean-card p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h6 fw-bold mb-0">Nhật ký đối soát hệ thống (Audit Logs)</h2>
-            <span class="clean-muted mono-data" style="font-size: 12.5px;"
-                  th:text="${#lists.size(auditLogs)} + ' bản ghi'">0 bản ghi</span>
-        </div>
-        <div class="table-scroll">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col" class="col-nowrap">Thời gian</th>
-                        <th scope="col" class="col-nowrap">Tài khoản thực hiện</th>
-                        <th scope="col" class="col-nowrap">Hành động</th>
-                        <th scope="col">Chi tiết</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:if="${#lists.isEmpty(auditLogs)}">
-                        <td colspan="4" class="text-center clean-muted py-4">Không có bản ghi nhật ký phù hợp.</td>
-                    </tr>
+        </section>
+        <section class="clean-card p-4 mb-4">
+            <h2 class="h6 fw-bold mb-3">Tần suất mượn thiết bị theo phòng học</h2>
+            <div th:if="${#lists.isEmpty(stats.roomUsage)}" class="clean-muted" style="font-size: 13.5px;">
+                Chưa có dữ liệu mượn thiết bị trong khoảng thời gian đã chọn.
+            </div>
+            <div th:each="ru : ${stats.roomUsage}" class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 13px;">
+                    <span class="fw-semibold" th:text="${ru.roomName}">A2-301</span>
+                    <span class="mono-data clean-muted" th:text="${ru.borrowCount + ' lượt (' + ru.percent + '%)'}">0 lượt</span>
+                </div>
+                <div class="progress" style="height: 8px; background-color: var(--bg-subtle);">
+                    <div class="progress-bar" role="progressbar"
+                         th:style="'width:' + ${ru.percent} + '%; background-color: var(--accent);'"
+                         th:aria-valuenow="${ru.percent}" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+            </div>
+        </section>
+        <section class="row g-3 mb-4">
+            <div class="col-12 col-lg-6">
+                <div class="clean-card p-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 fw-bold mb-0">Thiết bị đang bảo trì (Maintenance)</h2>
+                        <span class="badge-clean badge-warning mono-data" th:text="${#lists.size(maintenanceDevices)}">0</span>
+                    </div>
+                    <div class="table-scroll">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="col-nowrap">Mã TB</th>
+                                    <th scope="col">Tên thiết bị</th>
+                                    <th scope="col" class="col-nowrap">Phòng</th>
+                                    <th scope="col">Ghi chú / Cấu hình</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${#lists.isEmpty(maintenanceDevices)}">
+                                    <td colspan="4" class="text-center clean-muted py-3">Không có thiết bị đang bảo trì.</td>
+                                </tr>
+                                <tr th:each="d : ${maintenanceDevices}">
+                                    <td class="col-nowrap"><code th:text="${d.deviceId}">DEV-01</code></td>
+                                    <td class="fw-medium" th:text="${d.deviceName}">Máy chiếu</td>
+                                    <td class="col-nowrap" th:text="${d.room.roomName}">A2-301</td>
+                                    <td class="clean-muted" style="font-size: 12px;"
+                                        th:text="${d.specifications != null ? d.specifications : '-'}">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-6">
+                <div class="clean-card p-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 fw-bold mb-0">Thiết bị ngừng sử dụng (Disposed)</h2>
+                        <span class="badge-clean badge-danger mono-data" th:text="${#lists.size(disposedDevices)}">0</span>
+                    </div>
+                    <div class="table-scroll">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="col-nowrap">Mã TB</th>
+                                    <th scope="col">Tên thiết bị</th>
+                                    <th scope="col" class="col-nowrap">Phòng</th>
+                                    <th scope="col">Ghi chú / Cấu hình</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${#lists.isEmpty(disposedDevices)}">
+                                    <td colspan="4" class="text-center clean-muted py-3">Không có thiết bị ngừng sử dụng.</td>
+                                </tr>
+                                <tr th:each="d : ${disposedDevices}">
+                                    <td class="col-nowrap"><code th:text="${d.deviceId}">DEV-02</code></td>
+                                    <td class="fw-medium" th:text="${d.deviceName}">Loa trợ giảng</td>
+                                    <td class="col-nowrap" th:text="${d.room.roomName}">A2-302</td>
+                                    <td class="clean-muted" style="font-size: 12px;"
+                                        th:text="${d.specifications != null ? d.specifications : '-'}">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="clean-card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">Lịch sử mượn - trả thiết bị</h2>
+                <span class="clean-muted mono-data" style="font-size: 12.5px;"
+                      th:text="'Tổng: ' + ${#lists.size(borrowTickets)} + ' phiếu'">Tổng: 0 phiếu</span>
+            </div>
+            <div class="table-scroll">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="col-nowrap">Mã phiếu</th>
+                            <th scope="col">Người mượn</th>
+                            <th scope="col">Thiết bị</th>
+                            <th scope="col" class="col-nowrap">Phòng / Ca</th>
+                            <th scope="col" class="col-nowrap">Thời gian mượn</th>
+                            <th scope="col" class="col-nowrap">Thời gian trả</th>
+                            <th scope="col" class="col-nowrap">Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${#lists.isEmpty(borrowTickets)}">
+                            <td colspan="7" class="text-center clean-muted py-4">Không có phiếu mượn - trả phù hợp bộ lọc.</td>
+                        </tr>
+                        <tr th:each="t : ${borrowTickets}"
+                            th:with="overdueMins=${overdueMinutesByTicket[t.ticketId]}">
+                            <td class="col-nowrap"><strong class="mono-data" th:text="'#TK-' + ${t.ticketId}">#TK-1</strong></td>
+                            <td>
+                                <div class="fw-semibold" th:text="${t.borrower.fullName}">Sinh viên</div>
+                                <div class="clean-muted mono-data" style="font-size: 12px;" th:text="${t.borrower.userCode}">4651050001</div>
+                            </td>
+                            <td>
+                                <div><code th:text="${t.device.deviceId}">DEV-01</code> · <span th:text="${t.device.deviceName}">Máy chiếu</span></div>
+                                <div th:if="${t.notes != null and !t.notes.isEmpty()}" class="clean-muted" style="font-size: 12px;" th:text="${t.notes}"></div>
+                            </td>
+                            <td class="col-nowrap">
+                                <div th:text="${t.room.roomName}">A2-301</div>
+                                <div class="clean-muted" style="font-size: 12px;" th:text="${t.shift.shiftName}">Ca 1</div>
+                            </td>
+                            <td class="col-nowrap mono-data" style="font-size: 12.5px;"
+                                th:text="${#temporals.format(t.borrowTime, 'dd/MM/yyyy HH:mm')}">01/01/2026 07:00</td>
+                            <td class="col-nowrap mono-data" style="font-size: 12.5px;">
+                                <span th:if="${t.returnTime != null}" th:text="${#temporals.format(t.returnTime, 'dd/MM/yyyy HH:mm')}">01/01/2026 11:30</span>
+                                <span th:if="${t.returnTime == null}" class="clean-muted">Chưa trả</span>
+                            </td>
+                            <td class="col-nowrap">
+                                <span th:if="${t.status == 'Completed'}" class="badge-clean badge-success">Hoàn tất</span>
+                                <span th:if="${t.status == 'Borrowing' and overdueMins == null}" class="badge-clean badge-accent">Đang mượn</span>
+                                <span th:if="${t.status == 'Overdue' or (t.status == 'Borrowing' and overdueMins != null)}"
+                                      class="badge-clean badge-danger"
+                                      th:text="${overdueMins != null ? 'Quá hạn ' + overdueMins + 'p' : 'Quá hạn'}">Quá hạn</span>
+                                <span th:if="${t.status == 'InspectionRequired'}" class="badge-clean badge-warning">Trả hư hỏng · Chờ kiểm tra</span>
+                                <span th:if="${t.status != 'Completed' and t.status != 'Borrowing' and t.status != 'Overdue' and t.status != 'InspectionRequired'}"
+                                      class="badge-clean" th:text="${t.status}">Khác</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="clean-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">Nhật ký đối soát hệ thống (Audit Logs)</h2>
+                <span class="clean-muted mono-data" style="font-size: 12.5px;"
+                      th:text="${#lists.size(auditLogs)} + ' bản ghi'">0 bản ghi</span>
+            </div>
+            <div class="table-scroll">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="col-nowrap">Thời gian</th>
+                            <th scope="col" class="col-nowrap">Tài khoản thực hiện</th>
+                            <th scope="col" class="col-nowrap">Hành động</th>
+                            <th scope="col">Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${#lists.isEmpty(auditLogs)}">
+                            <td colspan="4" class="text-center clean-muted py-4">Không có bản ghi nhật ký phù hợp.</td>
+                        </tr>
                         <tr th:each="log : ${auditLogs}">
                             <td class="col-nowrap mono-data" style="font-size: 12px;"
                                 th:text="${#temporals.format(log.timestamp, 'dd/MM/yyyy HH:mm:ss')}">01/01/2026 08:00:00</td>
-                            <td class="col-nowrap"><code th:text="${log.user != null ? log.user.userCode : 'SYSTEM'}">admin</code></td>
+                            <td class="col-nowrap">
+                                <code th:text="${log.user != null ? log.user.userCode : 'SYSTEM'}">admin</code>
+                                <div th:if="${log.user != null}" class="clean-muted" style="font-size: 11.5px;" th:text="${log.user.fullName}">Admin</div>
+                            </td>
                             <td class="col-nowrap"><span class="badge-clean" th:text="${log.action}">ACTION</span></td>
                             <td style="font-size: 13px;" th:text="${log.details}">Chi tiết thao tác</td>
                         </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
 </main>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    async function refreshAdminReportsSilently() {
+        try {
+            const resp = await fetch(window.location.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            });
+            if (!resp.ok) return;
+            const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+            const currentContent = document.getElementById('adminReportsContent');
+            const nextContent = doc.getElementById('adminReportsContent');
+            if (currentContent && nextContent) {
+                currentContent.innerHTML = nextContent.innerHTML;
+            }
+        } catch (_) {
+            // Bỏ qua nếu mạng chập chờn, lần sự kiện sau sẽ tự đồng bộ lại
+        }
+    }
+    if (window.EventSource) {
+        const reportSse = new EventSource('/sse/events');
+        ['borrow-update', 'incident-update', 'device-update'].forEach((evt) => {
+            reportSse.addEventListener(evt, refreshAdminReportsSilently);
+        });
+    }
+</script>
+</body>
+</html>

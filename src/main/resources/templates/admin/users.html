@@ -1,251 +1,278 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Báo cáo &amp; Nhật ký hệ thống - QNU</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}"/>
-</head>
+<head th:replace="~{fragments/layout :: head('Quản lý Người dùng & Phân quyền')}"></head>
 <body>
-<header class="topbar">
-    <div class="container topbar-inner">
-        <a th:href="@{/admin/dashboard}" class="brand">QNU · Quản lý Thiết bị</a>
-        <nav class="nav-links">
-            <a th:href="@{/admin/dashboard}">Tổng quan</a>
-            <a th:href="@{/admin/devices}">Thiết bị</a>
-            <a th:href="@{/admin/incidents}">Sự cố</a>
-            <a th:href="@{/admin/users}">Tài khoản</a>
-            <a th:href="@{/admin/config}">Cấu hình</a>
-            <a th:href="@{/admin/reports}" class="active">Báo cáo &amp; Nhật ký</a>
-        </nav>
-        <div class="user-menu">
-            <span th:if="${currentUser != null}"
-                  th:text="${currentUser.fullName + ' (' + currentUser.userCode + ')'}">Admin</span>
-            <a th:href="@{/change-password}" class="btn btn-sm btn-secondary">Đổi MK</a>
-            <form th:action="@{/logout}" method="post" style="display:inline;">
-                <button type="submit" class="btn btn-sm btn-outline">Đăng xuất</button>
-            </form>
-        </div>
-    </div>
-</header>
-
-<main class="container page-content">
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+<main class="app-container">
     <div class="page-header">
         <div>
-            <h1>Báo cáo thống kê &amp; Nhật ký đối soát</h1>
-            <p class="text-muted">Theo dõi tình trạng thiết bị, lịch sử mượn - trả và nhật ký thao tác hệ thống (UC14).</p>
+            <h1 class="page-header-title">Quản lý Người dùng &amp; Phân quyền</h1>
+            <p class="page-header-desc">Tạo tài khoản đơn lẻ, import danh sách sinh viên/giảng viên từ Excel hoặc CSV, cấp lại mật khẩu và khóa hành chính (UC12).</p>
         </div>
-        <div class="action-group">
-            <a th:href="@{/admin/reports/excel(roomId=${selectedRoomId}, fromDate=${fromDate}, toDate=${toDate})}"
-               class="btn btn-primary">Xuất Excel Mượn - Trả (.xlsx)</a>
-            <a th:if="${hasIncidentPdfData}"
-               th:href="@{/admin/reports/pdf(roomId=${selectedRoomId})}"
-               class="btn btn-secondary">Xuất Biên bản Sự cố (.pdf)</a>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3 py-2"
+                    onclick="document.getElementById('importUserDialog').showModal()">
+                Import Excel / CSV
+            </button>
+            <button type="button" class="btn btn-primary-clean btn-sm px-3 py-2"
+                    onclick="document.getElementById('createUserDialog').showModal()">
+                + Thêm tài khoản
+            </button>
         </div>
     </div>
 
-    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
-    <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+    <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
+    <div th:if="${importErrors != null and !#lists.isEmpty(importErrors)}" role="alert" class="alert alert-warning py-2 px-3 mb-3" style="font-size: 13px;">
+        <div class="fw-semibold mb-1">Một số dòng trong tệp import chưa hợp lệ:</div>
+        <ul class="mb-0 ps-3">
+            <li th:each="err : ${importErrors}" th:text="${err}">Lỗi dòng</li>
+        </ul>
+    </div>
 
-    <!-- Bộ lọc -->
-    <section class="card">
-        <form th:action="@{/admin/reports}" method="get" class="filter-grid">
-            <div>
-                <label for="roomId">Phòng học</label>
-                <select id="roomId" name="roomId">
-                    <option value="">-- Tất cả phòng --</option>
-                    <option th:each="r : ${rooms}"
-                            th:value="${r.roomId}"
-                            th:text="${r.roomName + ' (' + r.building + ')'}"
-                            th:selected="${selectedRoomId != null and selectedRoomId == r.roomId}"></option>
-                </select>
-            </div>
-            <div>
-                <label for="fromDate">Từ ngày</label>
-                <input id="fromDate" type="date" name="fromDate" th:value="${fromDate}"/>
-            </div>
-            <div>
-                <label for="toDate">Đến ngày</label>
-                <input id="toDate" type="date" name="toDate" th:value="${toDate}"/>
-            </div>
-            <div>
-                <label for="keyword">Từ khóa nhật ký</label>
-                <input id="keyword" type="text" name="keyword" th:value="${keyword}"
-                       placeholder="Mã người dùng, hành động, nội dung..."/>
-            </div>
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-primary">Lọc dữ liệu</button>
-                <a th:href="@{/admin/reports}" class="btn btn-outline">Đặt lại</a>
-            </div>
-        </form>
+    <section class="clean-card p-3 mb-4">
+        <search>
+            <form th:action="@{/admin/users}" method="get" class="row g-2 align-items-end">
+                <div class="col-12 col-md-6">
+                    <label for="userSearchKeyword" class="form-label fw-semibold mb-1" style="font-size: 12.5px;">Tìm kiếm tài khoản</label>
+                    <input id="userSearchKeyword" type="text" name="keyword" class="form-control form-control-sm"
+                           th:value="${keyword}" placeholder="Mã tài khoản, họ tên hoặc email...">
+                </div>
+                <div class="col-12 col-md-3">
+                    <label for="userSearchRole" class="form-label fw-semibold mb-1" style="font-size: 12.5px;">Vai trò hệ thống</label>
+                    <select id="userSearchRole" name="role" class="form-select form-select-sm">
+                        <option value="">Tất cả vai trò</option>
+                        <option th:each="r : ${roles}"
+                                th:value="${r.roleName}"
+                                th:text="${r.roleName}"
+                                th:selected="${selectedRole != null and selectedRole == r.roleName}">USER</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary-clean btn-sm flex-grow-1">Lọc danh sách</button>
+                    <a th:if="${(keyword != null and !keyword.isEmpty()) or (selectedRole != null and !selectedRole.isEmpty())}"
+                       th:href="@{/admin/users}" class="btn btn-outline-clean btn-sm">Xóa</a>
+                </div>
+            </form>
+        </search>
     </section>
 
-    <!-- Chỉ số tổng hợp -->
-    <section class="stats-grid" th:if="${stats != null}">
-        <div class="card stat-card">
-            <span class="stat-label">Thiết bị đang quản lý</span>
-            <strong class="stat-value" th:text="${stats.totalManagedDevices}">0</strong>
-            <small class="text-muted"
-                   th:text="${'Sẵn sàng: ' + stats.readyDevices + ' (' + stats.readyRatePercent + '%)'}"></small>
+    <section class="clean-card p-4">
+        <div class="section-header">
+            <h2 class="clean-title fs-6 mb-0">Danh sách Tài khoản Hệ thống</h2>
+            <span class="badge-clean mono-data" th:text="${#lists.size(users)} + ' tài khoản'">0 tài khoản</span>
         </div>
-        <div class="card stat-card">
-            <span class="stat-label">Cần thay thế / Ngừng dùng</span>
-            <strong class="stat-value"
-                    th:text="${stats.maintenanceDevices + ' / ' + stats.disposedDevices}">0 / 0</strong>
-            <small class="text-muted">Maintenance / Disposed</small>
-        </div>
-        <div class="card stat-card">
-            <span class="stat-label">Tổng lượt mượn</span>
-            <strong class="stat-value" th:text="${stats.totalBorrows}">0</strong>
-            <small class="text-muted">Trong khoảng thời gian lọc</small>
-        </div>
-        <div class="card stat-card">
-            <span class="stat-label">Trả trễ hạn</span>
-            <strong class="stat-value text-danger" th:text="${stats.lateBorrows}">0</strong>
-            <small class="text-muted" th:text="${'Tỷ lệ trễ: ' + stats.lateRatePercent + '%'}"></small>
-        </div>
-    </section>
-
-    <!-- Tần suất sử dụng theo phòng -->
-    <section class="card" th:if="${stats != null and !#lists.isEmpty(stats.roomUsage)}">
-        <h2>Tần suất mượn thiết bị theo phòng học</h2>
-        <div class="usage-list">
-            <div class="usage-row" th:each="item : ${stats.roomUsage}">
-                <span class="usage-room" th:text="${item.roomName}">A2-301</span>
-                <meter min="0" max="100" th:value="${item.percent}"></meter>
-                <span class="usage-count" th:text="${item.borrowCount + ' lượt'}">0 lượt</span>
-            </div>
-        </div>
-    </section>
-
-    <!-- Lịch sử phiếu mượn -->
-    <section class="card">
-        <h2>Lịch sử phiếu mượn</h2>
-        <div class="table-wrap">
-            <table>
+        <div class="table-scroll">
+            <table class="table table-hover align-middle">
                 <thead>
-                <tr>
-                    <th>Mã phiếu</th>
-                    <th>Người mượn</th>
-                    <th>Thiết bị</th>
-                    <th>Phòng / Ca</th>
-                    <th>Mượn lúc</th>
-                    <th>Hạn chốt ca</th>
-                    <th>Trả lúc</th>
-                    <th>Trạng thái</th>
-                    <th>Ghi chú</th>
-                </tr>
+                    <tr>
+                        <th scope="col" class="col-nowrap">Mã TK</th>
+                        <th scope="col">Họ tên &amp; Email</th>
+                        <th scope="col" class="col-nowrap">Phân loại</th>
+                        <th scope="col" class="col-nowrap">Vai trò</th>
+                        <th scope="col" class="col-nowrap">Vi phạm</th>
+                        <th scope="col" class="col-nowrap">Trạng thái</th>
+                        <th scope="col" class="text-end col-nowrap">Thao tác</th>
+                    </tr>
                 </thead>
                 <tbody>
-                <tr th:if="${#lists.isEmpty(borrowTickets)}">
-                    <td colspan="9" class="text-center text-muted">Không có phiếu mượn nào phù hợp bộ lọc.</td>
-                </tr>
-                <tr th:each="t : ${borrowTickets}">
-                    <td th:text="${'#TK-' + t.ticketId}">#TK-1</td>
-                    <td>
-                        <strong th:text="${t.borrower.fullName}">Họ tên</strong><br/>
-                        <small class="text-muted" th:text="${t.borrower.userCode}">Mã</small>
-                    </td>
-                    <td>
-                        <strong th:text="${t.device.deviceId}">DEV-01</strong><br/>
-                        <small class="text-muted" th:text="${t.device.deviceName}">Tên thiết bị</small>
-                    </td>
-                    <td>
-                        <span th:text="${t.room.roomName}">A2-301</span><br/>
-                        <small class="text-muted" th:text="${t.shift.shiftName}">Ca Sáng</small>
-                    </td>
-                    <td th:text="${#temporals.format(t.borrowTime, 'dd/MM/yyyy HH:mm')}">-</td>
-                    <td th:text="${#temporals.format(t.deadlineTime, 'dd/MM/yyyy HH:mm')}">-</td>
-                    <td th:text="${t.returnTime != null ? #temporals.format(t.returnTime, 'dd/MM/yyyy HH:mm') : '-'}">-</td>
-                    <td>
-                        <span th:if="${t.status == 'Borrowing'}" class="badge badge-info">Đang mượn</span>
-                        <span th:if="${t.status == 'Overdue'}" class="badge badge-danger"
-                              th:text="${overdueMinutesByTicket[t.ticketId] != null ? 'Quá hạn (' + overdueMinutesByTicket[t.ticketId] + 'p)' : 'Quá hạn'}">Quá hạn</span>
-                        <span th:if="${t.status == 'Completed'}" class="badge badge-success">Đã trả</span>
-                        <span th:if="${t.status == 'InspectionRequired'}" class="badge badge-warning">Trả hư hỏng · Chờ kiểm tra</span>
-                        <span th:if="${t.status != 'Borrowing' and t.status != 'Overdue' and t.status != 'Completed' and t.status != 'InspectionRequired'}"
-                              class="badge" th:text="${t.status}">Khác</span>
-                    </td>
-                    <td th:text="${t.notes != null ? t.notes : '-'}">-</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- Thiết bị Maintenance / Disposed -->
-    <section class="card">
-        <h2>Thiết bị Cần thay thế (Maintenance) &amp; Ngừng sử dụng (Disposed)</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>Mã thiết bị</th>
-                    <th>Tên thiết bị</th>
-                    <th>Phòng học</th>
-                    <th>Trạng thái</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:if="${#lists.isEmpty(maintenanceDevices) and #lists.isEmpty(disposedDevices)}">
-                    <td colspan="4" class="text-center text-muted">Không có thiết bị ở trạng thái Maintenance hoặc Disposed.</td>
-                </tr>
-                <tr th:each="d : ${maintenanceDevices}">
-                    <td th:text="${d.deviceId}">DEV-01</td>
-                    <td th:text="${d.deviceName}">Tên thiết bị</td>
-                    <td th:text="${d.room.roomName}">A2-301</td>
-                    <td><span class="badge badge-warning">Maintenance</span></td>
-                </tr>
-                <tr th:each="d : ${disposedDevices}">
-                    <td th:text="${d.deviceId}">DEV-02</td>
-                    <td th:text="${d.deviceName}">Tên thiết bị</td>
-                    <td th:text="${d.room.roomName}">A2-301</td>
-                    <td><span class="badge badge-danger">Disposed</span></td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- Nhật ký hệ thống (AuditLogs) -->
-    <section class="card">
-        <h2>Nhật ký hệ thống (Audit Logs)</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>Thời gian</th>
-                    <th>Tài khoản thực hiện</th>
-                    <th>Hành động</th>
-                    <th>Chi tiết</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:if="${#lists.isEmpty(auditLogs)}">
-                    <td colspan="4" class="text-center text-muted">Chưa có bản ghi nhật ký nào.</td>
-                </tr>
-                <tr th:each="log : ${auditLogs}">
-                    <td th:text="${#temporals.format(log.timestamp, 'dd/MM/yyyy HH:mm:ss')}">-</td>
-                    <td>
-                        <span th:if="${log.user != null}"
-                              th:text="${log.user.userCode + ' - ' + log.user.fullName}">ADMIN01</span>
-                        <span th:if="${log.user == null}" class="text-muted">Hệ thống (Tự động)</span>
-                    </td>
-                    <td><code th:text="${log.action}">ACTION</code></td>
-                    <td th:text="${log.details}">Chi tiết</td>
-                </tr>
+                    <tr th:if="${#lists.isEmpty(users)}">
+                        <td colspan="7" class="text-center clean-muted py-4">Không tìm thấy tài khoản nào phù hợp.</td>
+                    </tr>
+                    <tr th:each="u : ${users}">
+                        <td class="col-nowrap"><code th:text="${u.userCode}">4651050032</code></td>
+                        <td>
+                            <div class="fw-semibold" th:text="${u.fullName}">Nguyễn Văn A</div>
+                            <div class="clean-muted" style="font-size: 12px;" th:text="${u.email}">user@qnu.edu.vn</div>
+                        </td>
+                        <td class="col-nowrap">
+                            <span class="clean-muted" style="font-size: 13px;"
+                                  th:text="${u.userType != null and !u.userType.isEmpty() ? u.userType : '-'}">Student</span>
+                        </td>
+                        <td class="col-nowrap">
+                            <span class="badge-clean"
+                                  th:classappend="${u.role.roleName == 'ADMIN'} ? ' badge-danger' : (${u.role.roleName == 'STOREKEEPER' or u.role.roleName == 'TECHNICIAN'} ? ' badge-accent' : '')"
+                                  th:text="${u.role.roleName}">USER</span>
+                        </td>
+                        <td class="col-nowrap mono-data">
+                            <span th:classappend="${u.penaltyCount >= 3} ? 'text-danger fw-bold' : ''"
+                                  th:text="${u.penaltyCount + '/3'}">0/3</span>
+                        </td>
+                        <td class="col-nowrap">
+                            <span th:if="${u.adminLocked}" class="badge-clean badge-danger">Khóa hành chính</span>
+                            <span th:if="${!u.adminLocked and u.borrowLocked}" class="badge-clean badge-warning">Khóa 3-Strike</span>
+                            <span th:if="${!u.adminLocked and !u.borrowLocked}" class="badge-clean badge-success">Hoạt động</span>
+                            <span th:if="${u.mustChangePassword}" class="badge-clean ms-1" title="Bắt buộc đổi mật khẩu khi đăng nhập">Đổi MK</span>
+                        </td>
+                        <td class="text-end col-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-clean"
+                                        th:attr="data-id=${u.userId},data-code=${u.userCode},data-name=${u.fullName},data-email=${u.email},data-type=${u.userType},data-role=${u.role.roleName},data-mustchange=${u.mustChangePassword}"
+                                        onclick="openEditUserDialog(this)">
+                                    Sửa / Cấp MK
+                                </button>
+                                <form th:if="${u.userCode != currentUser.userCode}"
+                                      th:action="@{'/admin/users/' + ${u.userId} + '/toggle-lock'}" method="post" class="m-0">
+                                    <button type="submit" class="btn btn-sm"
+                                            th:classappend="${u.adminLocked} ? ' btn-outline-clean' : ' btn-outline-danger'"
+                                            th:text="${u.adminLocked ? 'Mở khóa' : 'Khóa TK'}">
+                                        Khóa TK
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
     </section>
 </main>
 
+<dialog id="createUserDialog" closedby="any" class="native-dialog">
+    <form th:action="@{/admin/users/create}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Thêm mới tài khoản người dùng</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('createUserDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label fw-semibold" style="font-size: 13.5px;">Mã tài khoản</label>
+                    <input type="text" name="userCode" class="form-control mono-data" placeholder="VD: 4651050099" required>
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-semibold" style="font-size: 13.5px;">Vai trò hệ thống</label>
+                    <select name="roleName" class="form-select" required>
+                        <option th:each="r : ${roles}" th:value="${r.roleName}" th:text="${r.roleName}"
+                                th:selected="${r.roleName == 'USER'}">USER</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" style="font-size: 13.5px;">Họ và tên</label>
+                <input type="text" name="fullName" class="form-control" placeholder="Nhập họ tên đầy đủ" required>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-7">
+                    <label class="form-label fw-semibold" style="font-size: 13.5px;">Email trường / cá nhân</label>
+                    <input type="email" name="email" class="form-control" placeholder="name@qnu.edu.vn" required>
+                </div>
+                <div class="col-5">
+                    <label class="form-label fw-semibold" style="font-size: 13.5px;">Đối tượng</label>
+                    <select name="userType" class="form-select">
+                        <option value="Student">Sinh viên (Student)</option>
+                        <option value="Lecturer">Giảng viên (Lecturer)</option>
+                        <option value="Staff">Cán bộ (Staff)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" style="font-size: 13.5px;">Mật khẩu khởi tạo</label>
+                <input type="text" name="password" class="form-control" placeholder="Bỏ trống để dùng mặc định QNU@[Mã TK]">
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="mustChangePassword" value="true" id="createMustChangePwd" checked>
+                <label class="form-check-label" for="createMustChangePwd" style="font-size: 13.5px;">
+                    Bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên
+                </label>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('createUserDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Tạo tài khoản</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="editUserDialog" closedby="any" class="native-dialog">
+    <form th:action="@{/admin/users/update}" method="post" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0" id="editUserDialogTitle">Cập nhật tài khoản</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('editUserDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <input type="hidden" name="userId" id="editUserId">
+            <div class="mb-3">
+                <label class="form-label fw-semibold" style="font-size: 13.5px;">Họ và tên</label>
+                <input type="text" name="fullName" id="editFullName" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" style="font-size: 13.5px;">Email</label>
+                <input type="email" name="email" id="editEmail" class="form-control" required>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label fw-semibold" style="font-size: 13.5px;">Vai trò hệ thống</label>
+                    <select name="roleName" id="editRoleName" class="form-select" required>
+                        <option th:each="r : ${roles}" th:value="${r.roleName}" th:text="${r.roleName}">USER</option>
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-semibold" style="font-size: 13.5px;">Đối tượng</label>
+                    <select name="userType" id="editUserType" class="form-select">
+                        <option value="Student">Sinh viên (Student)</option>
+                        <option value="Lecturer">Giảng viên (Lecturer)</option>
+                        <option value="Staff">Cán bộ (Staff)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" style="font-size: 13.5px;">Cấp lại mật khẩu mới (tùy chọn)</label>
+                <input type="text" name="newPassword" id="editNewPassword" class="form-control" minlength="6"
+                       placeholder="Bỏ trống nếu giữ nguyên mật khẩu hiện tại">
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="mustChangePassword" value="true" id="editMustChangePwd">
+                <label class="form-check-label" for="editMustChangePwd" style="font-size: 13.5px;">
+                    Bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp
+                </label>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('editUserDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Lưu thay đổi</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="importUserDialog" closedby="any" class="native-dialog">
+    <form th:action="@{/admin/users/import}" method="post" enctype="multipart/form-data" class="m-0">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Import danh sách người dùng (Excel / CSV)</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('importUserDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 13.5px;">
+                Hệ thống tự động tạo mật khẩu mặc định <code>QNU@[Mã TK]</code> và bật cờ bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên.
+            </p>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <a th:href="@{/admin/users/import-sample.xlsx}" class="btn btn-sm btn-outline-clean">Tải file mẫu (.xlsx)</a>
+                <a th:href="@{/admin/users/import-sample.csv}" class="btn btn-sm btn-outline-clean">Tải file mẫu (.csv)</a>
+            </div>
+            <div class="mb-0">
+                <label for="importFileInput" class="form-label fw-semibold" style="font-size: 13.5px;">Chọn tệp danh sách (.xlsx hoặc .csv)</label>
+                <input type="file" id="importFileInput" name="file" class="form-control" accept=".xlsx,.csv" required>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('importUserDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Bắt đầu Import</button>
+        </div>
+    </form>
+</dialog>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
 <script>
-    if (window.EventSource) {
-        const es = new EventSource('/sse/events');
-        ['borrow-update', 'incident-update', 'device-update'].forEach(evt => {
-            es.addEventListener(evt, () => window.location.reload());
-        });
+    function openEditUserDialog(btn) {
+        document.getElementById('editUserDialogTitle').textContent = 'Cập nhật tài khoản ' + btn.dataset.code;
+        document.getElementById('editUserId').value = btn.dataset.id;
+        document.getElementById('editFullName').value = btn.dataset.name || '';
+        document.getElementById('editEmail').value = btn.dataset.email || '';
+        document.getElementById('editRoleName').value = btn.dataset.role || 'USER';
+        document.getElementById('editUserType').value = btn.dataset.type || 'Student';
+        document.getElementById('editNewPassword').value = '';
+        document.getElementById('editMustChangePwd').checked = (btn.dataset.mustchange === 'true');
+        document.getElementById('editUserDialog').showModal();
     }
 </script>
 </body>

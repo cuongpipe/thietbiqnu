@@ -30,5 +30,7 @@ public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, 
 
     Optional<IncidentTicket> findFirstByDevice_DeviceIdOrderByReportTimeDesc(String deviceId);
 
+    boolean existsByDevice_Room_RoomId(Integer roomId);
+
     long countByStatus(String status);
 }

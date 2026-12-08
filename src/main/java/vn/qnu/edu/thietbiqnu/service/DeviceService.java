@@ -147,7 +147,8 @@ public class DeviceService {
     @Transactional
     public void updateDevice(String deviceId, String deviceName, Integer categoryId,
                              Integer roomId, String specifications, String actorUserCode) {
-        Device device = getDeviceById(deviceId);
+        Device device = deviceRepository.findByIdForUpdate(deviceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
         if ("Disposed".equalsIgnoreCase(device.getStatus())) {
             throw new IllegalArgumentException("Thiết bị đã ngừng sử dụng (Disposed), không thể chỉnh sửa.");
         }
@@ -197,7 +198,8 @@ public class DeviceService {
      */
     @Transactional
     public void disposeDevice(String deviceId, String reason, String adminUserCode) {
-        Device device = getDeviceById(deviceId);
+        Device device = deviceRepository.findByIdForUpdate(deviceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
         if (!"Maintenance".equalsIgnoreCase(device.getStatus())) {
             throw new IllegalArgumentException("Chỉ được ngừng sử dụng thiết bị đã được Kỹ thuật viên xác nhận Cần thay thế (Maintenance).");
         }
@@ -233,7 +235,8 @@ public class DeviceService {
      */
     @Transactional
     public void rejectDisposeAndReinspect(String deviceId, String reason, String adminUserCode) {
-        Device device = getDeviceById(deviceId);
+        Device device = deviceRepository.findByIdForUpdate(deviceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
         if (!"Maintenance".equalsIgnoreCase(device.getStatus())) {
             throw new IllegalArgumentException("Chỉ có thể từ chối đề xuất đối với thiết bị đang ở trạng thái Maintenance.");
         }

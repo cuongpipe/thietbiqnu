@@ -306,15 +306,24 @@ public class AdminController {
                               @RequestParam(value = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
                               @RequestParam(value = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                               Model model) {
+        var roomDevices = reportService.getDevicesByRoom(roomId);
+        var maintenanceDevices = roomDevices.stream()
+                .filter(d -> "Maintenance".equalsIgnoreCase(d.getStatus()))
+                .toList();
+        var disposedDevices = roomDevices.stream()
+                .filter(d -> "Disposed".equalsIgnoreCase(d.getStatus()))
+                .toList();
+        var borrowTickets = reportService.getBorrowTicketHistory(roomId, fromDate, toDate);
+
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
         model.addAttribute("rooms", configService.findAllRooms());
-        model.addAttribute("stats", reportService.getSummaryStats(roomId, fromDate, toDate));
-        var borrowTickets = reportService.getBorrowTicketHistory(roomId, fromDate, toDate);
+        model.addAttribute("stats", reportService.getSummaryStats(roomDevices, borrowTickets));
         model.addAttribute("borrowTickets", borrowTickets);
         model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowTickets));
-        model.addAttribute("maintenanceDevices", reportService.getDevicesByStatusAndRoom("Maintenance", roomId));
-        model.addAttribute("disposedDevices", reportService.getDevicesByStatusAndRoom("Disposed", roomId));
-        model.addAttribute("hasIncidentPdfData", reportService.hasIncidentOrDisposeData(roomId));
+        model.addAttribute("maintenanceDevices", maintenanceDevices);
+        model.addAttribute("disposedDevices", disposedDevices);
+        model.addAttribute("hasIncidentPdfData",
+                reportService.hasIncidentOrDisposeData(roomId, maintenanceDevices, disposedDevices));
         model.addAttribute("auditLogs", reportService.searchAuditLogs(keyword, fromDate, toDate));
         model.addAttribute("selectedRoomId", roomId);
         model.addAttribute("keyword", keyword);
