@@ -5,6 +5,8 @@ http://localhost:8080
 .\mvnw.cmd spring-boot:run
 ```
 
+.\mvnw.cmd test
+
 Để bật đăng nhập Google, tạo OAuth 2.0 Client ID loại Web trong Google Cloud Console,
 thêm URI chuyển hướng `http://localhost:8080/login/oauth2/code/google`, rồi cấu hình:
 

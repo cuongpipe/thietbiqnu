@@ -1,6 +1,7 @@
 package vn.qnu.edu.thietbiqnu.service;
 
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -132,6 +133,12 @@ public class DeviceService {
                 "THEM_THIET_BI",
                 "Thêm mới thiết bị " + cleanId + " (" + cleanName + ") tại phòng " + room.getRoomName()
         ));
+
+        sseService.broadcast("device-update", Map.of(
+                "action", "CREATED",
+                "deviceId", device.getDeviceId(),
+                "status", device.getStatus()
+        ));
     }
 
     /**
@@ -176,6 +183,12 @@ public class DeviceService {
                 "CAP_NHAT_THIET_BI",
                 "Cập nhật thông tin thiết bị " + device.getDeviceId() + " (Phòng " + room.getRoomName() + ")."
         ));
+
+        sseService.broadcast("device-update", Map.of(
+                "action", "UPDATED",
+                "deviceId", device.getDeviceId(),
+                "status", device.getStatus()
+        ));
     }
 
     /**
@@ -206,6 +219,12 @@ public class DeviceService {
                 admin,
                 "NGUNG_SU_DUNG_THIET_BI",
                 "Admin xác nhận ngừng sử dụng (Disposed) thiết bị " + deviceId + ". Lý do: " + cleanReason
+        ));
+
+        sseService.broadcast("device-update", Map.of(
+                "action", "DISPOSED",
+                "deviceId", device.getDeviceId(),
+                "status", device.getStatus()
         ));
     }
 
@@ -248,7 +267,7 @@ public class DeviceService {
                 "TU_CHOI_NGUNG_SU_DUNG",
                 "Admin từ chối ngừng sử dụng thiết bị " + deviceId + ", chuyển về UnderInspection. Lý do: " + cleanReason
         ));
-        sseService.broadcast("incident-update", java.util.Map.of("deviceId", deviceId, "status", "Pending"));
+        sseService.broadcast("incident-update", Map.of("deviceId", deviceId, "status", "Pending"));
         telegramService.sendReinspectionAlert(
                 reopened,
                 admin == null ? adminUserCode : admin.getFullName(),

@@ -45,7 +45,7 @@ public class SecurityConfig {
                 .requestMatchers("/login", "/oauth2/**", "/login/oauth2/**",
                         "/css/**", "/js/**", "/images/**", "/error/**").permitAll()
                 .requestMatchers("/change-password", "/uploads/**").authenticated()
-                .requestMatchers("/sse/**").hasAnyRole("ADMIN", "STOREKEEPER", "TECHNICIAN")
+                .requestMatchers("/sse/**").hasAnyRole("ADMIN", "STOREKEEPER", "TECHNICIAN", "USER")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/storekeeper/**").hasRole("STOREKEEPER")
                 .requestMatchers("/technician/**").hasRole("TECHNICIAN")

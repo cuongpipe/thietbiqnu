@@ -325,7 +325,7 @@
          style="background-color: var(--bg-page); border: 1px solid var(--border-color); height: 240px; overflow-y: auto; font-size: 13px;">
         <div class="mb-2">
             <span class="badge-clean badge-accent me-1">AI</span>
-            Xin chào! Bạn có thể hỏi cấu hình thiết bị hoặc gợi ý phòng học chưa có lượt mượn trong ca hiện tại.
+            Xin chào! Bạn có thể hỏi cấu hình thiết bị, nội quy 3-Strike, cách báo hỏng hoặc gợi ý phòng học chưa có lượt mượn trong ca hiện tại.
         </div>
     </div>
 
@@ -335,6 +335,12 @@
         </button>
         <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 11.5px;" onclick="sendQuickAi('Máy chiếu phòng A2-301 cấu hình và trạng thái thế nào?')">
             Tra máy chiếu A2-301
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 11.5px;" onclick="sendQuickAi('Quy định vi phạm trả trễ 3-Strike hoạt động như thế nào?')">
+            Quy định khóa 3-Strike
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-clean" style="font-size: 11.5px;" onclick="sendQuickAi('Hướng dẫn cách báo hỏng thiết bị cố định và thiết bị luân chuyển?')">
+            Cách báo hỏng thiết bị
         </button>
     </div>
 
@@ -609,8 +615,38 @@
         }
     });
 
+    async function refreshUserDashboardSilently() {
+        try {
+            const resp = await fetch(window.location.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!resp.ok) return;
+            const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+
+            ['#tabDeviceList', '#tabBorrowHistory'].forEach((selector) => {
+                const currentEl = document.querySelector(selector);
+                const nextEl = doc.querySelector(selector);
+                if (currentEl && nextEl) {
+                    const wasOpen = currentEl.open;
+                    currentEl.innerHTML = nextEl.innerHTML;
+                    currentEl.open = wasOpen;
+                }
+            });
+
+            const currentHeader = document.querySelector('.page-header');
+            const nextHeader = doc.querySelector('.page-header');
+            if (currentHeader && nextHeader) {
+                currentHeader.innerHTML = nextHeader.innerHTML;
+            }
+        } catch (_) {
+            // Bỏ qua nếu mạng chập chờn, lần sự kiện sau sẽ tự đồng bộ lại
+        }
+    }
+
     const borrowUpdates = new EventSource('/sse/events');
-    borrowUpdates.addEventListener('borrow-update', () => window.location.reload());
+    ['borrow-update', 'incident-update', 'device-update'].forEach((evt) => {
+        borrowUpdates.addEventListener(evt, refreshUserDashboardSilently);
+    });
 </script>
 </body>
 </html>

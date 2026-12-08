@@ -18,7 +18,7 @@
     <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
 
-    <section class="metrics-grid mb-4">
+    <section class="metrics-grid mb-4" id="techMetricsGrid">
         <div class="clean-card metric-card">
             <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">CHỜ KIỂM TRA</div>
             <div class="metric-value fs-3 mt-1" style="color: var(--danger);" th:text="${stats.pendingCount}">0</div>
@@ -41,76 +41,78 @@
             </div>
         </div>
 
-        <p th:if="${#lists.isEmpty(incidents)}" class="clean-muted mb-0">Hiện chưa có phiếu sự cố nào.</p>
+        <div id="techIncidentsWrapper">
+            <p th:if="${#lists.isEmpty(incidents)}" class="clean-muted mb-0">Hiện chưa có phiếu sự cố nào.</p>
 
-        <div class="incident-record-list">
-            <article class="incident-record" th:each="inc : ${incidents}">
-                <header class="incident-record-header">
-                    <div>
-                        <div class="incident-record-id mono-data">
-                            <span th:text="'#INC-' + ${inc.incidentId}">#INC-1</span>
-                            <span aria-hidden="true"> · </span>
-                            <time th:text="${#temporals.format(inc.reportTime, 'dd/MM/yyyy HH:mm')}">12/05/2026 08:00</time>
-                        </div>
-                        <h3 class="incident-record-title" th:text="${inc.device.deviceName}">Máy chiếu</h3>
-                        <p class="incident-record-meta mb-0">
-                            <code th:text="${inc.device.deviceId}">DEV-PRJ-002</code>
-                            <span> · Phòng </span><strong th:text="${inc.device.room.roomName}">A2-301</strong>
-                            <span> · Người báo: </span><span th:text="${inc.reporter.fullName}">Người dùng</span>
-                        </p>
-                    </div>
-                    <span class="badge-clean"
-                          th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
-                          th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : inc.status))}">Chờ xử lý</span>
-                </header>
-
-                <div class="incident-record-grid">
-                    <section class="incident-description-box" aria-label="Mô tả sự cố và ảnh hiện trường">
-                        <h4 class="incident-section-label">Mô tả người báo</h4>
-                        <p class="incident-description" th:text="${inc.description}">Mô tả lỗi thiết bị</p>
-                        <div class="admin-review-note"
-                             th:if="${inc.adminReviewNote != null or (inc.status == 'Pending' and inc.resolutionNote != null)}">
-                            <h5 th:text="${inc.adminReviewNote != null ? 'Yêu cầu sửa lại từ Admin' : 'Ghi chú yêu cầu trước đây'}">
-                                Yêu cầu sửa lại từ Admin
-                            </h5>
-                            <p class="incident-description mb-0"
-                               th:text="${inc.adminReviewNote != null ? inc.adminReviewNote : inc.resolutionNote}">Lý do yêu cầu sửa lại</p>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-clean"
-                                th:attr="data-img=@{${inc.imagePath}},data-title=${'#INC-' + inc.incidentId + ' — ' + inc.device.deviceName}"
-                                onclick="openEvidenceDialog(this)">
-                            Xem ảnh hiện trường
-                        </button>
-                    </section>
-
-                    <section class="incident-action-box" aria-label="Cập nhật kết quả xử lý">
-                        <h4 class="incident-section-label">Cập nhật kết quả xử lý</h4>
-                        <form th:if="${inc.status == 'Pending'}"
-                              th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/resolve'}" method="post" class="m-0">
-                            <label class="form-label fw-semibold" th:for="'resolution-' + ${inc.incidentId}">
-                                Lý do xử lý <span class="text-danger">*</span>
-                            </label>
-                            <input type="text" th:id="'resolution-' + ${inc.incidentId}" name="resolutionNote" class="form-control form-control-sm mb-2"
-                                   placeholder="Nêu cách khắc phục hoặc căn cứ đề xuất ngừng sử dụng..." maxlength="500" required>
-                            <div class="d-flex flex-wrap gap-2">
-                                <button type="submit" name="outcome" value="Resolved" class="btn btn-sm btn-primary-clean flex-grow-1">
-                                    Đã khắc phục
-                                </button>
-                                <button type="submit" name="outcome" value="Maintenance" class="btn btn-sm btn-outline-danger">
-                                    Cần thay thế
-                                </button>
+            <div class="incident-record-list">
+                <article class="incident-record" th:each="inc : ${incidents}">
+                    <header class="incident-record-header">
+                        <div>
+                            <div class="incident-record-id mono-data">
+                                <span th:text="'#INC-' + ${inc.incidentId}">#INC-1</span>
+                                <span aria-hidden="true"> · </span>
+                                <time th:text="${#temporals.format(inc.reportTime, 'dd/MM/yyyy HH:mm')}">12/05/2026 08:00</time>
                             </div>
-                        </form>
-
-                        <div th:if="${inc.status != 'Pending'}" class="clean-muted">
-                            <p class="incident-description mb-1"
-                               th:text="${inc.resolutionNote != null and !inc.resolutionNote.isEmpty() ? inc.resolutionNote : 'Hoàn tất xử lý'}">Ghi chú xử lý</p>
-                            <small th:if="${inc.technician != null}"
-                                   th:text="'KTV: ' + ${inc.technician.fullName} + ' · ' + ${#temporals.format(inc.resolvedTime, 'dd/MM HH:mm')}">Kỹ thuật viên</small>
+                            <h3 class="incident-record-title" th:text="${inc.device.deviceName}">Máy chiếu</h3>
+                            <p class="incident-record-meta mb-0">
+                                <code th:text="${inc.device.deviceId}">DEV-PRJ-002</code>
+                                <span> · Phòng </span><strong th:text="${inc.device.room.roomName}">A2-301</strong>
+                                <span> · Người báo: </span><span th:text="${inc.reporter.fullName}">Người dùng</span>
+                            </p>
                         </div>
-                    </section>
-                </div>
-            </article>
+                        <span class="badge-clean"
+                              th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
+                              th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : inc.status))}">Chờ xử lý</span>
+                    </header>
+
+                    <div class="incident-record-grid">
+                        <section class="incident-description-box" aria-label="Mô tả sự cố và ảnh hiện trường">
+                            <h4 class="incident-section-label">Mô tả người báo</h4>
+                            <p class="incident-description" th:text="${inc.description}">Mô tả lỗi thiết bị</p>
+                            <div class="admin-review-note"
+                                 th:if="${inc.adminReviewNote != null or (inc.status == 'Pending' and inc.resolutionNote != null)}">
+                                <h5 th:text="${inc.adminReviewNote != null ? 'Yêu cầu sửa lại từ Admin' : 'Ghi chú yêu cầu trước đây'}">
+                                    Yêu cầu sửa lại từ Admin
+                                </h5>
+                                <p class="incident-description mb-0"
+                                   th:text="${inc.adminReviewNote != null ? inc.adminReviewNote : inc.resolutionNote}">Lý do yêu cầu sửa lại</p>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-clean"
+                                    th:attr="data-img=@{${inc.imagePath}},data-title=${'#INC-' + inc.incidentId + ' — ' + inc.device.deviceName}"
+                                    onclick="openEvidenceDialog(this)">
+                                Xem ảnh hiện trường
+                            </button>
+                        </section>
+
+                        <section class="incident-action-box" aria-label="Cập nhật kết quả xử lý">
+                            <h4 class="incident-section-label">Cập nhật kết quả xử lý</h4>
+                            <form th:if="${inc.status == 'Pending'}"
+                                  th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/resolve'}" method="post" class="m-0">
+                                <label class="form-label fw-semibold" th:for="'resolution-' + ${inc.incidentId}">
+                                    Lý do xử lý <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" th:id="'resolution-' + ${inc.incidentId}" name="resolutionNote" class="form-control form-control-sm mb-2"
+                                       placeholder="Nêu cách khắc phục hoặc căn cứ đề xuất ngừng sử dụng..." maxlength="500" required>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="submit" name="outcome" value="Resolved" class="btn btn-sm btn-primary-clean flex-grow-1">
+                                        Đã khắc phục
+                                    </button>
+                                    <button type="submit" name="outcome" value="Maintenance" class="btn btn-sm btn-outline-danger">
+                                        Cần thay thế
+                                    </button>
+                                </div>
+                            </form>
+
+                            <div th:if="${inc.status != 'Pending'}" class="clean-muted">
+                                <p class="incident-description mb-1"
+                                   th:text="${inc.resolutionNote != null and !inc.resolutionNote.isEmpty() ? inc.resolutionNote : 'Hoàn tất xử lý'}">Ghi chú xử lý</p>
+                                <small th:if="${inc.technician != null}"
+                                       th:text="'KTV: ' + ${inc.technician.fullName} + ' · ' + ${#temporals.format(inc.resolvedTime, 'dd/MM HH:mm')}">Kỹ thuật viên</small>
+                            </div>
+                        </section>
+                    </div>
+                </article>
+            </div>
         </div>
     </section>
 </main>
@@ -140,10 +142,68 @@
         document.getElementById('evidenceDialog').showModal();
     }
 
+    async function refreshTechDashboardSilently() {
+        try {
+            const resp = await fetch(window.location.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            });
+            if (!resp.ok) return;
+            const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+
+            const currentMetrics = document.getElementById('techMetricsGrid');
+            const nextMetrics = doc.getElementById('techMetricsGrid');
+            if (currentMetrics && nextMetrics) {
+                currentMetrics.innerHTML = nextMetrics.innerHTML;
+            }
+
+            const currentList = document.getElementById('techIncidentsWrapper');
+            const nextList = doc.getElementById('techIncidentsWrapper');
+            if (currentList && nextList) {
+                const draftNotes = new Map();
+                const focusedId = document.activeElement?.id || '';
+                const selStart = document.activeElement?.selectionStart ?? null;
+                const selEnd = document.activeElement?.selectionEnd ?? null;
+
+                currentList.querySelectorAll('input[name="resolutionNote"]').forEach((inp) => {
+                    if (inp.id && inp.value) {
+                        draftNotes.set(inp.id, inp.value);
+                    }
+                });
+
+                currentList.innerHTML = nextList.innerHTML;
+
+                draftNotes.forEach((val, id) => {
+                    const restored = document.getElementById(id);
+                    if (restored) restored.value = val;
+                });
+
+                if (focusedId) {
+                    const activeEl = document.getElementById(focusedId);
+                    if (activeEl) {
+                        activeEl.focus();
+                        if (selStart !== null && selEnd !== null && activeEl.setSelectionRange) {
+                            activeEl.setSelectionRange(selStart, selEnd);
+                        }
+                    }
+                }
+            }
+        } catch (_) {
+            // Bỏ qua nếu mạng chập chờn, lần sự kiện sau sẽ tự đồng bộ lại
+        }
+    }
+
     const techSse = new EventSource('/sse/events');
-    techSse.addEventListener('incident-update', () => window.location.reload());
+    ['incident-update', 'device-update'].forEach((evt) => {
+        techSse.addEventListener(evt, refreshTechDashboardSilently);
+    });
+    techSse.addEventListener('connected', () => {
+        const badge = document.getElementById('techSseBadge');
+        if (badge) badge.textContent = 'Đồng bộ SSE';
+    });
     techSse.onerror = () => {
-        document.getElementById('techSseBadge').textContent = 'Đang kết nối lại...';
+        const badge = document.getElementById('techSseBadge');
+        if (badge) badge.textContent = 'Đang kết nối lại...';
     };
 </script>
 </body>

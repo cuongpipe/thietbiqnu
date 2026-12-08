@@ -1,5 +1,7 @@
 package vn.qnu.edu.thietbiqnu.service;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,8 +10,13 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+
+import javax.imageio.ImageIO;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -34,6 +41,8 @@ import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 public class IncidentService {
 
     private static final List<String> OPEN_TICKET_STATUSES = List.of("Borrowing", "Overdue");
+    private static final Set<String> ALLOWED_IMAGE_EXTS = Set.of(".jpg", ".jpeg", ".png", ".webp");
+    private static final Set<String> ALLOWED_IMAGE_MIMES = Set.of("image/jpeg", "image/png", "image/webp");
 
     private final IncidentTicketRepository incidentTicketRepository;
     private final DeviceRepository deviceRepository;
@@ -257,28 +266,55 @@ public class IncidentService {
         return clean;
     }
 
+    /**
+     * Kiểm tra định dạng MIME, phần mở rộng và nội dung nhị phân của ảnh minh chứng trước khi lưu (UC02, UC06).
+     */
     private SavedImage validateAndSavePhoto(MultipartFile photo) {
         if (photo == null || photo.isEmpty()) {
-            throw new IllegalArgumentException("Bắt buộc chụp ảnh minh chứng trực tiếp từ camera sau (BR-06, BR-10).");
+            throw new IllegalArgumentException("Vui lòng đính kèm ảnh chụp minh chứng tình trạng thiết bị.");
         }
-        String original = photo.getOriginalFilename() == null ? "photo.jpg" : photo.getOriginalFilename();
-        String ext = ".jpg";
-        int dot = original.lastIndexOf('.');
-        if (dot >= 0 && dot < original.length() - 1) {
-            String candidate = original.substring(dot).toLowerCase();
-            if (candidate.matches("\\.[a-z0-9]{2,5}")) {
-                ext = candidate;
+
+        String contentType = photo.getContentType();
+        if (contentType == null || !ALLOWED_IMAGE_MIMES.contains(contentType.toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException("Định dạng tệp không hợp lệ. Hệ thống chỉ chấp nhận ảnh JPG, PNG hoặc WebP.");
+        }
+
+        String originalName = photo.getOriginalFilename();
+        String ext = "";
+        if (originalName != null) {
+            int dotIdx = originalName.lastIndexOf('.');
+            if (dotIdx >= 0) {
+                ext = originalName.substring(dotIdx).toLowerCase(Locale.ROOT);
             }
         }
-        String filename = UUID.randomUUID() + ext;
-        Path dir = Paths.get(uploadDir, "incidents").toAbsolutePath().normalize();
+        if (!ALLOWED_IMAGE_EXTS.contains(ext)) {
+            throw new IllegalArgumentException("Phần mở rộng tệp ảnh không được hỗ trợ (.jpg, .jpeg, .png, .webp).");
+        }
+
         try {
-            Files.createDirectories(dir);
-            Path target = dir.resolve(filename);
-            photo.transferTo(target);
-            return new SavedImage("/uploads/incidents/" + filename, target);
-        } catch (IOException ex) {
-            throw new IllegalStateException("Không thể lưu tệp ảnh minh chứng sự cố.", ex);
+            byte[] bytes = photo.getBytes();
+            boolean isValidImage;
+            if (".webp".equals(ext)) {
+                isValidImage = bytes.length >= 12
+                        && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                        && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+            } else {
+                BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+                isValidImage = (image != null && image.getWidth() > 0 && image.getHeight() > 0);
+            }
+
+            if (!isValidImage) {
+                throw new IllegalArgumentException("Tệp tải lên bị lỗi hoặc không phải dữ liệu hình ảnh hợp lệ.");
+            }
+
+            Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+            Files.createDirectories(uploadPath);
+            String savedFilename = UUID.randomUUID() + ext;
+            Path target = uploadPath.resolve(savedFilename);
+            Files.write(target, bytes);
+            return new SavedImage("/uploads/" + savedFilename, target);
+        } catch (IOException e) {
+            throw new IllegalStateException("Không thể đọc hoặc lưu tệp ảnh minh chứng.", e);
         }
     }
 }

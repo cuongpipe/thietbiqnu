@@ -27,7 +27,7 @@
     <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
 
     <!-- 4 chỉ số tổng quan trực ca -->
-    <section class="metrics-grid mb-4">
+    <section class="metrics-grid mb-4" id="storekeeperMetricsGrid">
         <div class="clean-card metric-card">
             <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">THIẾT BỊ LUÂN CHUYỂN</div>
             <div class="metric-value fs-3 mt-1" th:text="${stats.totalRotating}">0</div>
@@ -109,7 +109,8 @@
                         <h2 class="clean-title fs-6 mb-0">Phiếu mượn đang mở trong ca</h2>
                         <div class="clean-muted" style="font-size: 12.5px;">Quét lại mã QR thiết bị hoặc bấm thao tác trực tiếp để thu hồi</div>
                     </div>
-                    <span class="badge-clean badge-accent mono-data" th:text="${#lists.size(openTickets)} + ' phiếu mở'">0 phiếu mở</span>
+                    <span class="badge-clean badge-accent mono-data" id="openTicketsCountBadge"
+                          th:text="${#lists.size(openTickets)} + ' phiếu mở'">0 phiếu mở</span>
                 </div>
 
                 <!-- Khung thu hồi nhanh khi quét trúng thiết bị đang mượn -->
@@ -131,7 +132,7 @@
                     </div>
                 </div>
 
-                <div class="table-scroll">
+                <div class="table-scroll" id="openTicketsTableWrapper">
                     <table class="table table-hover align-middle">
                         <thead>
                             <tr>
@@ -237,7 +238,7 @@
 <div th:replace="~{fragments/layout :: scripts}"></div>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script th:inline="javascript">
-    const hasActiveShift = /*[[${activeShift != null}]]*/ false;
+    let hasActiveShift = /*[[${activeShift != null}]]*/ false;
 </script>
 <script>
     const toggleBtn = document.getElementById('toggleCounterScanBtn');
@@ -498,11 +499,50 @@
         }
     });
 
+    async function refreshStorekeeperDashboardSilently() {
+        try {
+            const resp = await fetch(window.location.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            });
+            if (!resp.ok) return;
+            const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+
+            ['.page-header', '#storekeeperMetricsGrid', '#openTicketsTableWrapper'].forEach((selector) => {
+                const currentEl = document.querySelector(selector);
+                const nextEl = doc.querySelector(selector);
+                if (currentEl && nextEl) {
+                    currentEl.innerHTML = nextEl.innerHTML;
+                }
+            });
+
+            const currentBadge = document.getElementById('openTicketsCountBadge');
+            const nextBadge = doc.getElementById('openTicketsCountBadge');
+            if (currentBadge && nextBadge) {
+                currentBadge.textContent = nextBadge.textContent;
+            }
+
+            const shiftBadge = doc.querySelector('.page-header .badge-clean');
+            if (shiftBadge) {
+                hasActiveShift = shiftBadge.textContent.trim() !== 'Ngoài ca học';
+                updateConfirmState();
+            }
+        } catch (_) {
+            // Bỏ qua nếu mạng chập chờn, lần sự kiện sau sẽ tự đồng bộ lại
+        }
+    }
+
     const sse = new EventSource('/sse/events');
-    sse.addEventListener('borrow-update', () => window.location.reload());
-    sse.addEventListener('incident-update', () => window.location.reload());
+    ['borrow-update', 'incident-update', 'device-update'].forEach((evt) => {
+        sse.addEventListener(evt, refreshStorekeeperDashboardSilently);
+    });
+    sse.addEventListener('connected', () => {
+        const badge = document.getElementById('sseStatusBadge');
+        if (badge) badge.textContent = 'Đồng bộ SSE';
+    });
     sse.onerror = () => {
-        document.getElementById('sseStatusBadge').textContent = 'Đang kết nối lại...';
+        const badge = document.getElementById('sseStatusBadge');
+        if (badge) badge.textContent = 'Đang kết nối lại...';
     };
 </script>
 </body>
