@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -22,14 +23,25 @@ import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
 public class TelegramService {
 
     private static final long MAX_PHOTO_BYTES = 10L * 1024 * 1024;
+    private static final int CONNECT_TIMEOUT_MS = 2000;
+    private static final int READ_TIMEOUT_MS = 4000;
 
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = createTelegramRestClient();
 
     @Value("${app.telegram.bot-token:}")
     private String botToken;
 
     @Value("${app.telegram.chat-id:}")
     private String chatId;
+
+    private static RestClient createTelegramRestClient() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        factory.setReadTimeout(READ_TIMEOUT_MS);
+        return RestClient.builder()
+                .requestFactory(factory)
+                .build();
+    }
 
     /**
      * Đẩy tin nhắn cảnh báo kèm ảnh hiện trường tới Group Kỹ thuật viên.
@@ -89,23 +101,23 @@ public class TelegramService {
             return;
         }
 
-    String message = String.format(
-            "YÊU CẦU SỬA CHỮA LẠI (#INC-%d)%n"
-                    + "Admin: %s (%s)%n"
-                    + "Thiết bị: %s (%s)%n"
-                    + "Vị trí: Phòng %s (%s)%n"
-                    + "Lý do yêu cầu: %s%n"
-                    + "Mô tả sự cố: %s",
-            ticket.getIncidentId(),
-            adminName,
-            adminCode,
-            ticket.getDevice().getDeviceName(),
-            ticket.getDevice().getDeviceId(),
-            ticket.getDevice().getRoom().getRoomName(),
-            ticket.getDevice().getRoom().getBuilding(),
-            reason,
-            ticket.getDescription()
-    );
+        String message = String.format(
+                "YÊU CẦU SỬA CHỮA LẠI (#INC-%d)%n"
+                        + "Admin: %s (%s)%n"
+                        + "Thiết bị: %s (%s)%n"
+                        + "Vị trí: Phòng %s (%s)%n"
+                        + "Lý do yêu cầu: %s%n"
+                        + "Mô tả sự cố: %s",
+                ticket.getIncidentId(),
+                adminName,
+                adminCode,
+                ticket.getDevice().getDeviceName(),
+                ticket.getDevice().getDeviceId(),
+                ticket.getDevice().getRoom().getRoomName(),
+                ticket.getDevice().getRoom().getBuilding(),
+                reason,
+                ticket.getDescription()
+        );
 
         try {
             restClient.post()

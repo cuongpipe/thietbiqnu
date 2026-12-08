@@ -1,210 +1,224 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Bàn kỹ thuật xử lý sự cố thiết bị')}"></head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xử lý sự cố thiết bị | QNU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link th:href="@{/css/app.css}" rel="stylesheet">
+</head>
 <body>
-
-<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+<nav th:replace="~{fragments/navbar :: navbar('dashboard')}"></nav>
 
 <main class="app-container">
-    <div class="page-header">
-        <hgroup>
-            <h1 class="page-header-title">Bàn Kỹ thuật &amp; Xử lý Sự cố Thiết bị</h1>
-            <p class="page-header-desc">Tiếp nhận phiếu báo hỏng hiện trường từ giảng viên/sinh viên/thủ kho và cập nhật kết quả kiểm tra thực tế (UC10).</p>
-        </hgroup>
-        <span class="badge-clean badge-success" id="techSseBadge">Đồng bộ SSE</span>
-    </div>
-
-    <div th:if="${param.passwordChanged}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;">Đổi mật khẩu thành công.</div>
-    <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
-    <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
-
-    <section class="metrics-grid mb-4" id="techMetricsGrid">
-        <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">CHỜ KIỂM TRA</div>
-            <div class="metric-value fs-3 mt-1" style="color: var(--danger);" th:text="${stats.pendingCount}">0</div>
+    <header class="page-header">
+        <div>
+            <h1 class="page-header-title">Danh sách sự cố phòng học (UC10)</h1>
+            <p class="page-header-desc">Kiểm tra thiết bị đang tạm cách ly, đối chiếu ảnh hiện trường và cập nhật kết quả xử lý.</p>
         </div>
-        <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">ĐÃ KHẮC PHỤC</div>
-            <div class="metric-value fs-3 mt-1" style="color: var(--success);" th:text="${stats.resolvedCount}">0</div>
-        </div>
-        <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">CHỜ DUYỆT NGỪNG SỬ DỤNG</div>
-            <div class="metric-value fs-3 mt-1" style="color: var(--warning);" th:text="${stats.maintenanceCount}">0</div>
-        </div>
-    </section>
+    </header>
 
-    <section class="clean-card p-4">
-        <div class="section-header">
-            <div>
-                <h2 class="clean-title fs-6 mb-0">Danh sách Ticket Sự cố Phòng học</h2>
-                <div class="clean-muted" style="font-size: 12.5px;">Chọn <strong>Đã khắc phục</strong> (đưa thiết bị về trạng thái sẵn sàng) hoặc <strong>Cần thay thế</strong> (chờ Admin duyệt ngừng sử dụng).</div>
+    <div th:if="${successMessage}" class="alert alert-success border py-2 mb-3" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger border py-2 mb-3" th:text="${errorMessage}"></div>
+
+    <div id="techDashboardContent">
+        <div class="metrics-grid mb-4">
+            <div class="clean-card metric-card">
+                <div class="small clean-muted">Đang chờ xử lý (Pending)</div>
+                <div class="fs-3 metric-value text-warning mt-1" th:text="${stats.pendingCount}">0</div>
+            </div>
+            <div class="clean-card metric-card">
+                <div class="small clean-muted">Đã khắc phục (Resolved)</div>
+                <div class="fs-3 metric-value text-success mt-1" th:text="${stats.resolvedCount}">0</div>
+            </div>
+            <div class="clean-card metric-card">
+                <div class="small clean-muted">Cần thay thế (Maintenance)</div>
+                <div class="fs-3 metric-value text-danger mt-1" th:text="${stats.maintenanceCount}">0</div>
             </div>
         </div>
 
-        <div id="techIncidentsWrapper">
-            <p th:if="${#lists.isEmpty(incidents)}" class="clean-muted mb-0">Hiện chưa có phiếu sự cố nào.</p>
+        <section class="clean-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 clean-title mb-0">Phiếu báo hỏng &amp; ghi nhận hư hỏng</h2>
+                <span class="badge-clean" th:text="${#lists.size(incidents) + ' phiếu'}"></span>
+            </div>
 
-            <div class="incident-record-list">
-                <article class="incident-record" th:each="inc : ${incidents}">
-                    <header class="incident-record-header">
+            <div th:if="${#lists.isEmpty(incidents)}" class="text-center clean-muted py-4">
+                Hiện chưa có phiếu sự cố nào.
+            </div>
+
+            <div th:if="${!#lists.isEmpty(incidents)}" class="incident-record-list">
+                <article th:each="inc : ${incidents}" class="incident-record">
+                    <div class="incident-record-header">
                         <div>
-                            <div class="incident-record-id mono-data">
-                                <span th:text="'#INC-' + ${inc.incidentId}">#INC-1</span>
-                                <span aria-hidden="true"> · </span>
-                                <time th:text="${#temporals.format(inc.reportTime, 'dd/MM/yyyy HH:mm')}">12/05/2026 08:00</time>
-                            </div>
-                            <h3 class="incident-record-title" th:text="${inc.device.deviceName}">Máy chiếu</h3>
-                            <p class="incident-record-meta mb-0">
-                                <code th:text="${inc.device.deviceId}">DEV-PRJ-002</code>
-                                <span> · Phòng </span><strong th:text="${inc.device.room.roomName}">A2-301</strong>
-                                <span> · Người báo: </span><span th:text="${inc.reporter.fullName}">Người dùng</span>
-                            </p>
+                            <div class="incident-record-id mono-data"
+                                 th:text="${'#INC-' + inc.incidentId + ' • ' + inc.device.deviceId + ' • Phòng ' + inc.device.room.roomName + ' (' + inc.device.room.building + ')'}"></div>
+                            <h3 class="incident-record-title" th:text="${inc.device.deviceName}"></h3>
+                            <div class="incident-record-meta"
+                                 th:text="${'Người báo: ' + inc.reporter.fullName + ' (' + inc.reporter.userCode + ') • Lúc ' + #temporals.format(inc.reportTime, 'HH:mm dd/MM/yyyy')}"></div>
                         </div>
-                        <span class="badge-clean"
-                              th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
-                              th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : inc.status))}">Chờ xử lý</span>
-                    </header>
+                        <span class="badge-clean col-nowrap"
+                              th:classappend="${inc.status == 'Pending' ? 'badge-warning' : (inc.status == 'Resolved' ? 'badge-success' : 'badge-danger')}"
+                              th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? (inc.device.status == 'Disposed' ? 'Đã duyệt ngừng sử dụng' : 'Chờ duyệt ngừng sử dụng') : inc.status))}"></span>
+                    </div>
 
                     <div class="incident-record-grid">
-                        <section class="incident-description-box" aria-label="Mô tả sự cố và ảnh hiện trường">
-                            <h4 class="incident-section-label">Mô tả người báo</h4>
-                            <p class="incident-description" th:text="${inc.description}">Mô tả lỗi thiết bị</p>
-                            <div class="admin-review-note"
-                                 th:if="${inc.adminReviewNote != null or (inc.status == 'Pending' and inc.resolutionNote != null)}">
-                                <h5 th:text="${inc.adminReviewNote != null ? 'Yêu cầu sửa lại từ Admin' : 'Ghi chú yêu cầu trước đây'}">
-                                    Yêu cầu sửa lại từ Admin
-                                </h5>
-                                <p class="incident-description mb-0"
-                                   th:text="${inc.adminReviewNote != null ? inc.adminReviewNote : inc.resolutionNote}">Lý do yêu cầu sửa lại</p>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-outline-clean"
-                                    th:attr="data-img=@{${inc.imagePath}},data-title=${'#INC-' + inc.incidentId + ' — ' + inc.device.deviceName}"
-                                    onclick="openEvidenceDialog(this)">
-                                Xem ảnh hiện trường
+                        <div class="incident-description-box">
+                            <div class="incident-section-label">Mô tả sự cố hiện trường</div>
+                            <p class="incident-description" th:text="${inc.description}"></p>
+                            <button type="button" class="btn btn-outline-clean btn-sm view-photo-btn"
+                                    th:data-photo="${inc.imagePath}"
+                                    th:data-title="${'#INC-' + inc.incidentId + ' - ' + inc.device.deviceName}">
+                                Xem ảnh minh chứng
                             </button>
-                        </section>
-
-                        <section class="incident-action-box" aria-label="Cập nhật kết quả xử lý">
-                            <h4 class="incident-section-label">Cập nhật kết quả xử lý</h4>
-                            <form th:if="${inc.status == 'Pending'}"
-                                  th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/resolve'}" method="post" class="m-0">
-                                <label class="form-label fw-semibold" th:for="'resolution-' + ${inc.incidentId}">
-                                    Lý do xử lý <span class="text-danger">*</span>
-                                </label>
-                                <input type="text" th:id="'resolution-' + ${inc.incidentId}" name="resolutionNote" class="form-control form-control-sm mb-2"
-                                       placeholder="Nêu cách khắc phục hoặc căn cứ đề xuất ngừng sử dụng..." maxlength="500" required>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="submit" name="outcome" value="Resolved" class="btn btn-sm btn-primary-clean flex-grow-1">
-                                        Đã khắc phục
-                                    </button>
-                                    <button type="submit" name="outcome" value="Maintenance" class="btn btn-sm btn-outline-danger">
-                                        Cần thay thế
-                                    </button>
-                                </div>
-                            </form>
-
-                            <div th:if="${inc.status != 'Pending'}" class="clean-muted">
-                                <p class="incident-description mb-1"
-                                   th:text="${inc.resolutionNote != null and !inc.resolutionNote.isEmpty() ? inc.resolutionNote : 'Hoàn tất xử lý'}">Ghi chú xử lý</p>
-                                <small th:if="${inc.technician != null}"
-                                       th:text="'KTV: ' + ${inc.technician.fullName} + ' · ' + ${#temporals.format(inc.resolvedTime, 'dd/MM HH:mm')}">Kỹ thuật viên</small>
+                            <div th:if="${inc.adminReviewNote != null and !inc.adminReviewNote.isBlank()}" class="admin-review-note">
+                                <div class="incident-note-label">Yêu cầu từ Ban quản lý (Admin)</div>
+                                <div class="small" th:text="${inc.adminReviewNote}"></div>
                             </div>
-                        </section>
+                        </div>
+
+                        <div class="incident-action-box">
+                            <div class="incident-section-label">Xử lý &amp; cập nhật trạng thái</div>
+                            <form th:if="${inc.status == 'Pending'}"
+                                  th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/resolve'}"
+                                  method="post" class="d-grid gap-2">
+                                <input type="text" name="resolutionNote" class="form-control form-control-sm"
+                                       maxlength="500" required
+                                       th:value="${inc.resolutionNote}"
+                                       placeholder="Nhập lý do xử lý (bắt buộc)...">
+                                <select name="outcome" class="form-select form-select-sm">
+                                    <option value="Resolved">Đã sửa xong (về Ready)</option>
+                                    <option value="Maintenance">Hỏng nặng (Maintenance)</option>
+                                </select>
+                                <button type="submit" class="btn btn-primary-clean btn-sm">Cập nhật kết quả</button>
+                            </form>
+                            <div th:if="${inc.status != 'Pending'}" class="small clean-muted">
+                                <div th:if="${inc.technician != null}"
+                                     th:text="${'KTV xử lý: ' + inc.technician.fullName + ' (' + inc.technician.userCode + ')'}"></div>
+                                <div th:if="${inc.resolvedTime != null}"
+                                     th:text="${'Hoàn tất lúc ' + #temporals.format(inc.resolvedTime, 'HH:mm dd/MM/yyyy')}"></div>
+                                <div th:if="${inc.resolutionNote != null and !inc.resolutionNote.isBlank()}"
+                                     class="mt-2 pt-2 border-top text-body"
+                                     th:text="${'Lý do xử lý: ' + inc.resolutionNote}"></div>
+                            </div>
+                        </div>
                     </div>
                 </article>
             </div>
-        </div>
-    </section>
+        </section>
+    </div>
 </main>
 
-<!-- Hộp thoại <dialog closedby="any"> xem nhanh ảnh hiện trường ngay tại chỗ -->
-<dialog id="evidenceDialog" closedby="any" class="native-dialog" style="width: min(640px, calc(100vw - 24px));">
+<dialog id="photoModal" class="native-dialog" aria-labelledby="photoModalTitle">
     <div class="native-dialog-header">
-        <h2 class="clean-title fs-6 mb-0" id="evidenceDialogTitle">Ảnh minh chứng hiện trường</h2>
-        <button type="button" class="btn-close" onclick="document.getElementById('evidenceDialog').close()" aria-label="Đóng"></button>
+        <h3 id="photoModalTitle" class="h6 clean-title mb-0">Ảnh minh chứng sự cố</h3>
+        <button type="button" class="btn-close" data-close-dialog="photoModal" aria-label="Đóng"></button>
     </div>
-    <div class="native-dialog-body text-center bg-dark p-2">
-        <img id="evidenceDialogImg" src="" alt="Ảnh minh chứng sự cố" class="img-fluid rounded" style="max-height: 70dvh; object-fit: contain;">
-    </div>
-    <div class="native-dialog-footer">
-        <a id="evidenceOriginalLink" href="#" target="_blank" class="btn btn-outline-clean btn-sm px-3">Mở ảnh gốc</a>
-        <button type="button" class="btn btn-primary-clean btn-sm px-3" onclick="document.getElementById('evidenceDialog').close()">Đóng</button>
+    <div class="native-dialog-body text-center">
+        <img id="modalIncidentPhoto" src="" alt="Ảnh minh chứng" class="img-fluid rounded border" style="max-height: 70vh;">
     </div>
 </dialog>
 
-<div th:replace="~{fragments/layout :: scripts}"></div>
 <script>
-    function openEvidenceDialog(btn) {
-        const src = btn.dataset.img;
-        document.getElementById('evidenceDialogTitle').textContent = btn.dataset.title || 'Ảnh minh chứng hiện trường';
-        document.getElementById('evidenceDialogImg').src = src;
-        document.getElementById('evidenceOriginalLink').href = src;
-        document.getElementById('evidenceDialog').showModal();
+    const photoModalEl = document.getElementById('photoModal');
+    document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const dlg = document.getElementById(btn.dataset.closeDialog);
+            if (dlg && dlg.open) dlg.close();
+        });
+    });
+
+    function bindPhotoButtons() {
+        document.querySelectorAll('.view-photo-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('photoModalTitle').textContent = btn.dataset.title;
+                document.getElementById('modalIncidentPhoto').src = btn.dataset.photo;
+                photoModalEl.showModal();
+            });
+        });
+    }
+    bindPhotoButtons();
+
+    function captureIncidentFormState() {
+        const state = {};
+        const activeEl = document.activeElement;
+        let focusedAction = null;
+        let focusedField = null;
+        let selectionStart = null;
+        let selectionEnd = null;
+
+        document.querySelectorAll('#techDashboardContent form').forEach(form => {
+            const action = form.getAttribute('action');
+            if (!action) return;
+            const noteInput = form.querySelector('input[name="resolutionNote"]');
+            const outcomeSelect = form.querySelector('select[name="outcome"]');
+            state[action] = {
+                note: noteInput ? noteInput.value : '',
+                outcome: outcomeSelect ? outcomeSelect.value : 'Resolved'
+            };
+            if (activeEl && form.contains(activeEl)) {
+                focusedAction = action;
+                focusedField = activeEl.getAttribute('name');
+                if (typeof activeEl.selectionStart === 'number') {
+                    selectionStart = activeEl.selectionStart;
+                    selectionEnd = activeEl.selectionEnd;
+                }
+            }
+        });
+        return { state, focusedAction, focusedField, selectionStart, selectionEnd };
     }
 
-    async function refreshTechDashboardSilently() {
-        try {
-            const resp = await fetch(window.location.href, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                cache: 'no-store'
-            });
-            if (!resp.ok) return;
-            const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+    function restoreIncidentFormState(snapshot) {
+        if (!snapshot) return;
+        document.querySelectorAll('#techDashboardContent form').forEach(form => {
+            const action = form.getAttribute('action');
+            const saved = action ? snapshot.state[action] : null;
+            if (!saved) return;
+            const noteInput = form.querySelector('input[name="resolutionNote"]');
+            const outcomeSelect = form.querySelector('select[name="outcome"]');
+            if (noteInput) noteInput.value = saved.note;
+            if (outcomeSelect) outcomeSelect.value = saved.outcome;
 
-            const currentMetrics = document.getElementById('techMetricsGrid');
-            const nextMetrics = doc.getElementById('techMetricsGrid');
-            if (currentMetrics && nextMetrics) {
-                currentMetrics.innerHTML = nextMetrics.innerHTML;
-            }
-
-            const currentList = document.getElementById('techIncidentsWrapper');
-            const nextList = doc.getElementById('techIncidentsWrapper');
-            if (currentList && nextList) {
-                const draftNotes = new Map();
-                const focusedId = document.activeElement?.id || '';
-                const selStart = document.activeElement?.selectionStart ?? null;
-                const selEnd = document.activeElement?.selectionEnd ?? null;
-
-                currentList.querySelectorAll('input[name="resolutionNote"]').forEach((inp) => {
-                    if (inp.id && inp.value) {
-                        draftNotes.set(inp.id, inp.value);
-                    }
-                });
-
-                currentList.innerHTML = nextList.innerHTML;
-
-                draftNotes.forEach((val, id) => {
-                    const restored = document.getElementById(id);
-                    if (restored) restored.value = val;
-                });
-
-                if (focusedId) {
-                    const activeEl = document.getElementById(focusedId);
-                    if (activeEl) {
-                        activeEl.focus();
-                        if (selStart !== null && selEnd !== null && activeEl.setSelectionRange) {
-                            activeEl.setSelectionRange(selStart, selEnd);
-                        }
+            if (snapshot.focusedAction === action && snapshot.focusedField) {
+                const target = form.querySelector(`[name="${snapshot.focusedField}"]`);
+                if (target) {
+                    target.focus();
+                    if (typeof snapshot.selectionStart === 'number' && typeof target.setSelectionRange === 'function') {
+                        target.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
                     }
                 }
             }
-        } catch (_) {
-            // Bỏ qua nếu mạng chập chờn, lần sự kiện sau sẽ tự đồng bộ lại
+        });
+    }
+
+    async function refreshTechnicianSilently() {
+        if (document.querySelector('dialog[open]')) {
+            return;
+        }
+        const formSnapshot = captureIncidentFormState();
+        try {
+            const resp = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!resp.ok) return;
+            const html = await resp.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const current = document.getElementById('techDashboardContent');
+            const next = doc.getElementById('techDashboardContent');
+            if (current && next) {
+                current.innerHTML = next.innerHTML;
+                bindPhotoButtons();
+                restoreIncidentFormState(formSnapshot);
+            }
+        } catch (e) {
+            // Bỏ qua lỗi mạng tạm thời
         }
     }
 
-    const techSse = new EventSource('/sse/events');
-    ['incident-update', 'device-update'].forEach((evt) => {
-        techSse.addEventListener(evt, refreshTechDashboardSilently);
-    });
-    techSse.addEventListener('connected', () => {
-        const badge = document.getElementById('techSseBadge');
-        if (badge) badge.textContent = 'Đồng bộ SSE';
-    });
-    techSse.onerror = () => {
-        const badge = document.getElementById('techSseBadge');
-        if (badge) badge.textContent = 'Đang kết nối lại...';
-    };
+    const sse = new EventSource('/sse/events');
+    sse.addEventListener('incident-update', refreshTechnicianSilently);
+    sse.addEventListener('device-update', refreshTechnicianSilently);
 </script>
 </body>
 </html>

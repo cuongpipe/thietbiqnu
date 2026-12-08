@@ -91,7 +91,8 @@ public class AuthController {
     @GetMapping("/error/403")
     public String accessDenied(HttpServletResponse response, Authentication authentication, Model model) {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-        if (authentication != null && authentication.isAuthenticated()) {
+        if (authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken)) {
             User user = authService.getByUserCode(authentication.getName());
             model.addAttribute("currentUser", user);
             model.addAttribute("homeUrl", authService.getLandingUrl(user));

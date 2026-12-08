@@ -23,7 +23,11 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     boolean existsByUserCode(String userCode);
 
+    boolean existsByUserCodeIgnoreCase(String userCode);
+
     boolean existsByEmail(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
 
     List<User> findAllByOrderByCreatedAtDesc();
 

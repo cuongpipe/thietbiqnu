@@ -4,6 +4,7 @@ import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -40,6 +41,7 @@ public class ReportService {
     private final BorrowTicketRepository borrowTicketRepository;
     private final IncidentTicketRepository incidentTicketRepository;
     private final AuditLogRepository auditLogRepository;
+    private final Clock clock;
 
     public record RoomUsageStat(String roomName, long borrowCount, int percent) {
     }
@@ -231,7 +233,7 @@ public class ReportService {
         html.append("th { background-color: #F3F4F6; font-weight: bold; }");
         html.append("</style></head><body>");
         html.append("<h1>BIÊN BẢN SỰ CỐ &amp; THIẾT BỊ NGỪNG SỬ DỤNG - QNU</h1>");
-        html.append("<p class=\"sub\">Ngày lập biên bản: ").append(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).append("</p>");
+        html.append("<p class=\"sub\">Ngày lập biên bản: ").append(LocalDate.now(clock).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).append("</p>");
 
         html.append("<h2>1. Danh sách phiếu sự cố thiết bị (").append(incidents.size()).append(" phiếu)</h2>");
         html.append("<table><tr><th>Mã</th><th>Thiết bị</th><th>Phòng</th><th>Mô tả lỗi</th><th>Trạng thái</th><th>Kết quả KTV</th></tr>");
@@ -244,7 +246,7 @@ public class ReportService {
                 html.append("<td>").append(escapeXml(inc.getDevice().getDeviceId())).append(" - ").append(escapeXml(inc.getDevice().getDeviceName())).append("</td>");
                 html.append("<td>").append(escapeXml(inc.getDevice().getRoom().getRoomName())).append("</td>");
                 html.append("<td>").append(escapeXml(inc.getDescription())).append("</td>");
-                html.append("<td>").append(escapeXml(inc.getStatus())).append("</td>");
+                html.append("<td>").append(escapeXml(formatIncidentStatus(inc.getStatus()))).append("</td>");
                 html.append("<td>").append(escapeXml(inc.getResolutionNote() != null ? inc.getResolutionNote() : "-")).append("</td>");
                 html.append("</tr>");
             }
@@ -259,12 +261,12 @@ public class ReportService {
             for (Device d : maintenanceList) {
                 html.append("<tr><td>").append(escapeXml(d.getDeviceId())).append("</td><td>")
                         .append(escapeXml(d.getDeviceName())).append("</td><td>")
-                        .append(escapeXml(d.getRoom().getRoomName())).append("</td><td>Maintenance</td></tr>");
+                        .append(escapeXml(d.getRoom().getRoomName())).append("</td><td>Cần thay thế (Maintenance)</td></tr>");
             }
             for (Device d : disposedList) {
                 html.append("<tr><td>").append(escapeXml(d.getDeviceId())).append("</td><td>")
                         .append(escapeXml(d.getDeviceName())).append("</td><td>")
-                        .append(escapeXml(d.getRoom().getRoomName())).append("</td><td>Disposed</td></tr>");
+                        .append(escapeXml(d.getRoom().getRoomName())).append("</td><td>Đã ngừng sử dụng (Disposed)</td></tr>");
             }
         }
         html.append("</table></body></html>");
@@ -280,6 +282,19 @@ public class ReportService {
         } catch (IOException ex) {
             throw new IllegalStateException("Không thể kết xuất biên bản PDF.", ex);
         }
+    }
+
+    private String formatIncidentStatus(String status) {
+        if ("Pending".equalsIgnoreCase(status)) {
+            return "Chờ xử lý";
+        }
+        if ("Resolved".equalsIgnoreCase(status)) {
+            return "Đã khắc phục";
+        }
+        if ("Maintenance".equalsIgnoreCase(status)) {
+            return "Chờ duyệt ngừng sử dụng";
+        }
+        return status != null ? status : "";
     }
 
     private void registerVietnameseFont(PdfRendererBuilder builder) {

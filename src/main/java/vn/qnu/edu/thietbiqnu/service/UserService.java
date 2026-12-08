@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.Cell;
@@ -50,12 +51,12 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public List<User> searchUsers(String keyword, String roleName) {
-        String kw = keyword == null ? "" : keyword.trim().toLowerCase();
+        String kw = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         return userRepository.findAllByOrderByCreatedAtDesc().stream()
                 .filter(u -> kw.isEmpty()
-                        || u.getUserCode().toLowerCase().contains(kw)
-                        || u.getFullName().toLowerCase().contains(kw)
-                        || u.getEmail().toLowerCase().contains(kw))
+                        || u.getUserCode().toLowerCase(Locale.ROOT).contains(kw)
+                        || u.getFullName().toLowerCase(Locale.ROOT).contains(kw)
+                        || u.getEmail().toLowerCase(Locale.ROOT).contains(kw))
                 .filter(u -> roleName == null || roleName.isBlank()
                         || u.getRole().getRoleName().equalsIgnoreCase(roleName))
                 .toList();
@@ -80,14 +81,14 @@ public class UserService {
                            String roleName, String userType, boolean mustChangePassword, String adminCode) {
         String cleanCode = userCode == null ? "" : userCode.trim();
         String cleanName = fullName == null ? "" : fullName.trim();
-        String cleanEmail = email == null ? "" : email.trim();
+        String cleanEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         if (cleanCode.isEmpty() || cleanName.isEmpty() || cleanEmail.isEmpty()) {
             throw new IllegalArgumentException("Mã tài khoản, Họ tên và Email không được để trống.");
         }
-        if (userRepository.existsByUserCode(cleanCode)) {
+        if (userRepository.existsByUserCodeIgnoreCase(cleanCode)) {
             throw new IllegalArgumentException("Mã tài khoản '" + cleanCode + "' đã tồn tại.");
         }
-        if (userRepository.existsByEmail(cleanEmail)) {
+        if (userRepository.existsByEmailIgnoreCase(cleanEmail)) {
             throw new IllegalArgumentException("Email '" + cleanEmail + "' đã tồn tại.");
         }
 
@@ -127,11 +128,11 @@ public class UserService {
                            String roleName, String newPassword, boolean mustChangePassword, String adminCode) {
         User target = getById(userId);
         String cleanName = fullName == null ? "" : fullName.trim();
-        String cleanEmail = email == null ? "" : email.trim();
+        String cleanEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         if (cleanName.isEmpty() || cleanEmail.isEmpty()) {
             throw new IllegalArgumentException("Họ tên và Email không được để trống.");
         }
-        if (!target.getEmail().equalsIgnoreCase(cleanEmail) && userRepository.existsByEmail(cleanEmail)) {
+        if (!target.getEmail().equalsIgnoreCase(cleanEmail) && userRepository.existsByEmailIgnoreCase(cleanEmail)) {
             throw new IllegalArgumentException("Email '" + cleanEmail + "' đã được sử dụng bởi tài khoản khác.");
         }
 
@@ -195,7 +196,7 @@ public class UserService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng chọn tệp .xlsx hoặc .csv để import.");
         }
-        String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
+        String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
         List<String[]> rows;
         try {
             if (filename.endsWith(".xlsx")) {
@@ -226,7 +227,7 @@ public class UserService {
             }
             String code = cols[0].trim();
             String fullName = cols[1].trim();
-            String email = cols[2].trim();
+            String email = cols[2].trim().toLowerCase(Locale.ROOT);
             String userType = normalizeUserType(cols[3].trim());
 
             if (rowNum == 1 && "usercode".equalsIgnoreCase(code)) {
@@ -236,11 +237,11 @@ public class UserService {
                 errors.add("Dòng " + rowNum + ": Dữ liệu không hợp lệ hoặc sai UserType (chỉ nhận Student hoặc Lecturer).");
                 continue;
             }
-            if (!seenCodes.add(code.toLowerCase()) || userRepository.existsByUserCode(code)) {
+            if (!seenCodes.add(code.toLowerCase(Locale.ROOT)) || userRepository.existsByUserCodeIgnoreCase(code)) {
                 errors.add("Dòng " + rowNum + ": Trùng mã tài khoản '" + code + "'.");
                 continue;
             }
-            if (!seenEmails.add(email.toLowerCase()) || userRepository.existsByEmail(email)) {
+            if (!seenEmails.add(email) || userRepository.existsByEmailIgnoreCase(email)) {
                 errors.add("Dòng " + rowNum + ": Trùng email '" + email + "'.");
                 continue;
             }

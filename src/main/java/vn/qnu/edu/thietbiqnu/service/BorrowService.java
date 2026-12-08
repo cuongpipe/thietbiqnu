@@ -389,8 +389,6 @@ public class BorrowService {
                 .toList();
     }
 
-
-
     @Transactional(readOnly = true)
     public Map<Integer, List<BorrowTicket>> getLateTicketsByUser(List<User> users) {
         if (users == null || users.isEmpty()) {
@@ -428,5 +426,6 @@ public class BorrowService {
                 "MO_KHOA_3_STRIKE",
                 "Mở khóa quyền mượn (Reset Penalty = 0) cho " + target.getUserCode() + ". Giải trình: " + cleanReason
         ));
+        sseService.broadcast("borrow-update", java.util.Map.of("action", "UNLOCK", "userCode", target.getUserCode()));
     }
 }

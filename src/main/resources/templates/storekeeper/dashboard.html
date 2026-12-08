@@ -1,549 +1,548 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Bàn điều phối QR tại Phòng trực')}"></head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Quét QR Mượn - Trả | QNU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link th:href="@{/css/app.css}" rel="stylesheet">
+</head>
 <body>
-
-<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+<nav th:replace="~{fragments/navbar :: navbar('dashboard')}"></nav>
 
 <main class="app-container">
-    <div class="page-header">
-        <hgroup>
-            <h1 class="page-header-title">Bàn Điều phối QR tại Phòng trực</h1>
-            <p class="page-header-desc"
-               th:text="${activeShift != null ? 'Ca đang trực: ' + activeShift.shiftName + ' (' + activeShift.startTime + ' – ' + activeShift.endTime + ')' : 'Ngoài khung giờ ca học — tạm khóa cấp phát mới (BR-09)'}">
-                Ca học
+    <header class="page-header">
+        <div>
+            <h1 class="page-header-title">Quét mã QR tập trung tại Phòng trực</h1>
+            <p class="page-header-desc">
+                Ca học hiện tại:
+                <strong th:if="${activeShift != null}"
+                        th:text="${activeShift.shiftName + ' (' + activeShift.startTime + ' - ' + activeShift.endTime + ')'}"></strong>
+                <span th:if="${activeShift == null}" class="text-danger fw-medium">Ngoài khung giờ ca học (BR-09)</span>
             </p>
-        </hgroup>
-        <div class="d-flex align-items-center gap-2">
-            <span class="badge-clean" th:classappend="${activeShift != null} ? ' badge-accent' : ' badge-warning'"
-                  th:text="${activeShift != null ? activeShift.shiftName : 'Ngoài ca học'}">Ca học</span>
-            <span class="badge-clean badge-success" id="sseStatusBadge">Đồng bộ SSE</span>
+        </div>
+        <div class="d-flex gap-2">
+            <a th:href="@{/storekeeper/devices}" class="btn btn-outline-clean btn-sm">Danh mục &amp; Tem QR</a>
+            <a th:href="@{/storekeeper/unlock}" class="btn btn-outline-clean btn-sm">Mở khóa 3-Strike</a>
+        </div>
+    </header>
+
+    <div th:if="${successMessage}" class="alert alert-success border py-2 mb-3" th:text="${successMessage}"></div>
+    <div th:if="${warningMessage}" class="alert alert-warning border py-2 mb-3" th:text="${warningMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger border py-2 mb-3" th:text="${errorMessage}"></div>
+
+    <div class="metrics-grid mb-4" id="storekeeperStats">
+        <div class="clean-card metric-card">
+            <div class="small clean-muted">Thiết bị luân chuyển</div>
+            <div class="fs-3 metric-value mt-1" th:text="${stats.totalRotating}">0</div>
+        </div>
+        <div class="clean-card metric-card">
+            <div class="small clean-muted">Đang mượn trong ca</div>
+            <div class="fs-3 metric-value text-primary mt-1" th:text="${stats.activeBorrowing}">0</div>
+        </div>
+        <div class="clean-card metric-card">
+            <div class="small clean-muted">Phiếu quá hạn (Overdue)</div>
+            <div class="fs-3 metric-value text-danger mt-1" th:text="${stats.overdueCount}">0</div>
+        </div>
+        <div class="clean-card metric-card">
+            <div class="small clean-muted">Tài khoản khóa 3-Strike</div>
+            <div class="fs-3 metric-value text-warning mt-1" th:text="${stats.locked3StrikeCount}">0</div>
         </div>
     </div>
 
-    <div th:if="${param.passwordChanged}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;">Đổi mật khẩu thành công.</div>
-    <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
-    <div th:if="${warningMessage}" role="alert" class="alert alert-warning py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${warningMessage}"></div>
-    <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
-
-    <!-- 4 chỉ số tổng quan trực ca -->
-    <section class="metrics-grid mb-4" id="storekeeperMetricsGrid">
-        <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">THIẾT BỊ LUÂN CHUYỂN</div>
-            <div class="metric-value fs-3 mt-1" th:text="${stats.totalRotating}">0</div>
-        </div>
-        <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">ĐANG MƯỢN TRONG CA</div>
-            <div class="metric-value fs-3 mt-1" style="color: var(--accent);" th:text="${stats.activeBorrowing}">0</div>
-        </div>
-        <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">PHIẾU TRỄ HẠN (OVERDUE)</div>
-            <div class="metric-value fs-3 mt-1" style="color: var(--warning);" th:text="${stats.overdueCount}">0</div>
-        </div>
-        <div class="clean-card metric-card">
-            <div class="clean-muted" style="font-size: 12.5px; font-weight: 600;">KHÓA 3-STRIKE</div>
-            <div class="metric-value fs-3 mt-1" style="color: var(--danger);" th:text="${stats.locked3StrikeCount}">0</div>
-        </div>
-    </section>
-
-    <div class="row g-4">
-        <!-- Cột trái: Trạm quét QR 2 bước (UC04, BR-02) -->
-        <div class="col-12 col-lg-5">
-            <section class="clean-card p-4 h-100">
-                <div class="section-header">
-                    <div>
-                        <h2 class="clean-title fs-6 mb-0">Trạm Cấp phát &amp; Thu hồi QR</h2>
-                        <div class="clean-muted" style="font-size: 12.5px;">Quét tem thiết bị &rarr; Quét QR tài khoản người mượn</div>
-                    </div>
-                    <button type="button" id="toggleCounterScanBtn" class="btn btn-primary-clean btn-sm px-3 py-1.5">
-                        Mở camera quét QR
+    <div class="row g-3">
+        <!-- Cột trái: Bàn điều phối Quét QR -->
+        <div class="col-lg-5">
+            <div class="clean-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h6 clean-title mb-0">Trạm Cấp phát &amp; Thu hồi QR</h2>
+                    <button type="button" id="toggleCounterScanBtn" class="btn btn-primary-clean px-3 py-1">
+                        Bật Camera QR
                     </button>
                 </div>
 
-                <div id="counterQrWrapper" class="d-none mb-3 p-3 rounded-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
-                    <div id="counter-qr-reader" style="max-width: 360px; margin: 0 auto;"></div>
-                    <output id="counterQrHint" class="d-block text-center clean-muted mt-2" style="font-size: 12.5px;">
-                        Đưa mã QR thiết bị hoặc QR tài khoản vào vùng ngắm camera.
-                    </output>
+                <div class="mb-3">
+                    <label for="counterManualCode" class="form-label small fw-medium mb-1">
+                        Quét đầu đọc USB hoặc nhập mã QR dự phòng
+                    </label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="counterManualCode" class="form-control mono-data"
+                               placeholder="VD: DEV-MIC-01 hoặc USR-4651050032">
+                        <button type="button" id="submitCounterManualBtn" class="btn btn-outline-clean">Xác nhận mã</button>
+                    </div>
                 </div>
 
-                <div id="scanFeedbackAlert" role="status" class="alert py-2 px-3 mb-3 d-none" style="font-size: 13.5px;"></div>
+                <div id="counterScanBox" class="d-none border rounded p-2 bg-light mb-3">
+                    <div id="counterQrReader" style="width: 100%; max-width: 340px; margin: 0 auto;"></div>
+                </div>
 
-                <form th:action="@{/storekeeper/borrow}" method="post" id="borrowForm">
-                    <input type="hidden" name="deviceId" id="borrowDeviceId" required>
-                    <input type="hidden" name="userCode" id="borrowUserCode" required>
+                <div id="scanFeedback" class="alert alert-light border py-2 small mb-3">
+                    Bấm <strong>Bật Camera QR</strong> hoặc quét mã trên tem thiết bị / mã QR tài khoản người mượn.
+                </div>
 
-                    <div class="step-box mb-3" id="step1Box">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold" style="font-size: 13px;">BƯỚC 1 &middot; TEM QR THIẾT BỊ</span>
-                            <span class="badge-clean" id="step1Status">Chờ quét</span>
+                <!-- Luồng 1: Cấp phát 2 bước -->
+                <div id="borrowFlowBox">
+                    <div id="stepDeviceBox" class="step-box mb-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small fw-semibold">Bước 1: Quét QR Thiết bị luân chuyển</span>
+                            <span id="stepDeviceBadge" class="badge-clean">Chờ quét</span>
                         </div>
-                        <div class="mono-data fw-bold" style="font-size: 14px;" id="borrowDeviceCodeText">Chưa nhận diện thiết bị</div>
-                        <div class="clean-muted" style="font-size: 12.5px;" id="borrowDeviceInfo">Quét tem QR trên thiết bị đang ở trạng thái sẵn sàng.</div>
+                        <div id="stepDeviceInfo" class="small clean-muted mt-1">Chưa nhận diện thiết bị.</div>
                     </div>
 
-                    <div class="step-box mb-3" id="step2Box">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold" style="font-size: 13px;">BƯỚC 2 &middot; QR ĐỊNH DANH NGƯỜI MƯỢN</span>
-                            <span class="badge-clean" id="step2Status">Chờ quét</span>
+                    <div id="stepUserBox" class="step-box mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small fw-semibold">Bước 2: Quét QR Tài khoản (USR-...)</span>
+                            <span id="stepUserBadge" class="badge-clean">Chờ quét</span>
                         </div>
-                        <div class="mono-data fw-bold" style="font-size: 14px;" id="borrowUserCodeText">Chưa nhận diện tài khoản</div>
-                        <div class="clean-muted" style="font-size: 12.5px;" id="borrowUserInfo">Quét mã QR hiển thị trên điện thoại SV/GV.</div>
+                        <div id="stepUserInfo" class="small clean-muted mt-1">Chưa nhận diện người mượn.</div>
                     </div>
 
-                    <div class="d-flex gap-2">
-                        <button type="submit" id="confirmBorrowBtn" class="btn btn-primary-clean flex-grow-1 py-2" disabled>
-                            Xác nhận cấp phát (BR-01)
+                    <form th:action="@{/storekeeper/borrow}" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="deviceId" id="borrowDeviceId">
+                        <input type="hidden" name="userCode" id="borrowUserCode">
+                        <button type="submit" id="confirmBorrowBtn" class="btn btn-primary-clean flex-grow-1" disabled>
+                            Xác nhận Cấp phát thiết bị
                         </button>
-                        <button type="button" id="resetScanBtn" class="btn btn-outline-clean px-3">Làm mới</button>
+                        <button type="button" id="resetScanBtn" class="btn btn-outline-clean">Làm mới</button>
+                    </form>
+                </div>
+
+                <!-- Luồng 2: Thu hồi thiết bị đang mượn -->
+                <div id="returnFlowBox" class="d-none border rounded p-3 bg-light mt-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-semibold text-primary">Phát hiện thiết bị đang cho mượn</span>
+                        <span id="returnTicketBadge" class="badge-clean badge-accent">#TK</span>
                     </div>
-                </form>
-            </section>
+                    <div id="returnSummary" class="small mb-3"></div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <form th:action="@{/storekeeper/return}" method="post" class="flex-grow-1">
+                            <input type="hidden" name="deviceId" id="returnDeviceId">
+                            <button type="submit" class="btn btn-primary-clean w-100">
+                                Thu hồi nguyên vẹn (Ready)
+                            </button>
+                        </form>
+                        <button type="button" id="openDamageModalBtn" class="btn btn-outline-danger">
+                            Ghi nhận hư hỏng
+                        </button>
+                        <button type="button" id="cancelReturnBtn" class="btn btn-outline-clean">Hủy</button>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <!-- Cột phải: Phiếu mượn đang mở trong ca & Thu hồi nhanh (UC05, UC06) -->
-        <div class="col-12 col-lg-7">
-            <section class="clean-card p-4 h-100">
-                <div class="section-header">
-                    <div>
-                        <h2 class="clean-title fs-6 mb-0">Phiếu mượn đang mở trong ca</h2>
-                        <div class="clean-muted" style="font-size: 12.5px;">Quét lại mã QR thiết bị hoặc bấm thao tác trực tiếp để thu hồi</div>
-                    </div>
-                    <span class="badge-clean badge-accent mono-data" id="openTicketsCountBadge"
-                          th:text="${#lists.size(openTickets)} + ' phiếu mở'">0 phiếu mở</span>
+        <!-- Cột phải: Danh sách phiếu mượn đang mở trong ca -->
+        <div class="col-lg-7">
+            <div class="clean-card p-3" id="openTicketsCard">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h6 clean-title mb-0">Danh sách phiếu mượn đang mở trong ca</h2>
+                    <span class="badge-clean" th:text="${#lists.size(openTickets) + ' phiếu'}"></span>
                 </div>
-
-                <!-- Khung thu hồi nhanh khi quét trúng thiết bị đang mượn -->
-                <div id="returnActionCard" class="p-3 rounded-3 mb-3 d-none" style="background-color: var(--accent-soft); border: 1px solid var(--accent-border);">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                        <span class="fw-bold" style="font-size: 14px;" id="retTitle">Thiết bị đang mượn</span>
-                        <span class="badge-clean badge-accent" id="retStatusBadge">Đang mượn</span>
-                    </div>
-                    <p class="clean-muted mb-3" style="font-size: 13.5px;" id="retDetails"></p>
-                    <p class="clean-muted mb-3 mono-data" style="font-size: 12px;" id="retTimes"></p>
-                    <div class="d-flex flex-wrap gap-2">
-                        <form th:action="@{/storekeeper/return}" method="post" class="m-0">
-                            <input type="hidden" name="deviceId" id="retDeviceId">
-                            <button type="submit" class="btn btn-primary-clean btn-sm px-3">Trả nguyên vẹn (UC05)</button>
-                        </form>
-                        <button type="button" class="btn btn-outline-danger btn-sm px-3" onclick="openDamageDialog(document.getElementById('retDeviceId').value)">
-                            Ghi nhận hư hỏng (UC06)
-                        </button>
-                    </div>
-                </div>
-
-                <div class="table-scroll" id="openTicketsTableWrapper">
+                <div class="table-scroll">
                     <table class="table table-hover align-middle">
                         <thead>
-                            <tr>
-                                <th scope="col" class="col-nowrap">Phiếu</th>
-                                <th scope="col">Người mượn</th>
-                                <th scope="col">Thiết bị &amp; Phòng</th>
-                                <th scope="col" class="col-nowrap">Mượn lúc / Hạn trả</th>
-                                <th scope="col" class="col-nowrap">Trạng thái</th>
-                                <th scope="col" class="text-end col-nowrap">Thu hồi</th>
-                            </tr>
+                        <tr>
+                            <th>Phiếu</th>
+                            <th>Thiết bị</th>
+                            <th>Người mượn</th>
+                            <th>Hạn chốt ca</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Thao tác nhanh</th>
+                        </tr>
                         </thead>
                         <tbody>
-                            <tr th:if="${#lists.isEmpty(openTickets)}">
-                                <td colspan="6" class="text-center clean-muted py-4">Hiện không có phiếu mượn nào đang mở.</td>
-                            </tr>
-                            <tr th:each="t : ${openTickets}">
-                                <td class="col-nowrap mono-data fw-semibold" th:text="'#' + ${t.ticketId}">#1</td>
-                                <td>
-                                    <div class="fw-semibold" th:text="${t.borrower.fullName}">Sinh viên</div>
-                                    <div class="clean-muted mono-data" style="font-size: 12px;" th:text="${t.borrower.userCode}">4651050032</div>
-                                </td>
-                                <td>
-                                    <div class="fw-semibold" th:text="${t.device.deviceName}">Micro</div>
-                                    <div class="clean-muted" style="font-size: 12px;">
-                                        <code th:text="${t.device.deviceId}">DEV-MIC-01</code> &middot; <span th:text="${t.room.roomName}">A2-301</span>
-                                    </div>
-                                </td>
-                                <td class="col-nowrap">
-                                    <time class="mono-data d-block" th:text="${#temporals.format(t.borrowTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 08:00:00</time>
-                                    <span class="clean-muted">Hạn trả: </span>
-                                    <time class="mono-data" th:text="${#temporals.format(t.deadlineTime, 'dd/MM/yyyy HH:mm:ss')}">12/05/2026 11:50:00</time>
-                                    <span th:if="${overdueMinutesByTicket.containsKey(t.ticketId)}"
-                                          class="badge-clean badge-danger d-block mt-1"
-                                          th:text="'QUÁ HẠN · ' + ${overdueMinutesByTicket[t.ticketId]} + ' phút'">QUÁ HẠN</span>
-                                </td>
-                                <td class="col-nowrap">
-                                    <span class="badge-clean"
-                                          th:classappend="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId)} ? ' badge-danger' : ' badge-accent'"
-                                          th:text="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId) ? 'Quá hạn' : 'Đang mượn'}">Đang mượn</span>
-                                </td>
-                                <td class="text-end col-nowrap">
-                                    <div class="d-inline-flex gap-1">
-                                        <form th:action="@{/storekeeper/return}" method="post" class="m-0">
-                                            <input type="hidden" name="deviceId" th:value="${t.device.deviceId}">
-                                            <button type="submit" class="btn btn-sm btn-outline-clean">Trả tốt</button>
-                                        </form>
-                                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                                th:attr="data-id=${t.device.deviceId}"
-                                                onclick="openDamageDialog(this.dataset.id)">
-                                            Hư hỏng
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
+                        <tr th:if="${#lists.isEmpty(openTickets)}">
+                            <td colspan="6" class="text-center clean-muted py-4">Hiện không có thiết bị nào đang cho mượn.</td>
+                        </tr>
+                        <tr th:each="t : ${openTickets}">
+                            <td class="mono-data small" th:text="${'#TK-' + t.ticketId}"></td>
+                            <td>
+                                <div class="fw-medium" th:text="${t.device.deviceName}"></div>
+                                <div class="small clean-muted mono-data"
+                                     th:text="${t.device.deviceId + ' | ' + t.room.roomName}"></div>
+                            </td>
+                            <td>
+                                <div th:text="${t.borrower.fullName}"></div>
+                                <div class="small clean-muted mono-data" th:text="${t.borrower.userCode}"></div>
+                            </td>
+                            <td class="mono-data small"
+                                th:text="${#temporals.format(t.deadlineTime, 'HH:mm dd/MM')}"></td>
+                            <td>
+                                <span th:if="${t.status == 'Borrowing' and !overdueMinutesByTicket.containsKey(t.ticketId)}"
+                                      class="badge-clean badge-accent">Đang mượn</span>
+                                <span th:if="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId)}"
+                                      class="badge-clean badge-danger"
+                                      th:text="${'Quá hạn ' + (overdueMinutesByTicket[t.ticketId] ?: 1) + ' phút'}">Quá hạn</span>
+                            </td>
+                            <td class="text-end col-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    <form th:action="@{/storekeeper/return}" method="post" class="d-inline">
+                                        <input type="hidden" name="deviceId" th:value="${t.device.deviceId}">
+                                        <button type="submit" class="btn btn-outline-clean btn-sm">Thu hồi</button>
+                                    </form>
+                                    <button type="button" class="btn btn-outline-danger btn-sm quick-damage-btn"
+                                            th:data-device-id="${t.device.deviceId}"
+                                            th:data-device-name="${t.device.deviceName}">
+                                        Báo hỏng
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
                         </tbody>
                     </table>
                 </div>
-            </section>
+            </div>
         </div>
     </div>
 </main>
 
-<!-- Hộp thoại <dialog closedby="any"> chuẩn HTML 2026 ghi nhận hư hỏng (UC06, BR-06) -->
-<dialog id="damageReturnDialog" closedby="any" class="native-dialog">
-    <form th:action="@{/storekeeper/return-damaged}" method="post" enctype="multipart/form-data" class="m-0">
+<!-- Hộp thoại native ghi nhận hư hỏng lúc thu hồi (UC06, BR-06) -->
+<dialog id="damageReturnModal" class="native-dialog" aria-labelledby="damageReturnModalTitle">
+    <form th:action="@{/storekeeper/return-damaged}" method="post" enctype="multipart/form-data">
         <div class="native-dialog-header">
-            <h2 class="clean-title fs-6 mb-0">Ghi nhận hư hỏng thiết bị khi thu hồi (UC06)</h2>
-            <button type="button" class="btn-close" onclick="closeDamageDialog()" aria-label="Đóng"></button>
+            <h3 id="damageReturnModalTitle" class="h6 clean-title mb-0">Ghi nhận hư hỏng khi thu hồi (UC06)</h3>
+            <button type="button" class="btn-close" data-close-dialog="damageReturnModal" aria-label="Đóng"></button>
         </div>
         <div class="native-dialog-body">
-            <p class="clean-muted mb-3" style="font-size: 13.5px;">
-                Thiết bị <strong id="damageDeviceLabel"></strong> sẽ chuyển sang trạng thái <strong>Chờ kiểm tra</strong>, phiếu mượn chuyển sang <strong>Chờ kiểm tra thiết bị</strong> và gửi cảnh báo cho Kỹ thuật viên.
-            </p>
-            <input type="hidden" name="deviceId" id="damageDeviceIdInput">
+            <input type="hidden" name="deviceId" id="damageDeviceId">
+            <div class="small mb-2">Thiết bị thu hồi: <strong id="damageDeviceLabel"></strong></div>
             <div class="mb-3">
-                <label class="form-label fw-semibold" style="font-size: 13.5px;">Mô tả tình trạng lỗi (tối thiểu 10 ký tự)</label>
-                <textarea name="description" class="form-control" rows="3" minlength="10" placeholder="Ghi rõ hư hỏng vật lý hoặc thiếu phụ kiện đi kèm..." required></textarea>
+                <label for="damageDescription" class="form-label small fw-medium">
+                    Mô tả chi tiết tình trạng hư hỏng (tối thiểu 10 ký tự)
+                </label>
+                <textarea name="description" id="damageDescription" class="form-control" rows="3"
+                          minlength="10" required placeholder="Ghi rõ bộ phận bị hỏng, rơi vỡ, mất kết nối..."></textarea>
             </div>
-            <div class="mb-0">
-                <label class="form-label fw-semibold" style="font-size: 13.5px;">Ảnh chụp minh chứng trực tiếp từ camera (BR-06)</label>
-                <input type="file" id="damagePhotoInput" name="photo" class="d-none" accept="image/*" capture="environment">
-                <div class="p-3 rounded-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
-                    <div class="d-flex flex-wrap gap-2 mb-2">
-                        <button type="button" id="startDamageCamBtn" class="btn btn-sm btn-outline-clean px-3">Mở camera</button>
-                        <button type="button" id="captureDamageCamBtn" class="btn btn-sm btn-primary-clean px-3 d-none">Chụp ảnh</button>
-                        <button type="button" id="retakeDamageCamBtn" class="btn btn-sm btn-outline-clean px-3 d-none">Chụp lại</button>
-                    </div>
-                    <video id="damageCamVideo" class="w-100 rounded-2 d-none" style="max-height: 220px; background: #000;" autoplay playsinline muted></video>
-                    <img id="damageCamPreview" class="w-100 rounded-2 d-none" style="max-height: 220px; object-fit: contain;" alt="Ảnh đã chụp">
-                    <output id="damageCamStatus" class="d-block clean-muted mt-1" style="font-size: 12.5px;">
-                        Bắt buộc chụp trực tiếp từ camera sau (không chọn ảnh từ thư viện).
-                    </output>
+            <div>
+                <label class="form-label small fw-medium d-block">Ảnh minh chứng tình trạng thiết bị (chụp trực tiếp bằng camera sau)</label>
+                <input type="file" name="photo" id="damagePhotoInput" accept="image/*" capture="environment" class="d-none" required>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="openDamageCamBtn" class="btn btn-outline-clean btn-sm">
+                        Mở camera chụp ảnh
+                    </button>
+                    <span id="damagePhotoStatus" class="small clean-muted align-self-center">Chưa có ảnh chụp minh chứng.</span>
                 </div>
+                <div id="damageCamBox" class="d-none border rounded p-2 bg-light mt-2">
+                    <video id="damageVideo" autoplay playsinline class="w-100 rounded" style="max-height: 220px; object-fit: cover;"></video>
+                    <div class="d-flex gap-2 mt-2">
+                        <button type="button" id="captureDamageBtn" class="btn btn-primary-clean btn-sm">Chụp ảnh</button>
+                        <button type="button" id="closeDamageCamBtn" class="btn btn-outline-clean btn-sm">Tắt camera</button>
+                    </div>
+                </div>
+                <canvas id="damageCanvas" class="d-none"></canvas>
+                <img id="damagePreview" alt="Ảnh minh chứng thiết bị hư hỏng" class="d-none img-fluid rounded border mt-2" style="max-height: 180px;">
             </div>
         </div>
         <div class="native-dialog-footer">
-            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="closeDamageDialog()">Hủy</button>
-            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold">Xác nhận ghi nhận hư hỏng</button>
+            <button type="button" class="btn btn-outline-clean btn-sm" data-close-dialog="damageReturnModal">Hủy</button>
+            <button type="submit" class="btn btn-danger btn-sm">Xác nhận hư hỏng &amp; Báo KTV</button>
         </div>
     </form>
 </dialog>
 
-<div th:replace="~{fragments/layout :: scripts}"></div>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script th:inline="javascript">
-    let hasActiveShift = /*[[${activeShift != null}]]*/ false;
-</script>
 <script>
-    const toggleBtn = document.getElementById('toggleCounterScanBtn');
-    const wrapper = document.getElementById('counterQrWrapper');
-    const feedback = document.getElementById('scanFeedbackAlert');
-    const returnCard = document.getElementById('returnActionCard');
-    const confirmBtn = document.getElementById('confirmBorrowBtn');
-    let scanner = null;
-    let scanning = false;
-    let userEligible = false;
+    let counterScanner = null;
+    let counterCamRunning = false;
+    let selectedDevice = null;
+    let selectedUser = null;
+    let lastCounterScanCode = '';
+    let lastCounterScanAt = 0;
 
-    function showFeedback(msg, type) {
-        feedback.className = 'alert py-2 px-3 mb-3 alert-' + type;
-        feedback.textContent = msg;
+    const feedbackEl = document.getElementById('scanFeedback');
+    const confirmBorrowBtn = document.getElementById('confirmBorrowBtn');
+    const damageModalEl = document.getElementById('damageReturnModal');
+
+    function normalizeScannedCode(raw) {
+        let code = (raw || '').trim();
+        if (code.includes('/')) {
+            code = code.substring(code.lastIndexOf('/') + 1);
+        }
+        const qIdx = code.indexOf('?');
+        if (qIdx > 0) code = code.substring(0, qIdx);
+        return code.trim();
     }
 
-    function updateConfirmState() {
-        const hasDevice = document.getElementById('borrowDeviceId').value.trim() !== '';
-        const hasUser = document.getElementById('borrowUserCode').value.trim() !== '';
-        confirmBtn.disabled = !(hasActiveShift && hasDevice && hasUser && userEligible);
+    document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const dlg = document.getElementById(btn.dataset.closeDialog);
+            if (dlg && dlg.open) dlg.close();
+        });
+    });
+
+    function setFeedback(text, type = 'light') {
+        feedbackEl.className = `alert alert-${type} border py-2 small mb-3`;
+        feedbackEl.textContent = text;
     }
 
-    async function handleScannedCode(rawCode) {
-        const code = (rawCode || '').trim();
+    function updateBorrowButtonState() {
+        confirmBorrowBtn.disabled = !(selectedDevice && selectedUser && selectedUser.eligible);
+    }
+
+    function resetCounterFlow() {
+        selectedDevice = null;
+        selectedUser = null;
+        document.getElementById('borrowDeviceId').value = '';
+        document.getElementById('borrowUserCode').value = '';
+        document.getElementById('stepDeviceBox').classList.remove('is-ready');
+        document.getElementById('stepUserBox').classList.remove('is-ready');
+        document.getElementById('stepDeviceBadge').textContent = 'Chờ quét';
+        document.getElementById('stepDeviceBadge').className = 'badge-clean';
+        document.getElementById('stepDeviceInfo').textContent = 'Chưa nhận diện thiết bị.';
+        document.getElementById('stepUserBadge').textContent = 'Chờ quét';
+        document.getElementById('stepUserBadge').className = 'badge-clean';
+        document.getElementById('stepUserInfo').textContent = 'Chưa nhận diện người mượn.';
+        document.getElementById('borrowFlowBox').classList.remove('d-none');
+        document.getElementById('returnFlowBox').classList.add('d-none');
+        updateBorrowButtonState();
+    }
+
+    async function handleScannedCode(rawCode, fromCamera = false) {
+        const code = normalizeScannedCode(rawCode);
         if (!code) return;
 
-        const looksLikeUser = code.toUpperCase().startsWith('USR-')
-            || (document.getElementById('borrowDeviceId').value.trim() !== '' && !code.toUpperCase().startsWith('DEV-'));
+        if (fromCamera) {
+            const now = Date.now();
+            if (code.toUpperCase() === lastCounterScanCode && now - lastCounterScanAt < 2000) {
+                return;
+            }
+            lastCounterScanCode = code.toUpperCase();
+            lastCounterScanAt = now;
+        }
 
-        if (looksLikeUser) {
-            await scanUserCode(code);
+        if (code.toUpperCase().startsWith('USR-')) {
+            const resp = await fetch('/storekeeper/api/scan-user?code=' + encodeURIComponent(code));
+            const data = await resp.json();
+            if (!resp.ok) {
+                setFeedback(data.error || 'Không nhận diện được tài khoản.', 'danger');
+                return;
+            }
+            selectedUser = data;
+            document.getElementById('borrowUserCode').value = data.userCode;
+            const userBox = document.getElementById('stepUserBox');
+            const userBadge = document.getElementById('stepUserBadge');
+            document.getElementById('stepUserInfo').textContent =
+                `${data.fullName} (${data.userCode}) — ${data.message}`;
+            if (data.eligible) {
+                userBox.classList.add('is-ready');
+                userBadge.textContent = 'Hợp lệ';
+                userBadge.className = 'badge-clean badge-success';
+                setFeedback(`Đã quét tài khoản ${data.fullName} (${data.userCode}).`, 'success');
+            } else {
+                userBox.classList.remove('is-ready');
+                userBadge.textContent = 'Không đủ ĐK';
+                userBadge.className = 'badge-clean badge-danger';
+                setFeedback(data.message, 'danger');
+            }
+            updateBorrowButtonState();
             return;
         }
-        await scanDeviceCode(code);
-    }
 
-    async function scanDeviceCode(code) {
         const resp = await fetch('/storekeeper/api/scan-device?code=' + encodeURIComponent(code));
         const data = await resp.json();
         if (!resp.ok) {
-            const userResp = await fetch('/storekeeper/api/scan-user?code=' + encodeURIComponent(code));
-            if (userResp.ok) {
-                const u = await userResp.json();
-                applyUserScan(u);
-                return;
-            }
-            showFeedback(data.error || 'Không nhận diện được mã QR hợp lệ.', 'danger');
+            setFeedback(data.error || 'Không nhận diện được thiết bị.', 'danger');
             return;
         }
 
         if (data.mode === 'BORROW') {
-            returnCard.classList.add('d-none');
+            document.getElementById('borrowFlowBox').classList.remove('d-none');
+            document.getElementById('returnFlowBox').classList.add('d-none');
+            selectedDevice = data;
             document.getElementById('borrowDeviceId').value = data.deviceId;
-            document.getElementById('borrowDeviceCodeText').textContent = data.deviceId + ' — ' + data.deviceName;
-            document.getElementById('borrowDeviceInfo').textContent = 'Phòng ' + data.roomName + ' · Trạng thái: Sẵn sàng';
-            document.getElementById('step1Box').classList.add('is-ready');
-            const s1 = document.getElementById('step1Status');
-            s1.className = 'badge-clean badge-success';
-            s1.textContent = 'Đã quét';
-            showFeedback('Đã nhận Bước 1 (Thiết bị ' + data.deviceId + '). Mời quét mã QR tài khoản người mượn.', 'info');
-            updateConfirmState();
+            document.getElementById('stepDeviceBox').classList.add('is-ready');
+            document.getElementById('stepDeviceBadge').textContent = 'Ready';
+            document.getElementById('stepDeviceBadge').className = 'badge-clean badge-success';
+            document.getElementById('stepDeviceInfo').textContent =
+                `${data.deviceId} - ${data.deviceName} (Phòng ${data.roomName})`;
+            setFeedback(`Đã chọn thiết bị ${data.deviceId}. Tiếp tục quét QR tài khoản người mượn.`, 'info');
+            updateBorrowButtonState();
         } else if (data.mode === 'RETURN') {
-            document.getElementById('retTitle').textContent = data.deviceName + ' (' + data.deviceId + ') — Phòng ' + data.roomName;
-            const ticketStatusLabels = {
-                borrowing: 'Đang mượn',
-                overdue: 'Quá hạn',
-                completed: 'Đã trả',
-                inspectionrequired: 'Chờ kiểm tra thiết bị'
-            };
-            document.getElementById('retStatusBadge').textContent =
-                ticketStatusLabels[String(data.ticketStatus || '').toLowerCase()] || data.ticketStatus || '';
-            document.getElementById('retDetails').textContent = 'Người mượn: ' + data.borrowerName + ' (' + data.borrowerCode + ')';
-            document.getElementById('retTimes').textContent =
-                'Mượn lúc: ' + formatTicketTime(data.borrowTime) + ' · Hạn trả: ' + formatTicketTime(data.deadlineTime);
-            document.getElementById('retDeviceId').value = data.deviceId;
-            returnCard.classList.remove('d-none');
-            showFeedback('Thiết bị đang được mượn — đã mở phiếu #' + data.ticketId + ' để xác nhận thu hồi.', 'warning');
+            document.getElementById('borrowFlowBox').classList.add('d-none');
+            document.getElementById('returnFlowBox').classList.remove('d-none');
+            document.getElementById('returnDeviceId').value = data.deviceId;
+            document.getElementById('damageDeviceId').value = data.deviceId;
+            document.getElementById('damageDeviceLabel').textContent = `${data.deviceId} - ${data.deviceName}`;
+            document.getElementById('returnTicketBadge').textContent = `#TK-${data.ticketId}`;
+            document.getElementById('returnSummary').innerHTML =
+                `<strong>${data.deviceId} - ${data.deviceName}</strong><br>` +
+                `Người mượn: ${data.borrowerName} (${data.borrowerCode})<br>` +
+                `Trạng thái phiếu: <strong>${data.ticketStatus}</strong>`;
+            setFeedback(`Thiết bị ${data.deviceId} đang mượn — sẵn sàng thu hồi hoặc ghi nhận hư hỏng.`, 'warning');
         }
     }
 
-    async function scanUserCode(code) {
-        const resp = await fetch('/storekeeper/api/scan-user?code=' + encodeURIComponent(code));
-        const data = await resp.json();
-        if (!resp.ok) {
-            showFeedback(data.error || 'Không tìm thấy tài khoản từ mã QR đã quét.', 'danger');
-            return;
-        }
-        applyUserScan(data);
-    }
-
-    function applyUserScan(u) {
-        userEligible = Boolean(u.eligible);
-        document.getElementById('borrowUserCode').value = u.userCode;
-        document.getElementById('borrowUserCodeText').textContent = u.userCode + ' — ' + u.fullName;
-        document.getElementById('borrowUserInfo').textContent =
-            u.userType + ' · Vi phạm: ' + u.penaltyCount + '/3 · ' + u.message;
-
-        const step2Box = document.getElementById('step2Box');
-        const s2 = document.getElementById('step2Status');
-        if (userEligible) {
-            step2Box.classList.add('is-ready');
-            s2.className = 'badge-clean badge-success';
-            s2.textContent = 'Hợp lệ';
-        } else {
-            step2Box.classList.remove('is-ready');
-            s2.className = 'badge-clean badge-danger';
-            s2.textContent = 'Không đủ ĐK';
-        }
-
-        showFeedback(userEligible ? 'Tài khoản ' + u.userCode + ' đủ điều kiện mượn.' : u.message,
-            userEligible ? 'success' : 'danger');
-        updateConfirmState();
-    }
-
-    function formatTicketTime(value) {
-        if (Array.isArray(value)) {
-            const [year, month, day, hour, minute, second = 0] = value;
-            return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
-        }
-        const parts = String(value || '').split('T');
-        if (parts.length !== 2) return String(value || '');
-        const [year, month, day] = parts[0].split('-');
-        return `${day}/${month}/${year} ${parts[1].slice(0, 8)}`;
-    }
-
-    document.getElementById('resetScanBtn').addEventListener('click', () => {
-        userEligible = false;
-        document.getElementById('borrowDeviceId').value = '';
-        document.getElementById('borrowUserCode').value = '';
-        document.getElementById('borrowDeviceCodeText').textContent = 'Chưa nhận diện thiết bị';
-        document.getElementById('borrowDeviceInfo').textContent = 'Quét tem QR trên thiết bị đang ở trạng thái sẵn sàng.';
-        document.getElementById('borrowUserCodeText').textContent = 'Chưa nhận diện tài khoản';
-        document.getElementById('borrowUserInfo').textContent = 'Quét mã QR hiển thị trên điện thoại SV/GV.';
-        document.getElementById('step1Box').classList.remove('is-ready');
-        document.getElementById('step2Box').classList.remove('is-ready');
-        document.getElementById('step1Status').className = 'badge-clean';
-        document.getElementById('step1Status').textContent = 'Chờ quét';
-        document.getElementById('step2Status').className = 'badge-clean';
-        document.getElementById('step2Status').textContent = 'Chờ quét';
-        feedback.className = 'd-none';
-        returnCard.classList.add('d-none');
-        updateConfirmState();
+    document.getElementById('submitCounterManualBtn').addEventListener('click', () => {
+        const input = document.getElementById('counterManualCode');
+        handleScannedCode(input.value, false);
+        input.value = '';
+        input.focus();
     });
 
-    toggleBtn.addEventListener('click', async () => {
-        if (scanning && scanner) {
-            try { await scanner.stop(); } catch (e) {}
-            scanning = false;
-            wrapper.classList.add('d-none');
-            toggleBtn.textContent = 'Mở camera quét QR';
+    document.getElementById('counterManualCode').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('submitCounterManualBtn').click();
+        }
+    });
+
+    document.getElementById('toggleCounterScanBtn').addEventListener('click', async () => {
+        const box = document.getElementById('counterScanBox');
+        const btn = document.getElementById('toggleCounterScanBtn');
+        if (counterCamRunning && counterScanner) {
+            await counterScanner.stop();
+            counterCamRunning = false;
+            box.classList.add('d-none');
+            btn.textContent = 'Bật Camera QR';
             return;
         }
-        wrapper.classList.remove('d-none');
-        toggleBtn.textContent = 'Tắt camera';
-        if (!scanner) {
-            scanner = new Html5Qrcode('counter-qr-reader');
-        }
+        box.classList.remove('d-none');
+        btn.textContent = 'Tắt Camera QR';
+        counterScanner = new Html5Qrcode('counterQrReader');
         try {
-            await scanner.start(
+            await counterScanner.start(
                 { facingMode: 'environment' },
                 { fps: 10, qrbox: { width: 220, height: 220 } },
-                async (decodedText) => {
-                    await handleScannedCode(decodedText);
-                }
+                (decodedText) => handleScannedCode(decodedText, true),
+                () => {}
             );
-            scanning = true;
+            counterCamRunning = true;
         } catch (err) {
-            showFeedback('Không thể khởi động camera. Vui lòng kiểm tra quyền truy cập camera hoặc HTTPS.', 'warning');
+            box.classList.add('d-none');
+            btn.textContent = 'Bật Camera QR';
+            setFeedback('Không thể mở camera trên thiết bị này. Vui lòng dùng đầu đọc QR USB hoặc nhập mã thủ công.', 'warning');
         }
     });
 
-    const damageDialog = document.getElementById('damageReturnDialog');
-    let damageStream = null;
-    const damageVideo = document.getElementById('damageCamVideo');
-    const damagePreview = document.getElementById('damageCamPreview');
-    const damageStatus = document.getElementById('damageCamStatus');
-    const damageFileInput = document.getElementById('damagePhotoInput');
-    const startDamageCamBtn = document.getElementById('startDamageCamBtn');
-    const captureDamageCamBtn = document.getElementById('captureDamageCamBtn');
-    const retakeDamageCamBtn = document.getElementById('retakeDamageCamBtn');
+    document.getElementById('resetScanBtn').addEventListener('click', () => {
+        resetCounterFlow();
+        setFeedback('Đã làm mới phiên quét QR.', 'light');
+    });
 
-    async function openRearCamera() {
-        try {
-            return await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { exact: 'environment' } },
-                audio: false
+    document.getElementById('cancelReturnBtn').addEventListener('click', () => {
+        resetCounterFlow();
+        setFeedback('Đã hủy thao tác thu hồi.', 'light');
+    });
+
+    document.getElementById('openDamageModalBtn').addEventListener('click', () => {
+        resetDamageCameraState();
+        damageModalEl.showModal();
+    });
+
+    function bindQuickDamageButtons() {
+        document.querySelectorAll('.quick-damage-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('damageDeviceId').value = btn.dataset.deviceId;
+                document.getElementById('damageDeviceLabel').textContent =
+                    `${btn.dataset.deviceId} - ${btn.dataset.deviceName}`;
+                resetDamageCameraState();
+                damageModalEl.showModal();
             });
-        } catch (error) {
-            if (error.name !== 'OverconstrainedError' && error.name !== 'NotFoundError') throw error;
-            return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-        }
+        });
     }
+    bindQuickDamageButtons();
 
-    function stopDamageCam() {
+    // Camera chụp trực tiếp minh chứng hư hỏng lúc thu hồi (UC06)
+    let damageStream = null;
+    const damageVideo = document.getElementById('damageVideo');
+    const damageCanvas = document.getElementById('damageCanvas');
+    const damagePreview = document.getElementById('damagePreview');
+    const damagePhotoInput = document.getElementById('damagePhotoInput');
+    const damageCamBox = document.getElementById('damageCamBox');
+    const damagePhotoStatus = document.getElementById('damagePhotoStatus');
+
+    function stopDamageCamera() {
         if (damageStream) {
             damageStream.getTracks().forEach(t => t.stop());
             damageStream = null;
         }
-        damageVideo.classList.add('d-none');
+        damageCamBox.classList.add('d-none');
     }
 
-    function openDamageDialog(deviceId) {
-        if (!deviceId) return;
-        document.getElementById('damageDeviceLabel').textContent = deviceId;
-        document.getElementById('damageDeviceIdInput').value = deviceId;
-        damageDialog.showModal();
+    function resetDamageCameraState() {
+        stopDamageCamera();
+        damagePhotoInput.value = '';
+        damagePreview.classList.add('d-none');
+        damagePhotoStatus.textContent = 'Chưa có ảnh chụp minh chứng.';
     }
 
-    function closeDamageDialog() {
-        stopDamageCam();
-        damageDialog.close();
-    }
+    damageModalEl.addEventListener('close', stopDamageCamera);
 
-    damageDialog.addEventListener('close', stopDamageCam);
-
-    async function startDamageCam() {
-        try {
-            damageStream = await openRearCamera();
-            damageVideo.srcObject = damageStream;
-            damageVideo.classList.remove('d-none');
-            damagePreview.classList.add('d-none');
-            captureDamageCamBtn.classList.remove('d-none');
-            retakeDamageCamBtn.classList.add('d-none');
-            damageStatus.textContent = 'Camera đang bật. Bấm "Chụp ảnh" để lấy ảnh minh chứng.';
-        } catch (err) {
-            damageStatus.textContent = 'Không thể truy cập camera (cần HTTPS và cấp quyền camera).';
+    document.getElementById('openDamageCamBtn').addEventListener('click', async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            damagePhotoInput.click();
+            return;
         }
-    }
+        try {
+            damageStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            damageVideo.srcObject = damageStream;
+            damageCamBox.classList.remove('d-none');
+        } catch (err) {
+            damagePhotoInput.click();
+        }
+    });
 
-    startDamageCamBtn.addEventListener('click', startDamageCam);
-    retakeDamageCamBtn.addEventListener('click', startDamageCam);
+    document.getElementById('closeDamageCamBtn').addEventListener('click', stopDamageCamera);
 
-    captureDamageCamBtn.addEventListener('click', () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = damageVideo.videoWidth || 1280;
-        canvas.height = damageVideo.videoHeight || 720;
-        canvas.getContext('2d').drawImage(damageVideo, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => {
+    document.getElementById('captureDamageBtn').addEventListener('click', () => {
+        if (!damageVideo.videoWidth) return;
+        damageCanvas.width = damageVideo.videoWidth;
+        damageCanvas.height = damageVideo.videoHeight;
+        damageCanvas.getContext('2d').drawImage(damageVideo, 0, 0);
+        damageCanvas.toBlob(blob => {
             if (!blob) return;
-            const file = new File([blob], 'camera-damage.jpg', { type: 'image/jpeg' });
+            const file = new File([blob], 'damaged-' + Date.now() + '.jpg', { type: 'image/jpeg' });
             const dt = new DataTransfer();
             dt.items.add(file);
-            damageFileInput.files = dt.files;
-
+            damagePhotoInput.files = dt.files;
             damagePreview.src = URL.createObjectURL(blob);
             damagePreview.classList.remove('d-none');
-            captureDamageCamBtn.classList.add('d-none');
-            retakeDamageCamBtn.classList.remove('d-none');
-            stopDamageCam();
-            damageStatus.textContent = 'Đã chụp ảnh minh chứng từ camera.';
-        }, 'image/jpeg', 0.9);
+            damagePhotoStatus.textContent = 'Đã chụp ảnh minh chứng trực tiếp.';
+            stopDamageCamera();
+        }, 'image/jpeg', 0.88);
     });
 
-    damageFileInput.closest('form').addEventListener('submit', (e) => {
-        if (!damageFileInput.files || damageFileInput.files.length === 0) {
-            e.preventDefault();
-            damageStatus.textContent = 'Vui lòng mở camera và chụp ảnh minh chứng trước khi xác nhận.';
+    damagePhotoInput.addEventListener('change', () => {
+        if (damagePhotoInput.files && damagePhotoInput.files[0]) {
+            damagePreview.src = URL.createObjectURL(damagePhotoInput.files[0]);
+            damagePreview.classList.remove('d-none');
+            damagePhotoStatus.textContent = 'Đã chụp ảnh minh chứng trực tiếp.';
         }
     });
 
-    async function refreshStorekeeperDashboardSilently() {
+    async function refreshStorekeeperPanelSilently() {
+        if (document.querySelector('dialog[open]')) {
+            return;
+        }
         try {
-            const resp = await fetch(window.location.href, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                cache: 'no-store'
-            });
+            const resp = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!resp.ok) return;
-            const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
-
-            ['.page-header', '#storekeeperMetricsGrid', '#openTicketsTableWrapper'].forEach((selector) => {
-                const currentEl = document.querySelector(selector);
-                const nextEl = doc.querySelector(selector);
-                if (currentEl && nextEl) {
-                    currentEl.innerHTML = nextEl.innerHTML;
-                }
-            });
-
-            const currentBadge = document.getElementById('openTicketsCountBadge');
-            const nextBadge = doc.getElementById('openTicketsCountBadge');
-            if (currentBadge && nextBadge) {
-                currentBadge.textContent = nextBadge.textContent;
+            const html = await resp.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const currentStats = document.getElementById('storekeeperStats');
+            const nextStats = doc.getElementById('storekeeperStats');
+            if (currentStats && nextStats) {
+                currentStats.innerHTML = nextStats.innerHTML;
             }
-
-            const shiftBadge = doc.querySelector('.page-header .badge-clean');
-            if (shiftBadge) {
-                hasActiveShift = shiftBadge.textContent.trim() !== 'Ngoài ca học';
-                updateConfirmState();
+            const currentTickets = document.getElementById('openTicketsCard');
+            const nextTickets = doc.getElementById('openTicketsCard');
+            if (currentTickets && nextTickets) {
+                currentTickets.innerHTML = nextTickets.innerHTML;
+                bindQuickDamageButtons();
             }
-        } catch (_) {
-            // Bỏ qua nếu mạng chập chờn, lần sự kiện sau sẽ tự đồng bộ lại
+        } catch (e) {
+            // Bỏ qua lỗi mạng tạm thời khi làm mới nền
         }
     }
 
     const sse = new EventSource('/sse/events');
-    ['borrow-update', 'incident-update', 'device-update'].forEach((evt) => {
-        sse.addEventListener(evt, refreshStorekeeperDashboardSilently);
-    });
-    sse.addEventListener('connected', () => {
-        const badge = document.getElementById('sseStatusBadge');
-        if (badge) badge.textContent = 'Đồng bộ SSE';
-    });
-    sse.onerror = () => {
-        const badge = document.getElementById('sseStatusBadge');
-        if (badge) badge.textContent = 'Đang kết nối lại...';
-    };
+    sse.addEventListener('borrow-update', refreshStorekeeperPanelSilently);
+    sse.addEventListener('device-update', refreshStorekeeperPanelSilently);
 </script>
 </body>
 </html>
