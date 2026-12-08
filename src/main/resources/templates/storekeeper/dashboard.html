@@ -151,7 +151,7 @@
                             <th>Thiết bị</th>
                             <th>Người mượn</th>
                             <th>Hạn chốt ca</th>
-                            <th>Trạng thái</th>
+                            <th class="col-nowrap">Trạng thái</th>
                             <th class="text-end">Thao tác nhanh</th>
                         </tr>
                         </thead>
@@ -172,12 +172,12 @@
                             </td>
                             <td class="mono-data small"
                                 th:text="${#temporals.format(t.deadlineTime, 'HH:mm dd/MM')}"></td>
-                            <td>
+                            <td class="col-nowrap">
                                 <span th:if="${t.status == 'Borrowing' and !overdueMinutesByTicket.containsKey(t.ticketId)}"
-                                      class="badge-clean badge-accent">Đang mượn</span>
+                                    class="badge-clean badge-accent">Đang mượn</span>
                                 <span th:if="${t.status == 'Overdue' or overdueMinutesByTicket.containsKey(t.ticketId)}"
-                                      class="badge-clean badge-danger"
-                                      th:text="${'Quá hạn ' + (overdueMinutesByTicket[t.ticketId] ?: 1) + ' phút'}">Quá hạn</span>
+                                    class="badge-clean badge-danger"
+                                    th:text="${'Quá hạn ' + (overdueMinutesByTicket[t.ticketId] ?: 1) + ' phút'}">Quá hạn</span>
                             </td>
                             <td class="text-end col-nowrap">
                                 <div class="d-inline-flex gap-1">
@@ -568,5 +568,7 @@
     sse.addEventListener('borrow-update', refreshStorekeeperPanelSilently);
     sse.addEventListener('device-update', refreshStorekeeperPanelSilently);
 </script>
+    <div th:replace="~{fragments/layout :: scripts}"></div> <!-- kết nối layout.html-->
+</body>
 </body>
 </html>
