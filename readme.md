@@ -18,3 +18,5 @@ GOOGLE_CLIENT_SECRET=<client-secret>
 
 Chỉ tài khoản có email Google đã xác minh và trùng email trong bảng `Users` mới đăng nhập được.
 Ứng dụng không tự tạo tài khoản; vai trò và trạng thái khóa được lấy từ DB.
+
+
