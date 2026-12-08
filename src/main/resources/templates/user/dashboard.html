@@ -13,7 +13,7 @@
     <link th:href="@{/css/app.css}" rel="stylesheet">
 </head>
 <body>
-<nav th:replace="~{fragments/navbar :: navbar('dashboard')}"></nav>
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
 
 <main class="app-container">
     <header class="page-header">
@@ -273,6 +273,14 @@
         <div id="aiChatMessages" class="border rounded p-2 bg-light mb-2" style="height: 230px; overflow-y: auto; font-size: 0.85rem;">
             <div class="clean-muted">Xin chào! Bạn cần tìm phòng trống trong ca này hay kiểm tra thiết bị ở phòng nào?</div>
         </div>
+        <div class="d-flex flex-wrap gap-2 mb-2" aria-label="Câu hỏi gợi ý">
+            <button type="button" class="btn btn-sm btn-outline-clean" data-ai-prompt="Quy định 3-Strike hoạt động như thế nào? Trả thiết bị trễ hạn bị tính vi phạm ra sao và khi nào tài khoản bị khóa quyền mượn?">
+                Quy định 3-Strike
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-clean" data-ai-prompt="Hướng dẫn cách báo hỏng thiết bị cố định tại phòng học: cần mô tả lỗi và chụp ảnh như thế nào?">
+                Cách báo hỏng thiết bị
+            </button>
+        </div>
         <form id="aiChatForm" class="input-group input-group-sm">
             <input type="text" id="aiQuestionInput" class="form-control" placeholder="Nhập câu hỏi..." required>
             <button type="submit" id="aiSendBtn" class="btn btn-primary-clean">Gửi</button>
@@ -435,6 +443,12 @@
     const aiChatForm = document.getElementById('aiChatForm');
     const aiChatMessages = document.getElementById('aiChatMessages');
     const aiQuestionInput = document.getElementById('aiQuestionInput');
+    document.querySelectorAll('[data-ai-prompt]').forEach((button) => {
+        button.addEventListener('click', () => {
+            aiQuestionInput.value = button.dataset.aiPrompt;
+            aiChatForm.requestSubmit();
+        });
+    });
     const aiSendBtn = document.getElementById('aiSendBtn');
 
     function positionAiPopover() {

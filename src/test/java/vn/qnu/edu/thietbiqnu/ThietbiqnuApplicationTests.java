@@ -193,10 +193,10 @@ class ThietbiqnuApplicationTests {
 
         mockMvc.perform(get("/user/dashboard").with(user("TEST_SV_01").roles("USER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Mượn lúc")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Thời gian mượn")));
         mockMvc.perform(get("/storekeeper/dashboard").with(user("KHO01").roles("STOREKEEPER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Mượn lúc / Hạn trả")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Hạn chốt ca")));
         mockMvc.perform(get("/admin/reports").with(user("ADMIN01").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Lịch sử mượn - trả thiết bị")));

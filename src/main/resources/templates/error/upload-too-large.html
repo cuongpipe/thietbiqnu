@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tệp tải lên vượt quá dung lượng')}"></head>
+<body>
+<main class="app-container error-shell d-flex justify-content-center align-items-center" style="min-height: 90dvh;">
+    <section class="clean-card p-4 p-md-5 text-center w-100" style="max-width: 480px;">
+        <span class="badge-clean badge-warning mono-data mb-3">HTTP 413</span>
+        <h1 class="clean-title fs-4 mb-2">Tệp tải lên quá lớn</h1>
+        <p class="clean-muted mb-4" style="font-size: 14px;">
+            Vui lòng chọn ảnh hoặc tệp có dung lượng không vượt quá
+            <strong th:text="${maxUploadSize}">10 MB</strong>, sau đó thử lại.
+        </p>
+        <a th:href="${backUrl}" class="btn btn-primary-clean px-4 py-2">Quay lại</a>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

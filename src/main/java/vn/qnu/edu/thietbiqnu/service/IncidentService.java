@@ -41,8 +41,8 @@ import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 public class IncidentService {
 
     private static final List<String> OPEN_TICKET_STATUSES = List.of("Borrowing", "Overdue");
-    private static final Set<String> ALLOWED_IMAGE_EXTS = Set.of(".jpg", ".jpeg", ".png", ".webp");
-    private static final Set<String> ALLOWED_IMAGE_MIMES = Set.of("image/jpeg", "image/png", "image/webp");
+    private static final Set<String> ALLOWED_IMAGE_EXTS = Set.of(".jpg", ".jpeg", ".png", ".gif");
+    private static final Set<String> ALLOWED_IMAGE_MIMES = Set.of("image/jpeg", "image/png", "image/gif");
 
     private final IncidentTicketRepository incidentTicketRepository;
     private final DeviceRepository deviceRepository;
@@ -278,7 +278,7 @@ public class IncidentService {
 
         String contentType = photo.getContentType();
         if (contentType == null || !ALLOWED_IMAGE_MIMES.contains(contentType.toLowerCase(Locale.ROOT))) {
-            throw new IllegalArgumentException("Định dạng tệp không hợp lệ. Hệ thống chỉ chấp nhận ảnh JPG, PNG hoặc WebP.");
+            throw new IllegalArgumentException("Định dạng tệp không hợp lệ. Hệ thống chỉ chấp nhận ảnh JPG, PNG hoặc GIF.");
         }
 
         String originalName = photo.getOriginalFilename();
@@ -290,20 +290,13 @@ public class IncidentService {
             }
         }
         if (!ALLOWED_IMAGE_EXTS.contains(ext)) {
-            throw new IllegalArgumentException("Phần mở rộng tệp ảnh không được hỗ trợ (.jpg, .jpeg, .png, .webp).");
+            throw new IllegalArgumentException("Phần mở rộng tệp ảnh không được hỗ trợ (.jpg, .jpeg, .png, .gif).");
         }
 
         try {
             byte[] bytes = photo.getBytes();
-            boolean isValidImage;
-            if (".webp".equals(ext)) {
-                isValidImage = bytes.length >= 12
-                        && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
-                        && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
-            } else {
-                BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
-                isValidImage = (image != null && image.getWidth() > 0 && image.getHeight() > 0);
-            }
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            boolean isValidImage = image != null && image.getWidth() > 0 && image.getHeight() > 0;
 
             if (!isValidImage) {
                 throw new IllegalArgumentException("Tệp tải lên bị lỗi hoặc không phải dữ liệu hình ảnh hợp lệ.");

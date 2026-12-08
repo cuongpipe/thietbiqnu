@@ -15,7 +15,7 @@ INSERT INTO `Users` (`UserId`, `UserCode`, `FullName`, `Email`, `PasswordHash`, 
     (1, 'ADMIN01', 'Ban Quản Lý Hệ Thống', 'admin@qnu.edu.vn', '$2a$10$8UbkkVCzWXp2RJhtA/A05uplJgMo4kI12wQePeq9UIrMf/loDvLjW', NULL, 0, b'0', b'0', b'0', 1, NOW()),
     (2, 'KHO01', 'Cán Bộ Trực Kho', 'kho@qnu.edu.vn', '$2a$10$rcVEqtNBeYLVV2Wdv6ptoOGln.mgab8exDZMKLetW22jFishQw5Yu', NULL, 0, b'0', b'0', b'0', 2, NOW()),
     (3, 'KTV01', 'Nguyễn Văn Kỹ Thuật', 'ktv@qnu.edu.vn', '$2a$10$14A8hL1s4bo1TTceojKDL.rEHCczEY9fP9/8N99EVNECKunbSrkVS', NULL, 0, b'0', b'0', b'0', 3, NOW()),
-    (4, '4651050032', 'Long Quốc Cường', '4651050032@st.qnu.edu.vn', '$2a$10$K428T4SlVxJFQrZZFlbvIOTcKJiNSqgoGnpnhJHu3fsTKzFTHfvn.', 'Student', 0, b'0', b'0', b'0', 4, NOW()),
+    (4, '4651050032', 'Long Quốc Cường', 'cuong4651050032@st.qnu.edu.vn', '$2a$10$K428T4SlVxJFQrZZFlbvIOTcKJiNSqgoGnpnhJHu3fsTKzFTHfvn.', 'Student', 0, b'0', b'0', b'0', 4, NOW()),
     (5, 'QNU0123', 'TS. Đinh Thị Mỹ Cảnh', 'canhdinh@qnu.edu.vn', '$2a$10$3Ls/Q1eLV4I3mlzi3usWUe.mpjPVnhTlEMKkJwHEQBewcwzsPvKnS', 'Lecturer', 0, b'0', b'0', b'0', 4, NOW()),
     (6, '4651050099', 'Nguyễn Văn Tân (Đổi MK lần đầu)', '4651050099@st.qnu.edu.vn', '$2a$10$pD9okexngC3Bz13VRV88Ne3cD4dBv6NRhoLZKZinec6iHqgqyHFGG', 'Student', 0, b'0', b'0', b'1', 4, NOW()),
     (7, '4651050088', 'Trần Thị Khóa (Bị khóa Admin)', '4651050088@st.qnu.edu.vn', '$2a$10$yB/di8s/068oPPP0fULdU.cPdljhW0PRgJKSvsaVuTnHP8LgS0RZi', 'Student', 0, b'0', b'1', b'0', 4, NOW());

@@ -17,9 +17,15 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.Role;
@@ -39,6 +45,8 @@ public class UserService {
     private final RoleRepository roleRepository;
     private final AuditLogRepository auditLogRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SessionRegistry sessionRegistry;
+    private final SseService sseService;
 
     /**
      * Kết quả trả về sau khi import tệp danh sách Sinh viên / Giảng viên.
@@ -178,6 +186,15 @@ public class UserService {
 
         target.setAdminLocked(!target.isAdminLocked());
         userRepository.save(target);
+        if (target.isAdminLocked()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    expireActiveSessions(target);
+                    sseService.closeConnectionsForUser(target.getUserCode(), target.getEmail());
+                }
+            });
+        }
 
         User admin = userRepository.findByUserCode(adminCode).orElse(null);
         String action = target.isAdminLocked() ? "KHOA_HANH_CHINH" : "MO_KHOA_HANH_CHINH";
@@ -185,6 +202,36 @@ public class UserService {
                 ? "Tạm khóa hành chính tài khoản " + target.getUserCode()
                 : "Mở khóa hành chính tài khoản " + target.getUserCode();
         auditLogRepository.save(new AuditLog(admin, action, desc));
+    }
+
+    private void expireActiveSessions(User target) {
+        for (Object principal : sessionRegistry.getAllPrincipals()) {
+            if (!belongsToUser(principal, target)) {
+                continue;
+            }
+            for (SessionInformation session : sessionRegistry.getAllSessions(principal, false)) {
+                session.expireNow();
+            }
+        }
+    }
+
+    private boolean belongsToUser(Object principal, User target) {
+        if (principal instanceof UserDetails userDetails) {
+            return matchesAccount(userDetails.getUsername(), target);
+        }
+        if (principal instanceof OAuth2User oauth2User) {
+            Object userCode = oauth2User.getAttributes().get("userCode");
+            Object email = oauth2User.getAttributes().get("email");
+            return matchesAccount(userCode == null ? oauth2User.getName() : userCode.toString(), target)
+                    || (email != null && target.getEmail().equalsIgnoreCase(email.toString()));
+        }
+        return principal instanceof String username && matchesAccount(username, target);
+    }
+
+    private boolean matchesAccount(String username, User target) {
+        return username != null
+                && (target.getUserCode().equalsIgnoreCase(username)
+                        || target.getEmail().equalsIgnoreCase(username));
     }
 
     /**

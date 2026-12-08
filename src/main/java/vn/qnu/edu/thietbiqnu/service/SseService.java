@@ -1,6 +1,7 @@
 package vn.qnu.edu.thietbiqnu.service;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -14,23 +15,43 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class SseService {
 
-    private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
+    private final List<Connection> connections = new CopyOnWriteArrayList<>();
+
+    private record Connection(SseEmitter emitter, String userCode, String email) {
+        private boolean belongsTo(String requestedUserCode, String requestedEmail) {
+            return matches(userCode, requestedUserCode) || matches(email, requestedEmail);
+        }
+
+        private static boolean matches(String actual, String requested) {
+            return actual != null && requested != null
+                    && actual.trim().toLowerCase(Locale.ROOT).equals(requested.trim().toLowerCase(Locale.ROOT));
+        }
+    }
 
     /**
-     * Đăng ký kết nối SSE mới cho trình duyệt của Admin, Cán bộ kho hoặc Kỹ thuật viên.
+     * Đăng ký kết nối SSE mới và gắn danh tính tài khoản để có thể chủ động thu hồi kết nối.
      */
-    public SseEmitter subscribe() {
+    public SseEmitter subscribe(String userCode, String email) {
         SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
-        emitters.add(emitter);
-        emitter.onCompletion(() -> emitters.remove(emitter));
-        emitter.onTimeout(() -> emitters.remove(emitter));
-        emitter.onError(ex -> emitters.remove(emitter));
+        Connection connection = new Connection(emitter, userCode, email);
+        connections.add(connection);
+        emitter.onCompletion(() -> connections.remove(connection));
+        emitter.onTimeout(() -> connections.remove(connection));
+        emitter.onError(ex -> connections.remove(connection));
         try {
             emitter.send(SseEmitter.event().name("connected").data(Map.of("status", "ok")));
         } catch (IOException ex) {
-            emitters.remove(emitter);
+            connections.remove(connection);
         }
         return emitter;
+    }
+
+    public void closeConnectionsForUser(String userCode, String email) {
+        for (Connection connection : connections) {
+            if (connection.belongsTo(userCode, email) && connections.remove(connection)) {
+                connection.emitter().complete();
+            }
+        }
     }
 
     /**
@@ -51,13 +72,13 @@ public class SseService {
     }
 
     private void dispatchEvent(String eventName, Object payload) {
-        for (SseEmitter emitter : emitters) {
+        for (Connection connection : connections) {
             try {
-                emitter.send(SseEmitter.event()
+                connection.emitter().send(SseEmitter.event()
                         .name(eventName)
                         .data(payload));
             } catch (Exception ex) {
-                emitters.remove(emitter);
+                connections.remove(connection);
             }
         }
     }
