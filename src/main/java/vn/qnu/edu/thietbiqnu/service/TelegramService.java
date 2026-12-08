@@ -43,12 +43,12 @@ public class TelegramService {
         }
 
         String caption = String.format(
-                "CANH BAO SU CO PHONG HOC (#INC-%d)\n"
-                        + "Nguon bao: %s\n"
-                        + "Vi tri: Phong %s (%s)\n"
-                        + "Thiet bi: %s (%s)\n"
-                        + "Nguoi bao: %s (%s)\n"
-                        + "Mo ta loi: %s",
+                "CẢNH BÁO SỰ CỐ PHÒNG HỌC (#INC-%d)%n"
+                        + "Nguồn báo: %s%n"
+                        + "Vị trí: Phòng %s (%s)%n"
+                        + "Thiết bị: %s (%s)%n"
+                        + "Người báo: %s (%s)%n"
+                        + "Mô tả lỗi: %s",
                 ticket.getIncidentId(),
                 sourceLabel,
                 ticket.getDevice().getRoom().getRoomName(),
@@ -89,23 +89,23 @@ public class TelegramService {
             return;
         }
 
-        String message = String.format(
-                "YEU CAU SUA CHUA LAI (#INC-%d)\n"
-                        + "Admin: %s (%s)\n"
-                        + "Thiet bi: %s (%s)\n"
-                        + "Vi tri: Phong %s (%s)\n"
-                        + "Ly do yeu cau: %s\n"
-                        + "Mo ta su co: %s",
-                ticket.getIncidentId(),
-                adminName,
-                adminCode,
-                ticket.getDevice().getDeviceName(),
-                ticket.getDevice().getDeviceId(),
-                ticket.getDevice().getRoom().getRoomName(),
-                ticket.getDevice().getRoom().getBuilding(),
-                reason,
-                ticket.getDescription()
-        );
+    String message = String.format(
+            "YÊU CẦU SỬA CHỮA LẠI (#INC-%d)%n"
+                    + "Admin: %s (%s)%n"
+                    + "Thiết bị: %s (%s)%n"
+                    + "Vị trí: Phòng %s (%s)%n"
+                    + "Lý do yêu cầu: %s%n"
+                    + "Mô tả sự cố: %s",
+            ticket.getIncidentId(),
+            adminName,
+            adminCode,
+            ticket.getDevice().getDeviceName(),
+            ticket.getDevice().getDeviceId(),
+            ticket.getDevice().getRoom().getRoomName(),
+            ticket.getDevice().getRoom().getBuilding(),
+            reason,
+            ticket.getDescription()
+    );
 
         try {
             restClient.post()

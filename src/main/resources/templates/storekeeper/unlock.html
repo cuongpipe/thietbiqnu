@@ -16,6 +16,21 @@
     <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
 
+<section class="clean-card p-3 mb-4">
+        <search>
+            <form th:action="@{/storekeeper/unlock}" method="get" class="row g-2">
+                <div class="col-12 col-md-9">
+                    <input type="text" name="keyword" class="form-control form-control-sm" th:value="${keyword}"
+                           placeholder="Tìm theo mã tài khoản, họ tên hoặc email...">
+                </div>
+                <div class="col-12 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-clean btn-sm flex-grow-1">Tìm kiếm</button>
+                    <a th:if="${keyword != null and !keyword.isEmpty()}" th:href="@{/storekeeper/unlock}"
+                       class="btn btn-outline-clean btn-sm">Xóa lọc</a>
+                </div>
+            </form>
+        </search>
+    </section>
     <section class="clean-card p-4">
         <div class="table-scroll">
             <table class="table table-hover align-middle">
@@ -24,15 +39,17 @@
                         <th scope="col" class="col-nowrap">Mã TK</th>
                         <th scope="col">Họ tên &amp; Email</th>
                         <th scope="col" class="col-nowrap">Mức vi phạm</th>
+                        <th scope="col">Lịch sử trả quá hạn</th>
                         <th scope="col" class="col-nowrap">Trạng thái khóa</th>
                         <th scope="col">Xử lý giải trình &amp; Mở khóa (Reset 0)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr th:if="${#lists.isEmpty(penaltyUsers)}">
-                        <td colspan="5" class="text-center clean-muted py-4">Hiện không có tài khoản nào vi phạm hoặc bị khóa 3-Strike.</td>
+                        <td colspan="6" class="text-center clean-muted py-4">Không có tài khoản vi phạm phù hợp.</td>
                     </tr>
-                    <tr th:each="u : ${penaltyUsers}">
+                    <tr th:each="u : ${penaltyUsers}"
+                        th:with="lateList=${lateTicketsByUser[u.userId]}">
                         <td class="col-nowrap"><code th:text="${u.userCode}">4651050032</code></td>
                         <td>
                             <div class="fw-semibold" th:text="${u.fullName}">Sinh viên</div>
@@ -46,12 +63,38 @@
                                       th:text="${u.penaltyCount + '/3'}">3/3</span>
                             </div>
                         </td>
+                        <td style="min-width: 240px;">
+                            <span th:if="${lateList == null or #lists.isEmpty(lateList)}" class="clean-muted" style="font-size: 12.5px;">
+                                Chưa có phiếu trễ ghi nhận
+                            </span>
+                            <details th:if="${lateList != null and !#lists.isEmpty(lateList)}" style="font-size: 12.5px;">
+                                <summary class="fw-medium" style="cursor: pointer; color: var(--accent-hover);"
+                                         th:text="'Xem ' + ${#lists.size(lateList)} + ' lượt quá hạn'">
+                                    Xem lịch sử
+                                </summary>
+                                <ul class="list-unstyled mt-2 mb-0 ps-2 border-start" style="border-color: var(--border-strong) !important;">
+                                    <li th:each="lt : ${lateList}" class="mb-2">
+                                        <div>
+                                            <strong class="mono-data" th:text="'#TK-' + ${lt.ticketId}">#TK-1</strong>
+                                            · <code th:text="${lt.device.deviceId}">DEV-01</code>
+                                            (<span th:text="${lt.room.roomName}">A2-301</span>)
+                                        </div>
+                                        <div class="clean-muted mono-data" style="font-size: 11.5px;">
+                                            Hạn: <span th:text="${#temporals.format(lt.deadlineTime, 'dd/MM HH:mm')}">11:50</span>
+                                            · Trả: <span th:text="${lt.returnTime != null ? #temporals.format(lt.returnTime, 'dd/MM HH:mm') : 'Chưa trả'}">12:05</span>
+                                        </div>
+                                        <div class="clean-muted" style="font-size: 11.5px;"
+                                             th:text="${lt.notes != null ? lt.notes : 'Đang quá hạn chưa thu hồi'}">Ghi chú</div>
+                                    </li>
+                                </ul>
+                            </details>
+                        </td>
                         <td class="col-nowrap">
                             <span th:if="${u.adminLocked}" class="badge-clean badge-danger">Khóa hành chính (Admin)</span>
                             <span th:if="${!u.adminLocked and u.borrowLocked}" class="badge-clean badge-danger">Khóa 3-Strike</span>
                             <span th:if="${!u.adminLocked and !u.borrowLocked}" class="badge-clean badge-warning">Đang cảnh báo</span>
                         </td>
-                        <td style="min-width: 290px;">
+                        <td style="min-width: 280px;">
                             <span th:if="${u.adminLocked}" class="clean-muted" style="font-size: 13px;">Cần Admin mở khóa hành chính</span>
                             <form th:if="${!u.adminLocked}" th:action="@{'/storekeeper/unlock/' + ${u.userId}}" method="post" class="d-flex mobile-stack gap-2 m-0">
                                 <input type="text" name="reason" class="form-control form-control-sm" placeholder="Nhập lý do giải trình hợp lệ..." required>

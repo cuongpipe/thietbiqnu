@@ -44,4 +44,18 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
     List<BorrowTicket> findAllWithDetailsForReport();
 
     long countByStatus(String status);
+
+    @Query("SELECT DISTINCT b.room.roomId FROM BorrowTicket b "
+            + "WHERE b.shift.shiftId = :shiftId "
+            + "AND b.borrowTime >= :fromTime AND b.borrowTime < :toTime")
+    List<Integer> findRoomIdsUsedInShift(@Param("shiftId") Integer shiftId,
+                                         @Param("fromTime") LocalDateTime fromTime,
+                                         @Param("toTime") LocalDateTime toTime);
+        
+        
+     @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "WHERE b.borrower.userId IN :userIds "
+            + "AND (b.status = 'Overdue' OR (b.notes IS NOT NULL AND LOWER(b.notes) LIKE '%trễ%')) "
+            + "ORDER BY b.borrowTime DESC")
+    List<BorrowTicket> findLateTicketsByBorrowerIds(@Param("userIds") Collection<Integer> userIds);
 }

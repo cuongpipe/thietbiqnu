@@ -100,18 +100,24 @@
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
 <script>
     const scannedSet = new Set();
     let invScanner = null;
     let invScanning = false;
     let currentRoomId = document.getElementById('invRoomSelect').value;
+    let lastScanCode = '';
+    let lastScanAt = 0;
+    let reconcileRunning = false;
+    let reconcileQueued = false;
 
     function normalizeCode(raw) {
         const clean = (raw || '').trim();
         if (!clean) return '';
-        return clean.includes('/')
-            ? clean.substring(clean.lastIndexOf('/') + 1).trim().toUpperCase()
-            : clean.toUpperCase();
+        const noQuery = clean.includes('?') ? clean.substring(0, clean.indexOf('?')) : clean;
+        return noQuery.includes('/')
+            ? noQuery.substring(noQuery.lastIndexOf('/') + 1).trim().toUpperCase()
+            : noQuery.toUpperCase();
     }
 
     async function stopCamera() {
@@ -121,6 +127,8 @@
             try { await invScanner.stop(); } catch (e) {}
         }
         invScanning = false;
+        lastScanCode = '';
+        lastScanAt = 0;
         wrapper.classList.add('d-none');
         btn.textContent = 'Quét QR bằng camera';
     }
@@ -129,29 +137,54 @@
         document.getElementById('saveInventoryBtn').disabled = (scannedSet.size === 0);
     }
 
+    async function scheduleReconcile() {
+        if (reconcileRunning) {
+            reconcileQueued = true;
+            return;
+        }
+        reconcileRunning = true;
+        try {
+            do {
+                reconcileQueued = false;
+                await runReconcile();
+            } while (reconcileQueued);
+        } finally {
+            reconcileRunning = false;
+        }
+    }
+
     async function addScannedCode(raw, fromCamera = false) {
         const normalized = normalizeCode(raw);
         if (!normalized) return;
 
-        const toast = document.getElementById('invScanToast');
-        if (scannedSet.has(normalized)) {
-            toast.textContent = 'Mã ' + normalized + ' đã có trong phiên.';
-            if (fromCamera) await stopCamera();
+        const now = Date.now();
+        if (fromCamera && normalized === lastScanCode && (now - lastScanAt) < 2500) {
             return;
         }
+        lastScanCode = normalized;
+        lastScanAt = now;
+
+        const toast = document.getElementById('invScanToast');
+        if (scannedSet.has(normalized)) {
+            toast.textContent = 'Mã ' + normalized + ' đã có trong danh sách — đưa camera sang thiết bị tiếp theo...';
+            return;
+        }
+
         scannedSet.add(normalized);
-        toast.textContent = 'Đã quét: ' + normalized;
+        toast.textContent = 'Đã ghi nhận: ' + normalized + ' (tổng ' + scannedSet.size + ' mã) — tiếp tục quét mã kế tiếp...';
         renderScannedTags();
         updateSaveButtonState();
-        if (fromCamera) await stopCamera();
-        await runReconcile();
+        await scheduleReconcile();
     }
 
     async function removeScannedCode(code) {
         scannedSet.delete(code);
+        if (lastScanCode === code) {
+            lastScanCode = '';
+        }
         renderScannedTags();
         updateSaveButtonState();
-        await runReconcile();
+        await scheduleReconcile();
     }
 
     function renderScannedTags() {
@@ -159,7 +192,6 @@
         const clearBtn = document.getElementById('invClearBtn');
         const container = document.getElementById('scannedTags');
         container.replaceChildren();
-
         if (scannedSet.size === 0) {
             clearBtn.classList.add('d-none');
             const empty = document.createElement('span');
@@ -169,7 +201,6 @@
             container.appendChild(empty);
             return;
         }
-
         clearBtn.classList.remove('d-none');
         scannedSet.forEach(code => {
             const btn = document.createElement('button');
@@ -200,7 +231,6 @@
             deviceId.textContent = item.deviceId || '';
             li.appendChild(deviceId);
             li.appendChild(document.createTextNode(' - ' + (item.deviceName || '')));
-
             const note = document.createElement('div');
             note.className = 'clean-muted';
             note.style.fontSize = '12px';
@@ -213,14 +243,12 @@
     async function runReconcile() {
         const roomSelect = document.getElementById('invRoomSelect');
         if (!roomSelect.value) return;
-
         const roomId = Number(roomSelect.value);
         const codes = Array.from(scannedSet);
         const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
         const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
-
         try {
             const resp = await fetch('/storekeeper/inventory/reconcile', {
                 method: 'POST',
@@ -258,7 +286,7 @@
         scannedSet.clear();
         renderScannedTags();
         updateSaveButtonState();
-        await runReconcile();
+        await scheduleReconcile();
     });
 
     document.getElementById('invAddManualBtn').addEventListener('click', async () => {
@@ -279,9 +307,10 @@
 
     document.getElementById('invClearBtn').addEventListener('click', async () => {
         scannedSet.clear();
+        lastScanCode = '';
         renderScannedTags();
         updateSaveButtonState();
-        await runReconcile();
+        await scheduleReconcile();
     });
 
     document.getElementById('saveInventoryForm').addEventListener('submit', (e) => {
@@ -300,6 +329,7 @@
         const btn = document.getElementById('toggleInvScanBtn');
         wrapper.classList.remove('d-none');
         btn.textContent = 'Dừng camera';
+        document.getElementById('invScanToast').textContent = 'Camera đang bật — quét liên tiếp từng tem QR trên thiết bị...';
         if (!invScanner) invScanner = new Html5Qrcode('inv-qr-reader');
         try {
             await invScanner.start(
@@ -309,14 +339,17 @@
             );
             invScanning = true;
         } catch (err) {
+            wrapper.classList.add('d-none');
+            btn.textContent = 'Quét QR bằng camera';
             document.getElementById('invScanToast').textContent = 'Không mở được camera (cần HTTPS hoặc localhost). Hãy nhập mã thủ công ở ô trên.';
         }
     });
 
     document.addEventListener('DOMContentLoaded', () => {
         updateSaveButtonState();
-        runReconcile();
+        scheduleReconcile();
     });
 </script>
+
 </body>
 </html>

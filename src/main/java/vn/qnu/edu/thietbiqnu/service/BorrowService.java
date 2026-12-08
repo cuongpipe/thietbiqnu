@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -376,8 +378,27 @@ public class BorrowService {
      * Lấy danh sách tài khoản đang bị khóa 3-Strike hoặc có điểm vi phạm để Cán bộ kho theo dõi và mở khóa (UC07).
      */
     @Transactional(readOnly = true)
-    public List<User> findPenaltyAccounts() {
-        return userRepository.findByBorrowLockedTrueOrPenaltyCountGreaterThanOrderByBorrowLockedDescPenaltyCountDesc(0);
+    public List<User> findPenaltyAccounts(String keyword) {
+        String kw = keyword == null ? "" : keyword.trim().toLowerCase();
+        return userRepository.findByBorrowLockedTrueOrPenaltyCountGreaterThanOrderByBorrowLockedDescPenaltyCountDesc(0)
+                .stream()
+                .filter(u -> kw.isEmpty()
+                        || u.getUserCode().toLowerCase().contains(kw)
+                        || u.getFullName().toLowerCase().contains(kw)
+                        || u.getEmail().toLowerCase().contains(kw))
+                .toList();
+    }
+
+
+
+    @Transactional(readOnly = true)
+    public Map<Integer, List<BorrowTicket>> getLateTicketsByUser(List<User> users) {
+        if (users == null || users.isEmpty()) {
+            return Map.of();
+        }
+        List<Integer> userIds = users.stream().map(User::getUserId).toList();
+        return borrowTicketRepository.findLateTicketsByBorrowerIds(userIds).stream()
+                .collect(Collectors.groupingBy(t -> t.getBorrower().getUserId()));
     }
 
     /**

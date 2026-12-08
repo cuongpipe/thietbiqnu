@@ -149,9 +149,14 @@ public class StorekeeperBorrowController {
      * Hiển thị danh sách tài khoản vi phạm 3-Strike để tiếp nhận giải trình và mở khóa (UC07).
      */
     @GetMapping("/unlock")
-    public String unlockPage(Authentication authentication, Model model) {
+    public String unlockPage(Authentication authentication,
+                             @RequestParam(value = "keyword", required = false) String keyword,
+                             Model model) {
+        var penaltyUsers = borrowService.findPenaltyAccounts(keyword);
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
-        model.addAttribute("penaltyUsers", borrowService.findPenaltyAccounts());
+        model.addAttribute("penaltyUsers", penaltyUsers);
+        model.addAttribute("lateTicketsByUser", borrowService.getLateTicketsByUser(penaltyUsers));
+        model.addAttribute("keyword", keyword);
         return "storekeeper/unlock";
     }
 

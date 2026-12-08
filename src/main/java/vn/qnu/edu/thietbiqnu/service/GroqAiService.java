@@ -22,7 +22,10 @@ import vn.qnu.edu.thietbiqnu.repository.BorrowTicketRepository;
 import vn.qnu.edu.thietbiqnu.repository.DeviceRepository;
 import vn.qnu.edu.thietbiqnu.repository.RoomRepository;
 import vn.qnu.edu.thietbiqnu.repository.ShiftConfigRepository;
-
+import java.time.LocalDate;
+import  java.time.LocalDateTime;
+import  java.util.HashSet;
+import  java.util.Optional;
 /**
  * Dịch vụ Trợ lý AI Chatbot tra cứu cấu hình thiết bị và gợi ý phòng học trống theo dữ liệu thực tế MySQL qua Groq Cloud API (UC03, NFR-01.4).
  */
@@ -130,42 +133,67 @@ public class GroqAiService {
     /**
      * Đóng gói ngữ cảnh thời gian thực từ Rooms, Devices (trừ Disposed) và BorrowTickets (ẩn danh tính người mượn).
      */
-    public String buildRealtimeDatabaseContext() {
-        LocalTime nowTime = LocalTime.now(clock);
-        String shiftInfo = shiftConfigRepository.findAllByOrderByStartTimeAsc().stream()
-                .filter(s -> s.isWithinShift(nowTime))
-                .map(s -> s.getShiftName() + " (" + s.getStartTime() + " - " + s.getEndTime() + ")")
-                .findFirst()
-                .orElse("Ngoài khung giờ ca học");
+        public String buildRealtimeDatabaseContext() {
+                LocalDate today = LocalDate.now(clock);
+                LocalTime nowTime = LocalTime.now(clock);
+                Optional<ShiftConfig> currentShiftOpt = shiftConfigRepository.findAllByOrderByStartTimeAsc().stream()
+                        .filter(s -> s.isWithinShift(nowTime))
+                        .findFirst();
 
-        List<Room> rooms = roomRepository.findAllByOrderByRoomNameAsc();
-        List<Device> activeDevices = deviceRepository.findAllActiveWithDetails();
-        List<BorrowTicket> openTickets = borrowTicketRepository.findAllOpenWithDetails();
+                String shiftInfo = currentShiftOpt
+                        .map(s -> s.getShiftName() + " (" + s.getStartTime() + " - " + s.getEndTime() + ")")
+                        .orElse("Ngoài khung giờ ca học");
 
-        Set<Integer> busyRoomIds = openTickets.stream()
-                .map(t -> t.getRoom().getRoomId())
-                .collect(Collectors.toSet());
+                List<Room> rooms = roomRepository.findAllByOrderByRoomNameAsc();
+                List<Device> activeDevices = deviceRepository.findAllActiveWithDetails();
+                List<BorrowTicket> openTickets = borrowTicketRepository.findAllOpenWithDetails();
 
-        String emptyRooms = rooms.stream()
-                .filter(r -> !"Kho trực".equalsIgnoreCase(r.getRoomType()))
-                .filter(r -> !busyRoomIds.contains(r.getRoomId()))
-                .map(r -> r.getRoomName() + " (" + r.getBuilding() + ", " + r.getRoomType() + ")")
-                .collect(Collectors.joining("; "));
+                Set<Integer> currentlyBusyRoomIds = openTickets.stream()
+                        .map(t -> t.getRoom().getRoomId())
+                        .collect(Collectors.toSet());
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("Ca học hiện tại: ").append(shiftInfo).append("\n");
-        sb.append("Phòng học chưa phát sinh lượt mượn trong ca: ")
-                .append(emptyRooms.isEmpty() ? "Không có phòng trống" : emptyRooms).append("\n");
-        sb.append("Danh sách thiết bị hiện có (đã ẩn thiết bị Disposed và ẩn người mượn):\n");
-        for (Device d : activeDevices) {
-            sb.append("- ").append(d.getDeviceId())
-                    .append(" | ").append(d.getDeviceName())
-                    .append(" | Phòng ").append(d.getRoom().getRoomName())
-                    .append(" | Nhóm ").append("FIXED".equalsIgnoreCase(d.getCategory().getGroupType()) ? "Cố định" : "Luân chuyển")
-                    .append(" | Trạng thái: ").append(d.getStatus())
-                    .append(" | Cấu hình: ").append(d.getSpecifications() != null ? d.getSpecifications() : "N/A")
-                    .append("\n");
+                Set<Integer> usedInCurrentShiftRoomIds;
+                if (currentShiftOpt.isPresent()) {
+                LocalDateTime startOfDay = today.atStartOfDay();
+                LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
+                usedInCurrentShiftRoomIds = new HashSet<>(
+                        borrowTicketRepository.findRoomIdsUsedInShift(
+                                currentShiftOpt.get().getShiftId(), startOfDay, endOfDay));
+                } else {
+                usedInCurrentShiftRoomIds = currentlyBusyRoomIds;
+                }
+
+                String untouchedRooms = rooms.stream()
+                        .filter(r -> !"Kho trực".equalsIgnoreCase(r.getRoomType()))
+                        .filter(r -> !usedInCurrentShiftRoomIds.contains(r.getRoomId()))
+                        .map(r -> r.getRoomName() + " (" + r.getBuilding() + ", " + r.getRoomType() + ")")
+                        .collect(Collectors.joining("; "));
+
+                String returnedRoomsInShift = rooms.stream()
+                        .filter(r -> !"Kho trực".equalsIgnoreCase(r.getRoomType()))
+                        .filter(r -> usedInCurrentShiftRoomIds.contains(r.getRoomId())
+                                && !currentlyBusyRoomIds.contains(r.getRoomId()))
+                        .map(r -> r.getRoomName() + " (" + r.getBuilding() + ")")
+                        .collect(Collectors.joining("; "));
+
+                StringBuilder sb = new StringBuilder();
+                sb.append("Ca học hiện tại: ").append(shiftInfo).append("\n");
+                sb.append("Phòng học trống (chưa phát sinh lượt mượn nào trong ca hiện tại): ")
+                        .append(untouchedRooms.isEmpty() ? "Không có phòng trống" : untouchedRooms).append("\n");
+                if (!returnedRoomsInShift.isEmpty()) {
+                sb.append("Phòng đã có lượt mượn trong ca nhưng hiện đã trả hết thiết bị: ")
+                        .append(returnedRoomsInShift).append("\n");
+                }
+                sb.append("Danh sách thiết bị hiện có (đã ẩn thiết bị Disposed và ẩn người mượn):\n");
+                for (Device d : activeDevices) {
+                sb.append("- ").append(d.getDeviceId())
+                        .append(" | ").append(d.getDeviceName())
+                        .append(" | Phòng ").append(d.getRoom().getRoomName())
+                        .append(" | Nhóm ").append("FIXED".equalsIgnoreCase(d.getCategory().getGroupType()) ? "Cố định" : "Luân chuyển")
+                        .append(" | Trạng thái: ").append(d.getStatus())
+                        .append(" | Cấu hình: ").append(d.getSpecifications() != null ? d.getSpecifications() : "N/A")
+                        .append("\n");
+                }
+                return sb.toString();
         }
-        return sb.toString();
-    }
 }

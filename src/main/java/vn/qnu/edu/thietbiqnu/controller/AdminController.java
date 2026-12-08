@@ -301,16 +301,22 @@ public class AdminController {
 
     @GetMapping("/reports")
     public String reportsPage(Authentication authentication,
+                              @RequestParam(value = "roomId", required = false) Integer roomId,
                               @RequestParam(value = "keyword", required = false) String keyword,
                               @RequestParam(value = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
                               @RequestParam(value = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                               Model model) {
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
-        model.addAttribute("stats", reportService.getSummaryStats());
-        var borrowTickets = reportService.getBorrowTicketHistory();
+        model.addAttribute("rooms", configService.findAllRooms());
+        model.addAttribute("stats", reportService.getSummaryStats(roomId, fromDate, toDate));
+        var borrowTickets = reportService.getBorrowTicketHistory(roomId, fromDate, toDate);
         model.addAttribute("borrowTickets", borrowTickets);
         model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowTickets));
+        model.addAttribute("maintenanceDevices", reportService.getDevicesByStatusAndRoom("Maintenance", roomId));
+        model.addAttribute("disposedDevices", reportService.getDevicesByStatusAndRoom("Disposed", roomId));
+        model.addAttribute("hasIncidentPdfData", reportService.hasIncidentOrDisposeData(roomId));
         model.addAttribute("auditLogs", reportService.searchAuditLogs(keyword, fromDate, toDate));
+        model.addAttribute("selectedRoomId", roomId);
         model.addAttribute("keyword", keyword);
         model.addAttribute("fromDate", fromDate);
         model.addAttribute("toDate", toDate);
@@ -318,22 +324,36 @@ public class AdminController {
     }
 
     @GetMapping("/reports/excel")
-    public ResponseEntity<byte[]> exportExcel(
+    public Object exportExcel(
+            @RequestParam(value = "roomId", required = false) Integer roomId,
             @RequestParam(value = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @RequestParam(value = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
-        byte[] bytes = reportService.exportBorrowExcel(fromDate, toDate);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"bao-cao-muon-tra.xlsx\"")
-                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                .body(bytes);
+            @RequestParam(value = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            RedirectAttributes redirectAttributes) {
+        try {
+            byte[] bytes = reportService.exportBorrowExcel(roomId, fromDate, toDate);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"bao-cao-muon-tra.xlsx\"")
+                    .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .body(bytes);
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/admin/reports";
+        }
     }
 
     @GetMapping("/reports/pdf")
-    public ResponseEntity<byte[]> exportPdf() {
-        byte[] bytes = reportService.exportIncidentDisposePdf();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"bien-ban-su-co-thiet-bi.pdf\"")
-                .contentType(MediaType.APPLICATION_PDF)
-                .body(bytes);
+    public Object exportPdf(
+            @RequestParam(value = "roomId", required = false) Integer roomId,
+            RedirectAttributes redirectAttributes) {
+        try {
+            byte[] bytes = reportService.exportIncidentDisposePdf(roomId);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"bien-ban-su-co-thiet-bi.pdf\"")
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .body(bytes);
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/admin/reports";
+        }
     }
 }
