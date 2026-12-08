@@ -1,3 +1,4 @@
+-- Active: 1793794551290@@127.0.0.1@3306@thietbiqnu
 -- Dữ liệu khởi tạo ban đầu cho Hệ thống Quản lý Thiết bị Phòng học QNU
 -- Mật khẩu mặc định của tất cả tài khoản mẫu theo quy ước: QNU@[UserCode] (đã băm BCrypt)
 USE `thietbiqnu`;

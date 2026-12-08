@@ -1,3 +1,4 @@
+-- Active: 1793794551290@@127.0.0.1@3306@thietbiqnu
 -- Khởi tạo CSDL và 09 bảng quan hệ cho Hệ thống Quản lý Thiết bị Phòng học QNU
 CREATE DATABASE IF NOT EXISTS `thietbiqnu`
     CHARACTER SET utf8mb4

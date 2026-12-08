@@ -276,13 +276,13 @@
                     <tr th:if="${#lists.isEmpty(auditLogs)}">
                         <td colspan="4" class="text-center clean-muted py-4">Không có bản ghi nhật ký phù hợp.</td>
                     </tr>
-                    <tr th:each="log : ${auditLogs}">
-                        <td class="col-nowrap mono-data" style="font-size: 12px;"
-                            th:text="${#temporals.format(log.createdAt, 'dd/MM/yyyy HH:mm:ss')}">01/01/2026 08:00:00</td>
-                        <td class="col-nowrap"><code th:text="${log.actorCode}">admin</code></td>
-                        <td class="col-nowrap"><span class="badge-clean" th:text="${log.action}">ACTION</span></td>
-                        <td style="font-size: 13px;" th:text="${log.details}">Chi tiết thao tác</td>
-                    </tr>
+                        <tr th:each="log : ${auditLogs}">
+                            <td class="col-nowrap mono-data" style="font-size: 12px;"
+                                th:text="${#temporals.format(log.timestamp, 'dd/MM/yyyy HH:mm:ss')}">01/01/2026 08:00:00</td>
+                            <td class="col-nowrap"><code th:text="${log.user != null ? log.user.userCode : 'SYSTEM'}">admin</code></td>
+                            <td class="col-nowrap"><span class="badge-clean" th:text="${log.action}">ACTION</span></td>
+                            <td style="font-size: 13px;" th:text="${log.details}">Chi tiết thao tác</td>
+                        </tr>
                 </tbody>
             </table>
         </div>

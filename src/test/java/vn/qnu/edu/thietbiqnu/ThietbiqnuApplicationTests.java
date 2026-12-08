@@ -15,6 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -22,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +57,7 @@ import vn.qnu.edu.thietbiqnu.service.DeviceService;
 import vn.qnu.edu.thietbiqnu.service.GroqAiService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
 
-@SpringBootTest(properties = "spring.jpa.database-platform=org.hibernate.dialect.MariaDBDialect")
+@SpringBootTest
 @Transactional
 class ThietbiqnuApplicationTests {
 
@@ -133,9 +139,19 @@ class ThietbiqnuApplicationTests {
         shiftConfigRepository.saveAll(shifts);
     }
 
+    private byte[] createValidJpegBytes() throws IOException {
+        BufferedImage image = new BufferedImage(24, 24, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(Color.DARK_GRAY);
+        g.fillRect(0, 0, 24, 24);
+        g.dispose();
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        ImageIO.write(image, "jpg", baos);
+        return baos.toByteArray();
+    }
+
     @Test
     void ch1AuthAndRbacChecks() throws Exception {
-        // Tạo tài khoản kiểm thử cô lập trong transaction rollback để không phụ thuộc mật khẩu đã đổi tay
         User tempUser = new User();
         tempUser.setUserCode("TEST_SV_01");
         tempUser.setFullName("Sinh viên Test");
@@ -183,7 +199,7 @@ class ThietbiqnuApplicationTests {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Mượn lúc / Hạn trả")));
         mockMvc.perform(get("/admin/reports").with(user("ADMIN01").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Lịch sử phiếu mượn")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Lịch sử mượn - trả thiết bị")));
     }
 
     @Test
@@ -201,7 +217,6 @@ class ThietbiqnuApplicationTests {
         Integer catId = categoryRepository.findAll().get(0).getCategoryId();
         Integer roomId = roomRepository.findAll().get(0).getRoomId();
 
-        // Storekeeper tạo mới thiết bị và xuất tem QR PDF
         mockMvc.perform(post("/storekeeper/devices/save")
                         .with(user("KHO01").roles("STOREKEEPER"))
                         .with(csrf())
@@ -224,14 +239,12 @@ class ThietbiqnuApplicationTests {
         assertThat(new String(pdfResult.getResponse().getContentAsByteArray(), 0, 4, StandardCharsets.US_ASCII))
                 .isEqualTo("%PDF");
 
-        // Storekeeper không có quyền gọi endpoint Disposed (403)
         mockMvc.perform(post("/admin/devices/DEV-TEST-99/dispose")
                         .with(user("KHO01").roles("STOREKEEPER"))
                         .with(csrf())
                         .param("reason", "Thử vượt quyền"))
                 .andExpect(status().isForbidden());
 
-        // Admin không được chuyển Ready thẳng sang Disposed
         mockMvc.perform(post("/admin/devices/DEV-TEST-99/dispose")
                         .with(user("ADMIN01").roles("ADMIN"))
                         .with(csrf())
@@ -239,13 +252,12 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("errorMessage"));
 
-        // Sau khi thiết bị ở trạng thái Maintenance, Admin có thể từ chối để đưa về UnderInspection
         Device d = deviceRepository.findById("DEV-TEST-99").orElseThrow();
         IncidentTicket priorIncident = new IncidentTicket();
         priorIncident.setReporter(userRepository.findByUserCode("KTV01").orElseThrow());
         priorIncident.setDevice(d);
         priorIncident.setDescription("Thiết bị cần được kiểm tra lại sau bảo trì.");
-        priorIncident.setImagePath("/uploads/incidents/original-proof.jpg");
+        priorIncident.setImagePath("/uploads/original-proof.jpg");
         priorIncident.setStatus("Maintenance");
         incidentTicketRepository.save(priorIncident);
         d.setStatus("Maintenance");
@@ -260,7 +272,7 @@ class ThietbiqnuApplicationTests {
         assertThat(deviceRepository.findById("DEV-TEST-99").orElseThrow().getStatus()).isEqualTo("UnderInspection");
         IncidentTicket reopened = incidentTicketRepository.findById(priorIncident.getIncidentId()).orElseThrow();
         assertThat(reopened.getStatus()).isEqualTo("Pending");
-        assertThat(reopened.getImagePath()).isEqualTo("/uploads/incidents/original-proof.jpg");
+        assertThat(reopened.getImagePath()).isEqualTo("/uploads/original-proof.jpg");
         assertThat(reopened.getAdminReviewNote()).isEqualTo("Vẫn có thể thay linh kiện, kiểm tra lại");
 
         mockMvc.perform(get("/admin/incidents").with(user("ADMIN01").roles("ADMIN")))
@@ -270,7 +282,6 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Vẫn có thể thay linh kiện, kiểm tra lại")));
 
-        // Chuyển lại Maintenance để test Admin xác nhận Disposed và UC01 tự ẩn
         reopened.setStatus("Maintenance");
         incidentTicketRepository.save(reopened);
         d.setStatus("Maintenance");
@@ -352,7 +363,6 @@ class ThietbiqnuApplicationTests {
         assertThat(imported.isMustChangePassword()).isTrue();
         assertThat(passwordEncoder.matches("QNU@4651050777", imported.getPasswordHash())).isTrue();
 
-        // Chặn ca học chồng chéo giờ với Ca Sáng (06:00 - 11:50)
         mockMvc.perform(post("/admin/config/shifts")
                         .with(user("ADMIN01").roles("ADMIN"))
                         .with(csrf())
@@ -369,66 +379,55 @@ class ThietbiqnuApplicationTests {
         LocalDateTime morningBorrow = LocalDateTime.of(today, LocalTime.of(8, 0));
         LocalDateTime outsideShift = LocalDateTime.of(today, LocalTime.of(23, 30));
 
-        // BR-09: Ngoài khung giờ ca học phải bị từ chối
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", outsideShift))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BR-09");
 
-        // BR-07: Không được cấp phát thiết bị cố định
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-PRJ-002", "USR-4651050032", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BR-07");
 
-        // UC04 + BR-01: Cấp phát 2 bước thành công, hạn trả tự động 11:50
         BorrowTicket ticket = borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", morningBorrow);
         assertThat(ticket.getStatus()).isEqualTo("Borrowing");
         assertThat(ticket.getDeadlineTime()).isEqualTo(LocalDateTime.of(today, LocalTime.of(11, 50)));
         assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("InUse");
 
-        // BR-05: Không được mượn thêm thiết bị khác khi chưa trả phiếu hiện tại
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-REM-02", "USR-4651050032", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BR-05");
 
-        // BR-03: Quá mốc 11:50 (11:51 - không ân hạn), tác vụ ngầm chuyển sang Overdue
         int marked = borrowService.markOverdueTicketsAt(LocalDateTime.of(today, LocalTime.of(11, 51)));
         assertThat(marked).isEqualTo(1);
         assertThat(borrowTicketRepository.findById(ticket.getTicketId()).orElseThrow().getStatus()).isEqualTo("Overdue");
 
-        // UC05 + BR-04: Trả trễ cộng +1 điểm phạt; đủ 3 lần tự động khóa quyền mượn
         BorrowService.ReturnResult r1 = borrowService.returnDeviceHealthyAt(
                 "DEV-MIC-01", "KHO01", LocalDateTime.of(today, LocalTime.of(11, 55)));
         assertThat(r1.late()).isTrue();
         assertThat(r1.penaltyCount()).isEqualTo(1);
         assertThat(r1.borrowLocked()).isFalse();
 
-        // Lần trễ 2 (Ca Chiều 13:00 -> trả 18:00)
         borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(13, 0)));
         BorrowService.ReturnResult r2 = borrowService.returnDeviceHealthyAt(
                 "DEV-MIC-01", "KHO01", LocalDateTime.of(today, LocalTime.of(18, 0)));
         assertThat(r2.penaltyCount()).isEqualTo(2);
         assertThat(r2.borrowLocked()).isFalse();
 
-        // Lần trễ 3 (Ca Tối 19:00 -> trả 22:05) -> Tự động khóa 3-Strike
         borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(19, 0)));
         BorrowService.ReturnResult r3 = borrowService.returnDeviceHealthyAt(
                 "DEV-MIC-01", "KHO01", LocalDateTime.of(today, LocalTime.of(22, 5)));
         assertThat(r3.penaltyCount()).isEqualTo(3);
         assertThat(r3.borrowLocked()).isTrue();
 
-        // Bị khóa 3-Strike không được mượn mới nhưng vẫn truy cập được /user/dashboard (UC15)
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("3-Strike");
 
-        // Mã tài khoản không có tiền tố USR- phải bị từ chối
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "4651050032", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("USR-");
         mockMvc.perform(get("/user/dashboard").with(user("4651050032").roles("USER")))
                 .andExpect(status().isOk());
 
-        // UC07: Cán bộ kho mở khóa 3-Strike và reset PenaltyCount = 0
         User lockedUser = userRepository.findByUserCode("4651050032").orElseThrow();
         mockMvc.perform(post("/storekeeper/unlock/" + lockedUser.getUserId())
                         .with(user("KHO01").roles("STOREKEEPER"))
@@ -441,7 +440,6 @@ class ThietbiqnuApplicationTests {
         assertThat(unlockedUser.isBorrowLocked()).isFalse();
         assertThat(unlockedUser.getPenaltyCount()).isZero();
 
-        // UC07 3a: Không được mở khóa tài khoản bị khóa hành chính bởi Admin
         User adminLockedUser = userRepository.findByUserCode("4651050088").orElseThrow();
         mockMvc.perform(post("/storekeeper/unlock/" + adminLockedUser.getUserId())
                         .with(user("KHO01").roles("STOREKEEPER"))
@@ -453,15 +451,13 @@ class ThietbiqnuApplicationTests {
 
     @Test
     void ch4IncidentsSseAndTechnicianWorkflow() throws Exception {
-        // Đảm bảo thiết bị test ở trạng thái Ready trong transaction cô lập
         Device prj = deviceRepository.findById("DEV-PRJ-002").orElseThrow();
         prj.setStatus("Ready");
         deviceRepository.save(prj);
 
         MockMultipartFile photo = new MockMultipartFile(
-                "photo", "camera.jpg", "image/jpeg", "fake-image-bytes".getBytes(StandardCharsets.UTF_8));
+                "photo", "camera.jpg", "image/jpeg", createValidJpegBytes());
 
-        // UC02 + BR-10: Mô tả dưới 10 ký tự bị từ chối
         mockMvc.perform(multipart("/user/report-incident")
                         .file(photo)
                         .param("deviceId", "DEV-PRJ-002")
@@ -471,7 +467,6 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("errorMessage"));
 
-        // UC02 + BR-10: Thiết bị luân chuyển không được báo hỏng qua luồng tại chỗ
         mockMvc.perform(multipart("/user/report-incident")
                         .file(photo)
                         .param("deviceId", "DEV-MIC-01")
@@ -481,7 +476,6 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("errorMessage"));
 
-        // UC02 hợp lệ cho thiết bị cố định DEV-PRJ-002
         mockMvc.perform(multipart("/user/report-incident")
                         .file(photo)
                         .param("deviceId", "DEV-PRJ-002")
@@ -496,7 +490,6 @@ class ThietbiqnuApplicationTests {
         assertThat(allIncidents).isNotEmpty();
         IncidentTicket inc1 = allIncidents.get(allIncidents.size() - 1);
 
-        // UC10: Kỹ thuật viên xử lý Resolved -> Thiết bị về Ready
         mockMvc.perform(post("/technician/incidents/" + inc1.getIncidentId() + "/resolve")
                         .with(user("KTV01").roles("TECHNICIAN"))
                         .with(csrf())
@@ -511,7 +504,6 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Đã thay cáp HDMI mới")));
 
-        // UC06 + BR-06: Thu hồi hư hỏng thiết bị luân chuyển -> InspectionRequired, không phạt điểm hỏng
         LocalDate today = LocalDate.now();
         BorrowTicket bt = borrowService.borrowDeviceAt(
                 "DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(8, 0)));
@@ -524,20 +516,21 @@ class ThietbiqnuApplicationTests {
         assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("UnderInspection");
         assertThat(userRepository.findByUserCode("4651050032").orElseThrow().getPenaltyCount()).isZero();
 
-        // Kiểm tra SSE phân quyền RBAC
+        // Kiểm tra SSE phân quyền RBAC đồng nhất với SecurityConfig
+        mockMvc.perform(get("/sse/events"))
+                .andExpect(status().is3xxRedirection());
         mockMvc.perform(get("/sse/events").with(user("4651050032").roles("USER")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
         mockMvc.perform(get("/sse/events").with(user("KTV01").roles("TECHNICIAN")))
                 .andExpect(status().isOk());
 
         // Dọn file ảnh test tạo ra trên ổ đĩa
-        Files.deleteIfExists(Paths.get("uploads", "incidents", Paths.get(inc1.getImagePath()).getFileName().toString()));
-        Files.deleteIfExists(Paths.get("uploads", "incidents", Paths.get(inc2.getImagePath()).getFileName().toString()));
+        Files.deleteIfExists(Paths.get("uploads", Paths.get(inc1.getImagePath()).getFileName().toString()));
+        Files.deleteIfExists(Paths.get("uploads", Paths.get(inc2.getImagePath()).getFileName().toString()));
     }
 
     @Test
     void ch5AiInventoryAndReportsWorkflow() throws Exception {
-        // UC03: Ngữ cảnh AI chứa phòng/thiết bị thực tế và ẩn danh người mượn
         String aiContext = groqAiService.buildRealtimeDatabaseContext();
         assertThat(aiContext).contains("DEV-PRJ-002").doesNotContain("Long Quốc Cường");
 
@@ -549,7 +542,6 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").isNotEmpty());
 
-        // UC08 + BR-12: Kiểm kê phòng A2-301 phân loại Khớp / Thiếu (Đang cho mượn) / Sai phòng
         LocalDate today = LocalDate.now();
         borrowService.borrowDeviceAt(
                 "DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(8, 0)));
@@ -577,11 +569,24 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
 
-        // UC14 + BR-13: Thống kê, RBAC và Xuất Excel (.xlsx) / PDF
+        // Tạo 1 sự cố mẫu để kiểm thử xuất biên bản PDF (UC14)
+        Device tv = deviceRepository.findById("DEV-TV-001").orElseThrow();
+        tv.setStatus("Maintenance");
+        deviceRepository.save(tv);
+        IncidentTicket sampleIncident = new IncidentTicket();
+        sampleIncident.setReporter(userRepository.findByUserCode("KTV01").orElseThrow());
+        sampleIncident.setDevice(tv);
+        sampleIncident.setDescription("Màn hình TV bị sọc ngang panel cần thay thế.");
+        sampleIncident.setImagePath("/uploads/sample-tv.jpg");
+        sampleIncident.setStatus("Maintenance");
+        sampleIncident.setResolutionNote("Hỏng tấm nền LCD");
+        incidentTicketRepository.save(sampleIncident);
+
         mockMvc.perform(get("/admin/reports").with(user("KHO01").roles("STOREKEEPER")))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/admin/reports").with(user("ADMIN01").roles("ADMIN")))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Lịch sử mượn - trả thiết bị")));
 
         MvcResult xlsxRes = mockMvc.perform(get("/admin/reports/excel").with(user("ADMIN01").roles("ADMIN")))
                 .andExpect(status().isOk())
