@@ -10,7 +10,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 /**
- * Dịch vụ đẩy cập nhật trạng thái thiết bị và sự cố theo thời gian thực qua Server-Sent Events (NFR-01.3).
+ * Dịch vụ đẩy cập nhật trạng thái thiết bị và sự cố theo thời gian thực qua Server-Sent Events (NFR-01.2).
  */
 @Service
 public class SseService {

@@ -170,7 +170,17 @@ class ThietbiqnuApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/user/dashboard"));
 
-        mockMvc.perform(formLogin("/login").user("4651050099").password("QNU@4651050099"))
+        User tempFirstLogin = new User();
+        tempFirstLogin.setUserCode("TEST_FIRST_01");
+        tempFirstLogin.setFullName("Sinh viên Đăng nhập lần đầu");
+        tempFirstLogin.setEmail("test_first_01@st.qnu.edu.vn");
+        tempFirstLogin.setUserType("Student");
+        tempFirstLogin.setRole(roleRepository.findByRoleName("USER").orElseThrow());
+        tempFirstLogin.setPasswordHash(passwordEncoder.encode("QNU@TEST_FIRST_01"));
+        tempFirstLogin.setMustChangePassword(true);
+        userRepository.save(tempFirstLogin);
+
+        mockMvc.perform(formLogin("/login").user("TEST_FIRST_01").password("QNU@TEST_FIRST_01"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/change-password?firstLogin"));
 

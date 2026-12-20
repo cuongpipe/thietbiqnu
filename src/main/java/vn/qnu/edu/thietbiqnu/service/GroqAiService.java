@@ -28,7 +28,7 @@ import vn.qnu.edu.thietbiqnu.repository.RoomRepository;
 import vn.qnu.edu.thietbiqnu.repository.ShiftConfigRepository;
 
 /**
- * Dịch vụ Trợ lý AI Chatbot tra cứu cấu hình thiết bị và gợi ý phòng học trống theo dữ liệu thực tế MySQL qua Groq Cloud API (UC03, NFR-01.4).
+ * Dịch vụ Trợ lý AI Chatbot tra cứu cấu hình thiết bị và gợi ý phòng học trống theo dữ liệu thực tế MySQL qua Groq Cloud API (UC03, NFR-01.3).
  */
 @Service
 @Slf4j
