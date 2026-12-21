@@ -56,4 +56,12 @@ public class Device {
             this.createdAt = LocalDateTime.now();
         }
     }
+
+    public boolean isReady() {
+        return "Ready".equalsIgnoreCase(status);
+    }
+
+    public boolean isDisposed() {
+        return "Disposed".equalsIgnoreCase(status);
+    }
 }

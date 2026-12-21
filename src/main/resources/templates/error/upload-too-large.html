@@ -7,6 +7,9 @@
         <span class="badge-clean badge-warning mono-data mb-3">HTTP 413</span>
         <h1 class="clean-title fs-4 mb-2">Tệp tải lên quá lớn</h1>
         <p class="clean-muted mb-4" style="font-size: 14px;">
+            <strong th:text="${errorMessage}">Kích thước ảnh vượt quá giới hạn tối đa 10 MB.</strong>
+        </p>
+        <p class="clean-muted mb-4" style="font-size: 13px;">
             Vui lòng chọn ảnh hoặc tệp có dung lượng không vượt quá
             <strong th:text="${maxUploadSize}">10 MB</strong>, sau đó thử lại.
         </p>
@@ -14,5 +17,6 @@
     </section>
 </main>
 <div th:replace="~{fragments/layout :: scripts}"></div>
+    <div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

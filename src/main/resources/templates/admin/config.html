@@ -213,6 +213,7 @@
 </dialog>
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
+    <div th:replace="~{fragments/layout :: footer}"></div>
 <script>
     function openShiftDialog(btn) {
         document.getElementById('shiftIdField').value = btn ? btn.dataset.id : '';

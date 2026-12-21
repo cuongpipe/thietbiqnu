@@ -16,7 +16,7 @@
     <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;" th:text="${errorMessage}"></div>
 
-<section class="clean-card p-3 mb-4">
+    <section class="clean-card p-3 mb-4">
         <search>
             <form th:action="@{/storekeeper/unlock}" method="get" class="row g-2">
                 <div class="col-12 col-md-9">
@@ -31,6 +31,7 @@
             </form>
         </search>
     </section>
+
     <section class="clean-card p-4">
         <div class="table-scroll">
             <table class="table table-hover align-middle">
@@ -48,8 +49,7 @@
                     <tr th:if="${#lists.isEmpty(penaltyUsers)}">
                         <td colspan="6" class="text-center clean-muted py-4">Không có tài khoản vi phạm phù hợp.</td>
                     </tr>
-                    <tr th:each="u : ${penaltyUsers}"
-                        th:with="lateList=${lateTicketsByUser[u.userId]}">
+                    <tr th:each="u : ${penaltyUsers}">
                         <td class="col-nowrap"><code th:text="${u.userCode}">4651050032</code></td>
                         <td>
                             <div class="fw-semibold" th:text="${u.fullName}">Sinh viên</div>
@@ -63,28 +63,28 @@
                                       th:text="${u.penaltyCount + '/3'}">3/3</span>
                             </div>
                         </td>
-                        <td style="min-width: 240px;">
-                            <span th:if="${lateList == null or #lists.isEmpty(lateList)}" class="clean-muted" style="font-size: 12.5px;">
+                        <td style="min-width: 240px;" th:with="userLateTickets=${lateTicketsByUser != null ? lateTicketsByUser[u.userId] : null}">
+                            <span th:if="${userLateTickets == null or #lists.isEmpty(userLateTickets)}" class="clean-muted" style="font-size: 12.5px;">
                                 Chưa có phiếu trễ ghi nhận
                             </span>
-                            <details th:if="${lateList != null and !#lists.isEmpty(lateList)}" style="font-size: 12.5px;">
+                            <details th:if="${userLateTickets != null and !#lists.isEmpty(userLateTickets)}" style="font-size: 12.5px;">
                                 <summary class="fw-medium" style="cursor: pointer; color: var(--accent-hover);"
-                                         th:text="'Xem ' + ${#lists.size(lateList)} + ' lượt quá hạn'">
+                                         th:text="'Xem ' + ${#lists.size(userLateTickets)} + ' lượt quá hạn'">
                                     Xem lịch sử
                                 </summary>
                                 <ul class="list-unstyled mt-2 mb-0 ps-2 border-start" style="border-color: var(--border-strong) !important;">
-                                    <li th:each="lt : ${lateList}" class="mb-2">
+                                    <li th:each="ticket : ${userLateTickets}" class="mb-2">
                                         <div>
-                                            <strong class="mono-data" th:text="'#TK-' + ${lt.ticketId}">#TK-1</strong>
-                                            · <code th:text="${lt.device.deviceId}">DEV-01</code>
-                                            (<span th:text="${lt.room.roomName}">A2-301</span>)
+                                            <strong class="mono-data" th:text="'#TK-' + ${ticket.ticketId}">#TK-1</strong>
+                                            · <code th:text="${ticket.device.deviceId}">DEV-01</code>
+                                            (<span th:text="${ticket.room.roomName}">A2-301</span>)
                                         </div>
                                         <div class="clean-muted mono-data" style="font-size: 11.5px;">
-                                            Hạn: <span th:text="${#temporals.format(lt.deadlineTime, 'dd/MM HH:mm')}">11:50</span>
-                                            · Trả: <span th:text="${lt.returnTime != null ? #temporals.format(lt.returnTime, 'dd/MM HH:mm') : 'Chưa trả'}">12:05</span>
+                                            Hạn: <span th:text="${#temporals.format(ticket.deadlineTime, 'dd/MM HH:mm')}">11:50</span>
+                                            · Trả: <span th:text="${ticket.returnTime != null ? #temporals.format(ticket.returnTime, 'dd/MM HH:mm') : 'Chưa trả'}">12:05</span>
                                         </div>
                                         <div class="clean-muted" style="font-size: 11.5px;"
-                                             th:text="${lt.notes != null ? lt.notes : 'Đang quá hạn chưa thu hồi'}">Ghi chú</div>
+                                             th:text="${ticket.notes != null ? ticket.notes : 'Đang quá hạn chưa thu hồi'}">Ghi chú</div>
                                     </li>
                                 </ul>
                             </details>
@@ -109,5 +109,6 @@
 </main>
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
+<div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

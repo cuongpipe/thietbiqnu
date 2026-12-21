@@ -311,7 +311,7 @@ public class AdminController {
                 .filter(d -> "Maintenance".equalsIgnoreCase(d.getStatus()))
                 .toList();
         var disposedDevices = roomDevices.stream()
-                .filter(d -> "Disposed".equalsIgnoreCase(d.getStatus()))
+                .filter(d -> d.isDisposed())
                 .toList();
         var borrowTickets = reportService.getBorrowTicketHistory(roomId, fromDate, toDate);
 

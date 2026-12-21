@@ -309,6 +309,92 @@ textarea.form-control {
   padding: clamp(28px, 4vw, 58px) clamp(22px, 4vw, 64px) 72px;
 }
 
+.app-footer {
+  margin: 0 0 0 var(--rail-width);
+  padding: 30px clamp(22px, 4vw, 64px) 34px;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 3%) 1px, transparent 1px) 0 0 / 28px 28px,
+    #102d38;
+  color: rgb(237 245 241 / 72%);
+  font-size: 0.82rem;
+}
+
+.app-footer-inner {
+  width: min(calc(100% - var(--rail-width)), 1520px);
+  max-width: 1520px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px 40px;
+  align-items: start;
+}
+
+.app-footer-brand {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.app-footer-mark {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 6%);
+  color: #fff;
+}
+
+.app-footer-title {
+  display: block;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.app-footer-text {
+  margin: 6px 0 0;
+  max-width: 52ch;
+}
+
+.app-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-content: start;
+  padding-top: 4px;
+}
+
+.app-footer-links a {
+  color: rgb(237 245 241 / 80%);
+  text-decoration: none;
+}
+
+.app-footer-links a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.app-footer-note {
+  color: rgb(237 245 241 / 45%);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-footer-copy {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  color: rgb(237 245 241 / 45%);
+  font-size: 0.74rem;
+}
+
 .page-header {
   display: flex;
   flex-wrap: wrap;
@@ -1104,5 +1190,69 @@ dialog.native-dialog::backdrop {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-footer {
+    padding: 24px 18px 26px;
+  }
+
+  .app-footer-inner {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .app-footer-brand {
+    gap: 12px;
+  }
+
+  .app-footer-mark {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .app-footer-title {
+    font-size: 1.2rem;
+  }
+
+  .app-footer-links {
+    gap: 6px 16px;
+  }
+}
+
+@media (min-width: 992px) {
+  .user-dashboard-header {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .user-dashboard-header > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .user-dashboard-header > div:last-child {
+    flex: 0 0 auto;
+  }
+}
+
+.incident-actions {
+  flex-wrap: wrap;
+}
+
+.incident-actions #openIncidentCamBtn {
+  flex: 0 0 auto;
+}
+
+.incident-actions #incidentPhotoStatus {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .incident-actions {
+    flex-wrap: nowrap;
   }
 }

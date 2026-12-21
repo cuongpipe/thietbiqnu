@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2314766d'/%3E%3Cg transform='translate(4,4)' fill='none' stroke='%23ffffff' stroke-width='1.9' stroke-linecap='square'%3E%3Crect x='3' y='3' width='7' height='7'/%3E%3Crect x='14' y='3' width='7' height='7'/%3E%3Crect x='3' y='14' width='7' height='7'/%3E%3Cpath d='M14 14h3v3h-3zM20 14v7h-7'/%3E%3C/g%3E%3C/svg%3E">
     <title th:text="${pageTitle} + ' | Hệ thống Thiết bị QNU'">Hệ thống Thiết bị QNU</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -116,6 +117,31 @@
         });
     </script>
 </div>
+
+<footer th:fragment="footer" class="app-footer">
+    <div class="app-footer-inner">
+        <div class="app-footer-brand">
+            <span class="app-footer-mark" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+                    <rect x="3" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="3" width="7" height="7"></rect>
+                    <rect x="3" y="14" width="7" height="7"></rect>
+                    <path d="M14 14h3v3h-3zM20 14v7h-7"></path>
+                </svg>
+            </span>
+            <div>
+                <strong class="app-footer-title">QNU Equipment</strong>
+                <p class="app-footer-text">Hệ thống quản lý thiết bị, tem QR và kiểm kê phòng học của Trường Đại học Quy Nhơn.</p>
+            </div>
+        </div>
+        <div class="app-footer-links">
+            <a th:href="@{/}">Trang chủ</a>
+            <a th:if="${currentUser != null}" th:href="@{/change-password}">Đổi mật khẩu</a>
+            <span class="app-footer-note">Hệ thống nội bộ</span>
+        </div>
+        <p class="app-footer-copy">© 2026 Trường Đại học Quy Nhơn · Hệ thống Thiết bị QNU</p>
+    </div>
+</footer>
 
 </body>
 </html>

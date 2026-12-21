@@ -62,7 +62,7 @@ public class DeviceService {
     }
 
     /**
-     * Lấy danh sách thiết bị quản lý cho Cán bộ kho và Admin, hỗ trợ lọc theo phòng, nhóm và trạng thái (UC09).
+     * Lấy danh sách thiết bị quản lý cho Cán bộ quản lý thiết bị và Admin, hỗ trợ lọc theo phòng, nhóm và trạng thái (UC09).
      */
     @Transactional(readOnly = true)
     public List<Device> findAllDevices(Integer roomId, String groupType, String status) {
@@ -149,7 +149,7 @@ public class DeviceService {
                              Integer roomId, String specifications, String actorUserCode) {
         Device device = deviceRepository.findByIdForUpdate(deviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
-        if ("Disposed".equalsIgnoreCase(device.getStatus())) {
+        if (device.isDisposed()) {
             throw new IllegalArgumentException("Thiết bị đã ngừng sử dụng (Disposed), không thể chỉnh sửa.");
         }
         boolean locationOrCategoryChanged =

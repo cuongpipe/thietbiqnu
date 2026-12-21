@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -132,12 +133,12 @@ public class BorrowService {
         Device device = deviceRepository.findActiveByIdWithDetails(deviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị hợp lệ: " + deviceId));
 
-        if (!"ROTATING".equalsIgnoreCase(device.getCategory().getGroupType())) {
+        if (!device.getCategory().isRotating()) {
             throw new IllegalArgumentException(
                     "Thiết bị '" + device.getDeviceName() + "' thuộc nhóm Cố định, không cho mượn luân chuyển (BR-07).");
         }
 
-        if ("Ready".equalsIgnoreCase(device.getStatus())) {
+        if (device.isReady()) {
             return new DeviceScanInfo(
                     "BORROW",
                     device.getDeviceId(),
@@ -233,13 +234,13 @@ public class BorrowService {
         Device device = deviceRepository.findByIdForUpdate(deviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
 
-        if ("Disposed".equalsIgnoreCase(device.getStatus())) {
+        if (device.isDisposed()) {
             throw new IllegalArgumentException("Thiết bị đã ngừng sử dụng (Disposed).");
         }
-        if (!"ROTATING".equalsIgnoreCase(device.getCategory().getGroupType())) {
+        if (!device.getCategory().isRotating()) {
             throw new IllegalArgumentException("Thiết bị thuộc nhóm Cố định, không thể cấp phát mượn (BR-07).");
         }
-        if (!"Ready".equalsIgnoreCase(device.getStatus())
+        if (!device.isReady()
                 || borrowTicketRepository.existsByDevice_DeviceIdAndStatusIn(deviceId, OPEN_TICKET_STATUSES)) {
             throw new IllegalArgumentException("Thiết bị hiện không ở trạng thái Sẵn sàng (Ready).");
         }
@@ -375,7 +376,7 @@ public class BorrowService {
     }
 
     /**
-     * Lấy danh sách tài khoản đang bị khóa 3-Strike hoặc có điểm vi phạm để Cán bộ kho theo dõi và mở khóa (UC07).
+     * Lấy danh sách tài khoản đang bị khóa 3-Strike hoặc có điểm vi phạm để Cán bộ quản lý thiết bị theo dõi và mở khóa (UC07).
      */
     @Transactional(readOnly = true)
     public List<User> findPenaltyAccounts(String keyword) {
@@ -394,9 +395,15 @@ public class BorrowService {
         if (users == null || users.isEmpty()) {
             return Map.of();
         }
+        Map<Integer, List<BorrowTicket>> result = new HashMap<>();
+        for (User u : users) {
+            result.put(u.getUserId(), new ArrayList<>());
+        }
         List<Integer> userIds = users.stream().map(User::getUserId).toList();
-        return borrowTicketRepository.findLateTicketsByBorrowerIds(userIds).stream()
-                .collect(Collectors.groupingBy(t -> t.getBorrower().getUserId()));
+        borrowTicketRepository.findLateTicketsByBorrowerIds(userIds).stream()
+                .collect(Collectors.groupingBy(t -> t.getBorrower().getUserId()))
+                .forEach((id, tickets) -> result.put(id, tickets));
+        return result;
     }
 
     /**

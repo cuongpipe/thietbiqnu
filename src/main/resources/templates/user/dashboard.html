@@ -1,22 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="_csrf" th:content="${_csrf.token}">
-    <meta name="_csrf_header" th:content="${_csrf.headerName}">
-    <title>Cổng tra cứu thiết bị | QNU</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link th:href="@{/css/app.css}" rel="stylesheet">
-</head>
+<head th:replace="~{fragments/layout :: head('Cổng tra cứu thiết bị')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
 
 <main class="app-container">
-    <header class="page-header">
+    <header class="page-header user-dashboard-header">
         <div>
             <h1 class="page-header-title">Tra cứu thiết bị phòng học</h1>
             <p class="page-header-desc">Quét mã QR dán trên thiết bị để kiểm tra thông số, tình trạng hoặc gửi báo hỏng tại chỗ.</p>
@@ -80,6 +69,20 @@
                         </div>
                         <div class="small clean-muted mt-1"
                              th:text="${'Thông số: ' + (scannedDevice.specifications != null ? scannedDevice.specifications : 'Chưa cập nhật')}"></div>
+
+                        <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-2">
+                            <button type="button"
+                                    class="btn btn-sm btn-danger"
+                                    th:if="${scannedDevice.category.groupType == 'FIXED' and scannedDevice.status == 'Ready'}"
+                                    th:attr="data-device-id=${scannedDevice.deviceId}"
+                                    onclick="jumpToReportIncident(this.dataset.deviceId)">
+                                Báo hỏng thiết bị này
+                            </button>
+                            <span class="small clean-muted align-self-center"
+                                  th:if="${scannedDevice.category.groupType != 'FIXED' or scannedDevice.status != 'Ready'}">
+                                (Chỉ báo hỏng tại chỗ cho thiết bị cố định đang Ready)
+                            </span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -156,7 +159,7 @@
         </div>
     </details>
 
-    <details class="native-section" name="portal-sections">
+    <details class="native-section" name="portal-sections" id="reportIncidentSection">
         <summary>Báo hỏng tại chỗ (UC02)</summary>
         <div class="native-section-body" id="tabReportIncident">
             <div class="clean-card p-3">
@@ -167,8 +170,17 @@
                 <form th:action="@{/user/report-incident}" method="post" enctype="multipart/form-data" class="row g-3">
                     <div class="col-md-5">
                         <label for="incidentDeviceId" class="form-label small fw-medium">Mã thiết bị cố định</label>
-                        <input type="text" name="deviceId" id="incidentDeviceId" class="form-control"
-                               list="fixedDeviceHints" placeholder="VD: DEV-PROJ-A201" required>
+                        <div class="input-group">
+                            <input type="text" name="deviceId" id="incidentDeviceId" class="form-control"
+                                   list="fixedDeviceHints" placeholder="VD: DEV-PROJ-A201" required>
+                            <button type="button" id="toggleIncidentQrBtn" class="btn btn-outline-clean">
+                                Quét QR
+                            </button>
+                        </div>
+                        <div id="incidentQrWrapper" class="d-none mt-2 p-2 border rounded bg-light">
+                            <div id="incidentQrReader" style="width: 100%; max-width: 300px; margin: 0 auto;"></div>
+                            <div class="text-center small clean-muted mt-1">Đưa mã QR trên thiết bị vào khung hình</div>
+                        </div>
                         <datalist id="fixedDeviceHints">
                             <option th:each="d : ${devices}"
                                     th:if="${d.category.groupType == 'FIXED' and d.status == 'Ready'}"
@@ -179,7 +191,7 @@
                     <div class="col-md-7">
                         <label class="form-label small fw-medium d-block">Ảnh chụp hiện trường (bắt buộc chụp trực tiếp bằng camera sau)</label>
                         <input type="file" name="photo" id="incidentPhotoInput" accept="image/*" capture="environment" class="d-none" required>
-                        <div class="d-flex flex-wrap gap-2">
+                        <div class="d-flex gap-2 incident-actions">
                             <button type="button" id="openIncidentCamBtn" class="btn btn-outline-clean btn-sm">
                                 Mở camera sau chụp ảnh
                             </button>
@@ -293,12 +305,43 @@
     const csrfToken = document.querySelector('meta[name="_csrf"]').content;
     const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
 
+    function jumpToReportIncident(deviceId) {
+        const input = document.getElementById('incidentDeviceId');
+        const section = document.getElementById('reportIncidentSection');
+        const desc = document.getElementById('incidentDescription');
+
+        if (input && deviceId) {
+            input.value = deviceId;
+        }
+        if (section) {
+            section.open = true;
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        setTimeout(() => {
+            if (desc) desc.focus();
+        }, 300);
+    }
+
+    // Tự động điền sẵn mã vào form báo hỏng nếu người dùng vào bằng form thủ công ?q=...
+    const initialCode = document.getElementById('deviceCodeInput')?.value?.trim();
+    if (initialCode && document.getElementById('lookupSuccessCard')) {
+        const incidentInput = document.getElementById('incidentDeviceId');
+        if (incidentInput) incidentInput.value = initialCode;
+    }
+
     // 1. Quét mã QR tra cứu thiết bị bằng camera (UC01)
     let html5QrScanner = null;
     let cameraRunning = false;
     const toggleScanBtn = document.getElementById('toggleScanBtn');
     const qrReaderWrapper = document.getElementById('qrReaderWrapper');
     const deviceCodeInput = document.getElementById('deviceCodeInput');
+
+    // Biến cho camera quét QR ở mục Báo hỏng (UC02)
+    let incidentQrScanner = null;
+    let incidentQrRunning = false;
+    const toggleIncidentQrBtn = document.getElementById('toggleIncidentQrBtn');
+    const incidentQrWrapper = document.getElementById('incidentQrWrapper');
+    const incidentDeviceInput = document.getElementById('incidentDeviceId');
 
     function normalizeScannedCode(raw) {
         let code = (raw || '').trim();
@@ -323,8 +366,16 @@
                 resultBox.innerHTML = `<div class="alert alert-warning border py-2 mb-0">${escapeHtml(data.error || 'Không tìm thấy thiết bị.')}</div>`;
                 return;
             }
+
+            // Tự điền sẵn mã thiết bị vào ô Báo hỏng
+            if (incidentDeviceInput) {
+                incidentDeviceInput.value = data.deviceId;
+            }
+
+            const canReport = (data.status === 'Ready') && (!data.groupType || data.groupType === 'FIXED');
             const badgeClass = data.status === 'Ready' ? 'badge-success'
                 : (data.status === 'InUse' ? 'badge-accent' : 'badge-warning');
+
             resultBox.innerHTML = `
                 <div class="border rounded p-3 bg-light">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
@@ -340,6 +391,15 @@
                         <span>Loại: <strong>${escapeHtml(data.categoryName)}</strong></span>
                     </div>
                     <div class="small clean-muted mt-1">Thông số: ${escapeHtml(data.specifications)}</div>
+                    <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-2">
+                        ${canReport
+                            ? `<button type="button" class="btn btn-sm btn-danger"
+                                       onclick="jumpToReportIncident('${escapeHtml(data.deviceId)}')">
+                                   Báo hỏng thiết bị này
+                               </button>`
+                            : `<span class="small clean-muted">(Chỉ báo hỏng tại chỗ cho thiết bị cố định đang Ready)</span>`
+                        }
+                    </div>
                 </div>`;
         } catch (err) {
             resultBox.innerHTML = '<div class="alert alert-danger border py-2 mb-0">Lỗi kết nối khi tra cứu thiết bị.</div>';
@@ -354,6 +414,14 @@
             toggleScanBtn.textContent = 'Bật camera quét QR';
             return;
         }
+        // Tắt camera báo hỏng nếu đang mở để tránh xung đột
+        if (incidentQrRunning && incidentQrScanner) {
+            await incidentQrScanner.stop();
+            incidentQrRunning = false;
+            incidentQrWrapper.classList.add('d-none');
+            toggleIncidentQrBtn.textContent = 'Quét QR';
+        }
+
         qrReaderWrapper.classList.remove('d-none');
         toggleScanBtn.textContent = 'Tắt camera';
         html5QrScanner = new Html5Qrcode('qrReader');
@@ -375,6 +443,49 @@
             qrReaderWrapper.classList.add('d-none');
             toggleScanBtn.textContent = 'Bật camera quét QR';
             alert('Không thể truy cập camera trên trình duyệt này. Vui lòng nhập mã thiết bị thủ công.');
+        }
+    });
+
+    // 1b. Quét mã QR điền trực tiếp vào ô Mã thiết bị cố định (Báo hỏng UC02)
+    toggleIncidentQrBtn.addEventListener('click', async () => {
+        if (incidentQrRunning && incidentQrScanner) {
+            await incidentQrScanner.stop();
+            incidentQrRunning = false;
+            incidentQrWrapper.classList.add('d-none');
+            toggleIncidentQrBtn.textContent = 'Quét QR';
+            return;
+        }
+        // Tắt camera tra cứu phía trên nếu đang mở để tránh xung đột
+        if (cameraRunning && html5QrScanner) {
+            await html5QrScanner.stop();
+            cameraRunning = false;
+            qrReaderWrapper.classList.add('d-none');
+            toggleScanBtn.textContent = 'Bật camera quét QR';
+        }
+
+        incidentQrWrapper.classList.remove('d-none');
+        toggleIncidentQrBtn.textContent = 'Tắt';
+        incidentQrScanner = new Html5Qrcode('incidentQrReader');
+        try {
+            await incidentQrScanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 200, height: 200 } },
+                async (decodedText) => {
+                    const cleanCode = normalizeScannedCode(decodedText);
+                    incidentDeviceInput.value = cleanCode;
+                    await incidentQrScanner.stop();
+                    incidentQrRunning = false;
+                    incidentQrWrapper.classList.add('d-none');
+                    toggleIncidentQrBtn.textContent = 'Quét QR';
+                    document.getElementById('incidentDescription')?.focus();
+                },
+                () => {}
+            );
+            incidentQrRunning = true;
+        } catch (err) {
+            incidentQrWrapper.classList.add('d-none');
+            toggleIncidentQrBtn.textContent = 'Quét QR';
+            alert('Không thể truy cập camera để quét QR. Vui lòng nhập mã thiết bị thủ công.');
         }
     });
 
@@ -549,5 +660,6 @@
 </script>
 
     <div th:replace="~{fragments/layout :: scripts}"></div> <!-- kết nối layout.html-->
+    <div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

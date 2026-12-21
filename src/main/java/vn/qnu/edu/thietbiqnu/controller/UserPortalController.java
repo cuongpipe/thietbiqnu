@@ -69,7 +69,7 @@ public class UserPortalController {
                             @RequestParam(value = "q", required = false) String queryCode,
                             Model model) {
         User currentUser = authService.getByUserCode(authentication.getName());
-        String accountQrCode = "USR-" + currentUser.getUserCode();
+        String accountQrCode = currentUser.getAccountQrContent();
 
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("accountQrCode", accountQrCode);
@@ -138,7 +138,7 @@ public class UserPortalController {
     }
 
     /**
-     * API hỏi đáp Trợ lý AI Chatbot tra cứu thiết bị và gợi ý phòng trống trong ca (UC03, NFR-01.4).
+     * API hỏi đáp Trợ lý AI Chatbot tra cứu thiết bị và gợi ý phòng trống trong ca (UC03, NFR-01.3).
      */
     @PostMapping("/api/ai-chat")
     @ResponseBody

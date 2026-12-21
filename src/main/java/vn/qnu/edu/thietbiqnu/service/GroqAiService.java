@@ -139,15 +139,15 @@ public class GroqAiService {
         return """
                 NỘI QUY QUẢN LÝ & MƯỢN TRẢ THIẾT BỊ QNU:
                 1. Quy định mượn/trả theo ca học:
-                   - Người dùng xuất trình mã QR cá nhân tại Phòng trực để Thủ kho quét cho mượn thiết bị luân chuyển.
+                   - Người dùng xuất trình mã QR cá nhân tại Phòng trực để Cán bộ quản lý thiết bị quét cho mượn thiết bị luân chuyển.
                    - Hạn trả là thời điểm kết thúc ca học đã đăng ký; hệ thống không áp dụng thời gian ân hạn. Trả sau hạn dù 1 phút vẫn bị tính là trả quá hạn.
                 2. Quy tắc khóa tự động 3-Strike:
                    - Mỗi lần trả thiết bị quá hạn sẽ cộng 01 điểm vi phạm (penaltyCount).
                    - Khi tích lũy đủ 3/3 vi phạm, tài khoản tự động bị khóa quyền mượn thiết bị (IsBorrowLocked).
-                   - Để mở khóa, người dùng cần đến trực tiếp Phòng trực để Thủ kho kiểm tra lịch sử và thực hiện mở khóa.
+                   - Để mở khóa, người dùng cần đến trực tiếp Phòng trực để Cán bộ quản lý thiết bị kiểm tra lịch sử và thực hiện mở khóa.
                 3. Quy trình báo hỏng thiết bị:
                    - Thiết bị Cố định tại phòng học (máy chiếu, TV, PC Lab...) đang ở trạng thái Sẵn sàng: người dùng mở tab "Báo hỏng tại chỗ (UC02)" hoặc quét QR thiết bị, nhập mô tả lỗi (tối thiểu 10 ký tự) và bắt buộc chụp ảnh hiện trường trực tiếp từ camera sau.
-                   - Thiết bị Luân chuyển (micro, remote, cáp tín hiệu...): không gửi phiếu online, người dùng mang trực tiếp thiết bị ra Phòng trực để Thủ kho tiếp nhận và chuyển Kỹ thuật viên kiểm tra.
+                   - Thiết bị Luân chuyển (micro, remote, cáp tín hiệu...): không gửi phiếu online, người dùng mang trực tiếp thiết bị ra Phòng trực để Cán bộ quản lý thiết bị tiếp nhận và chuyển Kỹ thuật viên kiểm tra.
                 """;
     }
 
@@ -210,7 +210,7 @@ public class GroqAiService {
             sb.append("- ").append(d.getDeviceId())
                     .append(" | ").append(d.getDeviceName())
                     .append(" | Phòng ").append(d.getRoom().getRoomName())
-                    .append(" | Nhóm ").append("FIXED".equalsIgnoreCase(d.getCategory().getGroupType()) ? "Cố định" : "Luân chuyển")
+                    .append(" | Nhóm ").append(d.getCategory().isFixed() ? "Cố định" : "Luân chuyển")
                     .append(" | Trạng thái: ").append(d.getStatus())
                     .append(" | Cấu hình: ").append(d.getSpecifications() != null ? d.getSpecifications() : "N/A")
                     .append("\n");

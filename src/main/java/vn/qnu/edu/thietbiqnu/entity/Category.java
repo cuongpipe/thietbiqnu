@@ -35,4 +35,12 @@ public class Category {
         this.categoryName = categoryName;
         this.groupType = groupType;
     }
+
+    public boolean isRotating() {
+        return "ROTATING".equalsIgnoreCase(groupType);
+    }
+
+    public boolean isFixed() {
+        return "FIXED".equalsIgnoreCase(groupType);
+    }
 }

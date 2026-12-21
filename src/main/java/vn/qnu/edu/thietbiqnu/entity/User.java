@@ -88,4 +88,8 @@ public class User {
         this.penaltyCount = 0;
         this.borrowLocked = false;
     }
+
+    public String getAccountQrContent() {
+        return "USR-" + userCode;
+    }
 }

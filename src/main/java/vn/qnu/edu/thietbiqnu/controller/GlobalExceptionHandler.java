@@ -13,7 +13,10 @@ import org.springframework.web.servlet.ModelAndView;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    @ExceptionHandler({
+        MaxUploadSizeExceededException.class,
+        org.springframework.web.multipart.MultipartException.class
+    })
     public ModelAndView handleMaxUploadSizeExceeded(HttpServletRequest request,
                                                     HttpServletResponse response) {
         response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
@@ -25,6 +28,7 @@ public class GlobalExceptionHandler {
         ModelAndView modelAndView = new ModelAndView("error/upload-too-large");
         modelAndView.addObject("backUrl", backUrl);
         modelAndView.addObject("maxUploadSize", "10 MB");
+        modelAndView.addObject("errorMessage", "Kích thước ảnh vượt quá giới hạn tối đa 10 MB.");
         return modelAndView;
     }
 }

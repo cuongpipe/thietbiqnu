@@ -3,6 +3,8 @@ package vn.qnu.edu.thietbiqnu.controller;
 import java.time.Clock;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
+import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.BorrowService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
@@ -153,9 +156,11 @@ public class StorekeeperBorrowController {
                              @RequestParam(value = "keyword", required = false) String keyword,
                              Model model) {
         var penaltyUsers = borrowService.findPenaltyAccounts(keyword);
+        List<User> penaltyUsersSafe = penaltyUsers != null ? penaltyUsers : Collections.emptyList();
+        var lateTicketsByUser = borrowService.getLateTicketsByUser(penaltyUsersSafe);
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
-        model.addAttribute("penaltyUsers", penaltyUsers);
-        model.addAttribute("lateTicketsByUser", borrowService.getLateTicketsByUser(penaltyUsers));
+        model.addAttribute("penaltyUsers", penaltyUsersSafe);
+        model.addAttribute("lateTicketsByUser", lateTicketsByUser != null ? lateTicketsByUser : Collections.emptyMap());
         model.addAttribute("keyword", keyword);
         return "storekeeper/unlock";
     }

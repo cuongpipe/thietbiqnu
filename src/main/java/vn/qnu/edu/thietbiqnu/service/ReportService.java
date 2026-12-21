@@ -72,10 +72,10 @@ public class ReportService {
     }
 
     public DashboardReportStats getSummaryStats(List<Device> filteredDevices, List<BorrowTicket> borrows) {
-        long totalManaged = filteredDevices.stream().filter(d -> !"Disposed".equalsIgnoreCase(d.getStatus())).count();
-        long ready = filteredDevices.stream().filter(d -> "Ready".equalsIgnoreCase(d.getStatus())).count();
+        long totalManaged = filteredDevices.stream().filter(d -> !d.isDisposed()).count();
+        long ready = filteredDevices.stream().filter(d -> d.isReady()).count();
         long maintenance = filteredDevices.stream().filter(d -> "Maintenance".equalsIgnoreCase(d.getStatus())).count();
-        long disposed = filteredDevices.stream().filter(d -> "Disposed".equalsIgnoreCase(d.getStatus())).count();
+        long disposed = filteredDevices.stream().filter(d -> d.isDisposed()).count();
         double readyRate = totalManaged == 0 ? 0.0 : Math.round((ready * 1000.0) / totalManaged) / 10.0;
 
         long totalBorrows = borrows.size();

@@ -88,14 +88,14 @@ public class IncidentService {
 
         Device device = deviceRepository.findByIdForUpdate(deviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
-        if ("Disposed".equalsIgnoreCase(device.getStatus())) {
+        if (device.isDisposed()) {
             throw new IllegalArgumentException("Thiết bị đã ngừng sử dụng (Disposed).");
         }
-        if (!"FIXED".equalsIgnoreCase(device.getCategory().getGroupType())) {
+        if (!device.getCategory().isFixed()) {
             throw new IllegalArgumentException(
                     "Thiết bị luân chuyển bị hỏng vui lòng mang trực tiếp ra Phòng trực báo cho Cán bộ quản lý thiết bị.");
         }
-        if (!"Ready".equalsIgnoreCase(device.getStatus())) {
+        if (!device.isReady()) {
             throw new IllegalArgumentException(
                     "Thiết bị hiện ở trạng thái '" + device.getStatus() + "', không thể gửi thêm báo hỏng mới.");
         }
@@ -158,7 +158,7 @@ public class IncidentService {
 
         SavedImage savedImg = validateAndSavePhoto(photo);
         User storekeeper = userRepository.findByUserCode(storekeeperCode)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản Cán bộ kho."));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản Cán bộ quản lý thiết bị."));
 
         boolean isLate = "Overdue".equalsIgnoreCase(borrowTicket.getStatus())
                 || now.isAfter(borrowTicket.getDeadlineTime());

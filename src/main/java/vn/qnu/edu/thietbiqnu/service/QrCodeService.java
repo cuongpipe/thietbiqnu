@@ -108,7 +108,7 @@ public class QrCodeService {
                 if (i + col < devices.size()) {
                     Device d = devices.get(i + col);
                     String qrUri = generateQrBase64(d.getDeviceId(), 180);
-                    String groupLabel = "FIXED".equalsIgnoreCase(d.getCategory().getGroupType())
+                    String groupLabel = d.getCategory().isFixed()
                             ? "Cố định" : "Luân chuyển";
                     html.append("<td class=\"cell\">");
                     html.append("<img class=\"qr\" src=\"").append(qrUri).append("\" alt=\"QR\"/>");

@@ -1,5 +1,6 @@
 package vn.qnu.edu.thietbiqnu.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -13,6 +14,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
+// Thêm 2 dòng import này ở đầu file:
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+
+
 
 /**
  * Controller xử lý đăng nhập, điều hướng trang chủ theo vai trò, đổi mật khẩu và trang lỗi 403 (UC15).
@@ -88,7 +94,7 @@ public class AuthController {
     /**
      * Trả về mã lỗi HTTP 403 và giao diện thông báo từ chối truy cập khi vượt quyền RBAC (NFR-03.1).
      */
-    @GetMapping("/error/403")
+    @RequestMapping(value = "/error/403", method = {RequestMethod.GET, RequestMethod.POST})
     public String accessDenied(HttpServletResponse response, Authentication authentication, Model model) {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         if (authentication != null && authentication.isAuthenticated()
@@ -100,5 +106,15 @@ public class AuthController {
             model.addAttribute("homeUrl", "/login");
         }
         return "error/403";
+    }
+
+
+    @RequestMapping(value = "/error/upload-too-large", method = {RequestMethod.GET, RequestMethod.POST})
+    public String uploadTooLarge(HttpServletRequest request, HttpServletResponse response, Model model) {
+        response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+        model.addAttribute("backUrl", request.getAttribute("backUrl") != null ? request.getAttribute("backUrl") : "/user/dashboard");
+        model.addAttribute("maxUploadSize", "10 MB");
+        model.addAttribute("errorMessage", "Kích thước ảnh vượt quá giới hạn tối đa 10 MB.");
+        return "error/upload-too-large";
     }
 }

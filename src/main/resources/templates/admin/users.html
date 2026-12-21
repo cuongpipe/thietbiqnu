@@ -262,6 +262,7 @@
 </dialog>
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
+    <div th:replace="~{fragments/layout :: footer}"></div>
 <script>
     function openEditUserDialog(btn) {
         document.getElementById('editUserDialogTitle').textContent = 'Cập nhật tài khoản ' + btn.dataset.code;
