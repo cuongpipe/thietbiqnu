@@ -12,6 +12,9 @@
             <p class="page-header-desc">Tra cứu mô tả báo hỏng, lý do Admin yêu cầu kiểm tra lại và kết luận xử lý của Kỹ thuật viên.</p>
         </hgroup>
         <span class="badge-clean mono-data" th:text="${#lists.size(incidents)} + ' phiếu'">0 phiếu</span>
+        <form th:action="@{/admin/incidents/clean-images}" method="post" class="d-inline ms-2">
+            <button type="submit" class="btn btn-sm btn-outline-clean">Dọn ảnh cũ (>12 tháng)</button>
+        </form>
     </div>
 
     <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3"
@@ -47,8 +50,12 @@
                     <section class="incident-description-box" aria-label="Mô tả báo hỏng">
                         <h3 class="incident-section-label">Mô tả người báo</h3>
                         <p class="incident-description" th:text="${inc.description}">Mô tả tình trạng hư hỏng</p>
-                        <a class="btn btn-sm btn-outline-clean" th:href="@{${inc.imagePath}}" target="_blank" rel="noopener">
+                        <a th:if="${inc.imagePath != null}" class="btn btn-sm btn-outline-clean" th:href="@{${inc.imagePath}}" target="_blank" rel="noopener">
                             Xem ảnh hiện trường
+                        </a>
+                        <span th:if="${inc.imagePath == null}" class="small clean-muted">Đã dọn ảnh (quá 12 tháng)</span>
+                        <a th:if="${inc.resolvedImagePath != null}" class="btn btn-sm btn-outline-clean mt-1" th:href="@{${inc.resolvedImagePath}}" target="_blank" rel="noopener">
+                            Xem ảnh sau sửa
                         </a>
                     </section>
 

@@ -23,6 +23,7 @@ import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.BorrowService;
 import vn.qnu.edu.thietbiqnu.service.ConfigService;
 import vn.qnu.edu.thietbiqnu.service.DeviceService;
+import vn.qnu.edu.thietbiqnu.service.ImageRetentionService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
 import vn.qnu.edu.thietbiqnu.service.QrCodeService;
 import vn.qnu.edu.thietbiqnu.service.ReportService;
@@ -44,12 +45,20 @@ public class AdminController {
     private final QrCodeService qrCodeService;
     private final ReportService reportService;
     private final IncidentService incidentService;
+    private final ImageRetentionService imageRetentionService;
 
     @GetMapping("/incidents")
     public String incidentsPage(Authentication authentication, Model model) {
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
         model.addAttribute("incidents", incidentService.findAllIncidents());
         return "admin/incidents";
+    }
+
+    @PostMapping("/incidents/clean-images")
+    public String cleanOldImages(RedirectAttributes redirectAttributes) {
+        imageRetentionService.cleanOldImages();
+        redirectAttributes.addFlashAttribute("successMessage", "Đã dọn ảnh sự cố cũ hơn 12 tháng.");
+        return "redirect:/admin/incidents";
     }
 
     // --- UC09 & UC11: Quản lý thiết bị, xuất tem QR PDF và ngừng sử dụng (Disposed) ---

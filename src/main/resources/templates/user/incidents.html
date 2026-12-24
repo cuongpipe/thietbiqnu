@@ -53,6 +53,11 @@
                         <span class="badge-clean"
                               th:classappend="${inc.status == 'Pending' ? 'badge-warning' : (inc.status == 'Processing' ? 'badge-accent' : (inc.status == 'Resolved' ? 'badge-success' : (inc.status == 'Cancelled' ? 'badge-danger' : 'badge-secondary')))}"
                               th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Processing' ? 'Đang xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Cancelled' ? 'Đã thu hồi' : inc.status)))}"></span>
+                        <div th:if="${inc.imagePath != null or inc.resolvedImagePath != null}" class="mt-1">
+                            <a th:if="${inc.imagePath != null}" th:href="${inc.imagePath}" target="_blank" class="small d-block">Ảnh báo hỏng</a>
+                            <a th:if="${inc.resolvedImagePath != null}" th:href="${inc.resolvedImagePath}" target="_blank" class="small d-block">Ảnh sau sửa</a>
+                        </div>
+                        <span th:if="${inc.imagePath == null and inc.resolvedImagePath == null}" class="small clean-muted d-block mt-1">Đã dọn ảnh (quá 12 tháng)</span>
                     </td>
                     <td>
                         <form th:if="${inc.status == 'Pending'}"

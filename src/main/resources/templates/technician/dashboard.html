@@ -75,7 +75,7 @@
                             <div class="incident-section-label">Xử lý &amp; cập nhật trạng thái</div>
                             <form th:if="${inc.status == 'Processing' and inc.technician != null and inc.technician.userCode == currentUser.userCode}"
                                   th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/resolve'}"
-                                  method="post" class="d-grid gap-2">
+                                  method="post" class="d-grid gap-2" enctype="multipart/form-data">
                                 <input type="text" name="resolutionNote" class="form-control form-control-sm"
                                         maxlength="500" required
                                         th:value="${inc.resolutionNote}"
@@ -84,6 +84,7 @@
                                     <option value="Resolved">Đã sửa xong (về Ready)</option>
                                     <option value="Maintenance">Hỏng nặng (Maintenance)</option>
                                 </select>
+                                <input type="file" name="resolutionPhoto" accept="image/*" capture="environment" class="form-control form-control-sm" required>
                                 <button type="submit" class="btn btn-primary-clean btn-sm">Cập nhật kết quả</button>
                             </form>
                             <form th:if="${inc.status == 'Pending'}"

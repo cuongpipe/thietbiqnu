@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
@@ -39,11 +40,12 @@ public class TechnicianController {
     @PostMapping("/incidents/{incidentId}/resolve")
     public String resolveIncident(Authentication authentication,
                                   @PathVariable("incidentId") Integer incidentId,
-                                  @RequestParam("outcome") String outcome,
-                                  @RequestParam(value = "resolutionNote", required = false) String resolutionNote,
-                                  RedirectAttributes redirectAttributes) {
+@RequestParam("outcome") String outcome,
+                                   @RequestParam(value = "resolutionNote", required = false) String resolutionNote,
+                                   @RequestParam(value = "resolutionPhoto", required = false) MultipartFile resolutionPhoto,
+                                   RedirectAttributes redirectAttributes) {
         try {
-            incidentService.resolveIncident(incidentId, outcome, resolutionNote, authentication.getName());
+            incidentService.resolveIncident(incidentId, outcome, resolutionNote, authentication.getName(), resolutionPhoto);
             String label = "Resolved".equalsIgnoreCase(outcome)
                     ? "Đã khắc phục và khôi phục thiết bị về Ready."
                     : "Đã chuyển thiết bị sang Cần thay thế (Maintenance) để đề xuất Admin xem xét.";
