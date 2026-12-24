@@ -63,6 +63,9 @@ public class IncidentTicket {
     @Column(name = "ResolvedTime")
     private LocalDateTime resolvedTime;
 
+    @Column(name = "ResolvedImagePath", length = 500)
+    private String resolvedImagePath;
+
     @PrePersist
     protected void onCreate() {
         if (this.reportTime == null) {

@@ -212,7 +212,7 @@ public class IncidentService {
      */
     @Transactional
     public void takeOverIncident(Integer incidentId, String technicianCode) {
-        IncidentTicket ticket = incidentTicketRepository.findByIdWithDetails(incidentId)
+        IncidentTicket ticket = incidentTicketRepository.findByIdForUpdate(incidentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sự cố #INC-" + incidentId));
         if (!"Pending".equalsIgnoreCase(ticket.getStatus())) {
             throw new IllegalArgumentException("Phiếu sự cố #INC-" + incidentId + " không ở trạng thái Chờ xử lý, không thể nhận.");
@@ -244,7 +244,8 @@ public class IncidentService {
      * Chỉ kỹ thuật viên đã nhận phiếu (Processing) mới được cập nhật kết quả Resolved/Maintenance.
      */
     @Transactional
-    public void resolveIncident(Integer incidentId, String outcome, String resolutionNote, String technicianCode) {
+    public void resolveIncident(Integer incidentId, String outcome, String resolutionNote, String technicianCode,
+                                MultipartFile resolutionPhoto) {
         if (!"Resolved".equalsIgnoreCase(outcome) && !"Maintenance".equalsIgnoreCase(outcome)) {
             throw new IllegalArgumentException("Kết quả xử lý chỉ nhận Resolved hoặc Maintenance.");
         }
@@ -257,7 +258,7 @@ public class IncidentService {
         }
         String normalizedOutcome = "Resolved".equalsIgnoreCase(outcome) ? "Resolved" : "Maintenance";
 
-        IncidentTicket ticket = incidentTicketRepository.findByIdWithDetails(incidentId)
+        IncidentTicket ticket = incidentTicketRepository.findByIdForUpdate(incidentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sự cố #INC-" + incidentId));
         if (!"Processing".equalsIgnoreCase(ticket.getStatus())) {
             throw new IllegalArgumentException("Phiếu sự cố #INC-" + incidentId + " chưa được Kỹ thuật viên nhận xử lý (Phải ở trạng thái Đang xử lý).");
@@ -271,9 +272,18 @@ public class IncidentService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Không tìm thấy thiết bị: " + ticket.getDevice().getDeviceId()));
 
+        String resolvedImagePath = null;
+        if (resolutionPhoto != null && !resolutionPhoto.isEmpty()) {
+            SavedImage savedImg = validateAndSavePhoto(resolutionPhoto);
+            resolvedImagePath = savedImg.webPath();
+        }
+
         ticket.setStatus(normalizedOutcome);
         ticket.setResolutionNote(cleanResolutionNote);
         ticket.setResolvedTime(LocalDateTime.now(clock));
+        if (resolvedImagePath != null) {
+            ticket.setResolvedImagePath(resolvedImagePath);
+        }
         incidentTicketRepository.save(ticket);
 
         device.setStatus("Resolved".equals(normalizedOutcome) ? "Ready" : "Maintenance");
@@ -301,7 +311,7 @@ public class IncidentService {
      */
     @Transactional
     public void withdrawIncident(Integer incidentId, String userCode) {
-        IncidentTicket ticket = incidentTicketRepository.findByIdWithDetails(incidentId)
+        IncidentTicket ticket = incidentTicketRepository.findByIdForUpdate(incidentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sự cố #INC-" + incidentId));
         if (!"Pending".equalsIgnoreCase(ticket.getStatus())) {
             throw new IllegalArgumentException("Chỉ có thể thu hồi phiếu sự cố đang ở trạng thái Chờ xử lý (Pending).");

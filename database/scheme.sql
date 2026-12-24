@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS `IncidentTickets` (
     `AdminReviewNote` VARCHAR(500) NULL,
     `ResolutionNote` VARCHAR(500) NULL,
     `ResolvedTime` DATETIME(6) NULL,
+    `ResolvedImagePath` VARCHAR(500) NULL,
     PRIMARY KEY (`IncidentId`),
     CONSTRAINT `FK_IncidentTickets_Reporter` FOREIGN KEY (`ReporterId`) REFERENCES `Users` (`UserId`),
     CONSTRAINT `FK_IncidentTickets_Device` FOREIGN KEY (`DeviceId`) REFERENCES `Devices` (`DeviceId`),
