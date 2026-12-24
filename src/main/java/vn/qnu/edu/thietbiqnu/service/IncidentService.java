@@ -129,7 +129,7 @@ public class IncidentService {
                 "deviceId", deviceId,
                 "status", "Pending"
         ));
-        telegramService.sendIncidentAlert(saved, savedImg.diskPath(), "Báo hỏng tại chỗ (UC02)");
+        telegramService.sendIncidentAlert(saved, savedImg.diskPath(), "Báo hỏng tại chỗ");
         return saved;
     }
 
@@ -202,12 +202,46 @@ public class IncidentService {
                 "deviceId", deviceId,
                 "status", "Pending"
         ));
-        telegramService.sendIncidentAlert(savedIncident, savedImg.diskPath(), "Ghi nhận hư hỏng lúc thu hồi (UC06)");
+        telegramService.sendIncidentAlert(savedIncident, savedImg.diskPath(), "Ghi nhận hư hỏng lúc thu hồi");
         return savedIncident;
     }
 
     /**
+     * Kỹ thuật viên nhận xử lý phiếu sự cố: chuyển từ Pending sang Processing và gán TechnicianId (UC10).
+     * Chỉ có thể nhận khi phiếu đang ở trạng thái Pending.
+     */
+    @Transactional
+    public void takeOverIncident(Integer incidentId, String technicianCode) {
+        IncidentTicket ticket = incidentTicketRepository.findByIdWithDetails(incidentId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sự cố #INC-" + incidentId));
+        if (!"Pending".equalsIgnoreCase(ticket.getStatus())) {
+            throw new IllegalArgumentException("Phiếu sự cố #INC-" + incidentId + " không ở trạng thái Chờ xử lý, không thể nhận.");
+        }
+
+        User technician = userRepository.findByUserCode(technicianCode)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản Kỹ thuật viên."));
+
+        ticket.setStatus("Processing");
+        ticket.setTechnician(technician);
+        incidentTicketRepository.save(ticket);
+
+        auditLogRepository.save(new AuditLog(
+                technician,
+                "NHAN_XU_LY_SU_CO",
+                "Kỹ thuật viên nhận xử lý phiếu #INC-" + incidentId + " (" + ticket.getDevice().getDeviceId() + ")."
+        ));
+
+        sseService.broadcast("incident-update", Map.of(
+                "incidentId", incidentId,
+                "deviceId", ticket.getDevice().getDeviceId(),
+                "status", "Processing",
+                "technicianCode", technician.getUserCode()
+        ));
+    }
+
+    /**
      * Kỹ thuật viên cập nhật kết quả kiểm tra & xử lý sự cố: Resolved (về Ready) hoặc Maintenance (chờ Admin UC11) (UC10, FR-09).
+     * Chỉ kỹ thuật viên đã nhận phiếu (Processing) mới được cập nhật kết quả Resolved/Maintenance.
      */
     @Transactional
     public void resolveIncident(Integer incidentId, String outcome, String resolutionNote, String technicianCode) {
@@ -225,18 +259,19 @@ public class IncidentService {
 
         IncidentTicket ticket = incidentTicketRepository.findByIdWithDetails(incidentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sự cố #INC-" + incidentId));
-        if (!"Pending".equalsIgnoreCase(ticket.getStatus())) {
-            throw new IllegalArgumentException("Phiếu sự cố #INC-" + incidentId + " đã được xử lý trước đó.");
+        if (!"Processing".equalsIgnoreCase(ticket.getStatus())) {
+            throw new IllegalArgumentException("Phiếu sự cố #INC-" + incidentId + " chưa được Kỹ thuật viên nhận xử lý (Phải ở trạng thái Đang xử lý).");
+        }
+        if (ticket.getTechnician() == null || !ticket.getTechnician().getUserCode().equalsIgnoreCase(technicianCode)) {
+            throw new IllegalArgumentException("Chỉ Kỹ thuật viên đã nhận phiếu sự cố #INC-" + incidentId + " mới được cập nhật kết quả xử lý.");
         }
 
-        User technician = userRepository.findByUserCode(technicianCode)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản Kỹ thuật viên."));
+        User technician = ticket.getTechnician();
         Device device = deviceRepository.findByIdForUpdate(ticket.getDevice().getDeviceId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Không tìm thấy thiết bị: " + ticket.getDevice().getDeviceId()));
 
         ticket.setStatus(normalizedOutcome);
-        ticket.setTechnician(technician);
         ticket.setResolutionNote(cleanResolutionNote);
         ticket.setResolvedTime(LocalDateTime.now(clock));
         incidentTicketRepository.save(ticket);
@@ -260,10 +295,52 @@ public class IncidentService {
         ));
     }
 
+    /**
+     * Người dùng thu hồi phiếu sự cố đã báo của mình: Pending → Cancelled, thiết bị về Ready (nếu đang UnderInspection),
+     * ghi AuditLog và phát SSE. Không áp dụng cho phiếu do Cán bộ quản lý thiết bị tạo (UC02).
+     */
+    @Transactional
+    public void withdrawIncident(Integer incidentId, String userCode) {
+        IncidentTicket ticket = incidentTicketRepository.findByIdWithDetails(incidentId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sự cố #INC-" + incidentId));
+        if (!"Pending".equalsIgnoreCase(ticket.getStatus())) {
+            throw new IllegalArgumentException("Chỉ có thể thu hồi phiếu sự cố đang ở trạng thái Chờ xử lý (Pending).");
+        }
+        if (ticket.getReporter() == null || !ticket.getReporter().getUserCode().equalsIgnoreCase(userCode)) {
+            throw new IllegalArgumentException("Chỉ người đã báo sự cố mới được thu hồi phiếu #INC-" + incidentId + ".");
+        }
+
+        Device device = deviceRepository.findByIdForUpdate(ticket.getDevice().getDeviceId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Không tìm thấy thiết bị: " + ticket.getDevice().getDeviceId()));
+
+        ticket.setStatus("Cancelled");
+        incidentTicketRepository.save(ticket);
+
+        if ("UnderInspection".equalsIgnoreCase(device.getStatus())) {
+            device.setStatus("Ready");
+            deviceRepository.save(device);
+        }
+
+        User reporter = ticket.getReporter();
+        auditLogRepository.save(new AuditLog(
+                reporter,
+                "THU_HOI_BAO_HONG",
+                "Người dùng thu hồi phiếu báo hỏng #INC-" + incidentId + " (" + device.getDeviceId() + ")."
+        ));
+
+        sseService.broadcast("incident-update", Map.of(
+                "incidentId", incidentId,
+                "deviceId", device.getDeviceId(),
+                "status", "Cancelled",
+                "deviceStatus", device.getStatus()
+        ));
+    }
+
     private String validateDescription(String description) {
         String clean = description == null ? "" : description.trim();
         if (clean.length() < 10) {
-            throw new IllegalArgumentException("Mô tả chi tiết lỗi phải có từ 10 ký tự trở lên (BR-06, BR-10).");
+            throw new IllegalArgumentException("Mô tả chi tiết lỗi phải có từ 10 ký tự trở lên.");
         }
         return clean;
     }

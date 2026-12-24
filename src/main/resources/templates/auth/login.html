@@ -54,6 +54,9 @@
             <div th:if="${param.locked}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;">
                 Tài khoản đã bị tạm khóa, vui lòng liên hệ Ban quản lý.
             </div>
+            <div th:if="${param.passwordLocked}" role="alert" class="alert alert-danger py-2 px-3 mb-3" style="font-size: 13.5px;">
+                Bạn đã nhập sai mật khẩu quá 5 lần liên tiếp. Tài khoản bị khóa tạm thời trong 15 phút. Vui lòng thử lại sau.
+            </div>
             <div th:if="${param.logout}" role="status" class="alert alert-success py-2 px-3 mb-3" style="font-size: 13.5px;">
                 Bạn đã đăng xuất khỏi hệ thống.
             </div>

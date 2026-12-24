@@ -45,6 +45,7 @@
         <span class="rail-section-label">Không gian làm việc</span>
 
         <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/dashboard}" class="nav-link-item">Tra cứu &amp; QR cá nhân</a>
+        <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/incidents}" class="nav-link-item">Phiếu tôi đã báo</a>
 
         <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
             <a th:href="@{/storekeeper/dashboard}" class="nav-link-item">Phòng trực QR</a>
@@ -79,6 +80,7 @@
         <summary>Điều hướng</summary>
         <nav class="mobile-nav-panel" aria-label="Điều hướng trên thiết bị di động">
             <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/dashboard}" class="nav-link-item">Tra cứu &amp; QR cá nhân</a>
+            <a th:if="${currentUser.role.roleName == 'USER'}" th:href="@{/user/incidents}" class="nav-link-item">Phiếu tôi đã báo</a>
 
             <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
                 <a th:href="@{/storekeeper/dashboard}" class="nav-link-item">Phòng trực QR</a>

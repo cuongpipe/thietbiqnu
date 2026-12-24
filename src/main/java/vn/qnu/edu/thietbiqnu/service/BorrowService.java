@@ -135,7 +135,7 @@ public class BorrowService {
 
         if (!device.getCategory().isRotating()) {
             throw new IllegalArgumentException(
-                    "Thiết bị '" + device.getDeviceName() + "' thuộc nhóm Cố định, không cho mượn luân chuyển (BR-07).");
+                    "Thiết bị '" + device.getDeviceName() + "' thuộc nhóm Cố định, không cho mượn luân chuyển.");
         }
 
         if (device.isReady()) {
@@ -193,7 +193,7 @@ public class BorrowService {
             message = "Tài khoản đang bị khóa quyền mượn do vi phạm 3-Strike (3/3).";
         } else if (hasOpen) {
             eligible = false;
-            message = "Tài khoản đang giữ 01 phiếu mượn chưa hoàn trả (BR-05).";
+            message = "Tài khoản đang giữ 01 phiếu mượn chưa hoàn trả.";
         }
 
         return new UserScanInfo(
@@ -225,7 +225,7 @@ public class BorrowService {
                                        String storekeeperCode, LocalDateTime now) {
         ShiftConfig activeShift = findActiveShift(now.toLocalTime())
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Hiện không nằm trong khung giờ hoạt động của các ca học (BR-09)."));
+                        "Hiện không nằm trong khung giờ hoạt động của các ca học."));
 
         String deviceId = qrCodeService.extractDeviceId(rawDeviceCode);
         String userCode = qrCodeService.extractUserCode(rawUserCode);
@@ -238,7 +238,7 @@ public class BorrowService {
             throw new IllegalArgumentException("Thiết bị đã ngừng sử dụng (Disposed).");
         }
         if (!device.getCategory().isRotating()) {
-            throw new IllegalArgumentException("Thiết bị thuộc nhóm Cố định, không thể cấp phát mượn (BR-07).");
+            throw new IllegalArgumentException("Thiết bị thuộc nhóm Cố định, không thể cấp phát mượn.");
         }
         if (!device.isReady()
                 || borrowTicketRepository.existsByDevice_DeviceIdAndStatusIn(deviceId, OPEN_TICKET_STATUSES)) {
@@ -254,7 +254,7 @@ public class BorrowService {
             throw new IllegalArgumentException("Tài khoản " + userCode + " đang bị khóa quyền mượn do vi phạm 3-Strike.");
         }
         if (borrowTicketRepository.existsByBorrower_UserIdAndStatusIn(borrower.getUserId(), OPEN_TICKET_STATUSES)) {
-            throw new IllegalArgumentException("Tài khoản " + userCode + " đang giữ thiết bị khác chưa hoàn trả (BR-05).");
+            throw new IllegalArgumentException("Tài khoản " + userCode + " đang giữ thiết bị khác chưa hoàn trả.");
         }
 
         LocalDateTime deadline = LocalDateTime.of(now.toLocalDate(), activeShift.getEndTime());
@@ -365,7 +365,7 @@ public class BorrowService {
             auditLogRepository.save(new AuditLog(
                     null,
                     "TRE_HAN_TU_DONG",
-                    "Vượt mốc chốt ca (không ân hạn BR-03): tự động chuyển phiếu #" + ticket.getTicketId()
+                    "Vượt mốc chốt ca: tự động chuyển phiếu #" + ticket.getTicketId()
                             + " (" + ticket.getDevice().getDeviceId() + ") sang Overdue (trễ " + lateMinutes + " phút)."
             ));
         }

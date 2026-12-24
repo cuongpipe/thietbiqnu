@@ -7,7 +7,7 @@
 <main class="app-container">
     <header class="page-header">
         <div>
-            <h1 class="page-header-title">Danh sách sự cố phòng học (UC10)</h1>
+            <h1 class="page-header-title">Danh sách sự cố phòng học</h1>
             <p class="page-header-desc">Kiểm tra thiết bị đang tạm cách ly, đối chiếu ảnh hiện trường và cập nhật kết quả xử lý.</p>
         </div>
     </header>
@@ -52,8 +52,8 @@
                                  th:text="${'Người báo: ' + inc.reporter.fullName + ' (' + inc.reporter.userCode + ') • Lúc ' + #temporals.format(inc.reportTime, 'HH:mm dd/MM/yyyy')}"></div>
                         </div>
                         <span class="badge-clean col-nowrap"
-                              th:classappend="${inc.status == 'Pending' ? 'badge-warning' : (inc.status == 'Resolved' ? 'badge-success' : 'badge-danger')}"
-                              th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? (inc.device.status == 'Disposed' ? 'Đã duyệt ngừng sử dụng' : 'Chờ duyệt ngừng sử dụng') : inc.status))}"></span>
+                              th:classappend="${inc.status == 'Pending' ? 'badge-warning' : (inc.status == 'Processing' ? 'badge-accent' : (inc.status == 'Resolved' ? 'badge-success' : 'badge-danger'))}"
+                              th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Processing' ? 'Đang xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Cancelled' ? 'Đã thu hồi' : (inc.status == 'Maintenance' ? (inc.device.status == 'Disposed' ? 'Đã duyệt ngừng sử dụng' : 'Chờ duyệt ngừng sử dụng') : inc.status))))}"></span>
                     </div>
 
                     <div class="incident-record-grid">
@@ -73,20 +73,28 @@
 
                         <div class="incident-action-box">
                             <div class="incident-section-label">Xử lý &amp; cập nhật trạng thái</div>
-                            <form th:if="${inc.status == 'Pending'}"
+                            <form th:if="${inc.status == 'Processing' and inc.technician != null and inc.technician.userCode == currentUser.userCode}"
                                   th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/resolve'}"
                                   method="post" class="d-grid gap-2">
                                 <input type="text" name="resolutionNote" class="form-control form-control-sm"
-                                       maxlength="500" required
-                                       th:value="${inc.resolutionNote}"
-                                       placeholder="Nhập lý do xử lý (bắt buộc)...">
+                                        maxlength="500" required
+                                        th:value="${inc.resolutionNote}"
+                                        placeholder="Nhập lý do xử lý (bắt buộc)...">
                                 <select name="outcome" class="form-select form-select-sm">
                                     <option value="Resolved">Đã sửa xong (về Ready)</option>
                                     <option value="Maintenance">Hỏng nặng (Maintenance)</option>
                                 </select>
                                 <button type="submit" class="btn btn-primary-clean btn-sm">Cập nhật kết quả</button>
                             </form>
-                            <div th:if="${inc.status != 'Pending'}" class="small clean-muted">
+                            <form th:if="${inc.status == 'Pending'}"
+                                  th:action="@{'/technician/incidents/' + ${inc.incidentId} + '/take-over'}"
+                                  method="post" class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary-clean btn-sm">Nhận xử lý phiếu</button>
+                            </form>
+                            <div th:if="${inc.status == 'Processing' and (inc.technician == null or inc.technician.userCode != currentUser.userCode)}" class="small clean-muted">
+                                Đang được xử lý bởi KTV khác.
+                            </div>
+                            <div th:if="${inc.status != 'Pending' and inc.status != 'Processing'}" class="small clean-muted">
                                 <div th:if="${inc.technician != null}"
                                      th:text="${'KTV xử lý: ' + inc.technician.fullName + ' (' + inc.technician.userCode + ')'}"></div>
                                 <div th:if="${inc.resolvedTime != null}"

@@ -8,6 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -149,5 +150,35 @@ public class UserPortalController {
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }
+    }
+
+    /**
+     * Danh sách phiếu sự cố mà người dùng hiện tại đã báo ("Phiếu tôi đã báo") (UC02).
+     */
+    @GetMapping("/incidents")
+    public String myIncidents(Authentication authentication, Model model) {
+        User currentUser = authService.getByUserCode(authentication.getName());
+        model.addAttribute("currentUser", currentUser);
+        var incidents = incidentService.findAllIncidents().stream()
+                .filter(i -> i.getReporter() != null && i.getReporter().getUserId().equals(currentUser.getUserId()))
+                .toList();
+        model.addAttribute("incidents", incidents);
+        return "user/incidents";
+    }
+
+    /**
+     * Người dùng thu hồi phiếu sự cố đã báo của mình (Pending → Cancelled, thiết bị về Ready).
+     */
+    @PostMapping("/incidents/{incidentId}/withdraw")
+    public String withdrawIncident(Authentication authentication,
+                                   @PathVariable("incidentId") Integer incidentId,
+                                   RedirectAttributes redirectAttributes) {
+        try {
+            incidentService.withdrawIncident(incidentId, authentication.getName());
+            redirectAttributes.addFlashAttribute("successMessage", "Đã thu hồi phiếu sự cố #INC-" + incidentId + ".");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/user/incidents";
     }
 }

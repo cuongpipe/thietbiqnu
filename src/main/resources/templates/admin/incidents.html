@@ -39,8 +39,8 @@
                         </p>
                     </div>
                     <span class="badge-clean"
-                          th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : ' badge-warning')"
-                          th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : inc.status))}">Chờ xử lý</span>
+                          th:classappend="${inc.status == 'Pending'} ? ' badge-danger' : (${inc.status == 'Resolved'} ? ' badge-success' : (${inc.status == 'Cancelled'} ? ' badge-danger' : ' badge-warning'))"
+                          th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Cancelled' ? 'Đã thu hồi' : (inc.status == 'Processing' ? 'Đang xử lý' : (inc.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : inc.status))))}">Chờ xử lý</span>
                 </header>
 
                 <div class="incident-record-grid">

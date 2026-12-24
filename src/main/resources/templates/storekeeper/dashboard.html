@@ -12,7 +12,7 @@
                 Ca học hiện tại:
                 <strong th:if="${activeShift != null}"
                         th:text="${activeShift.shiftName + ' (' + activeShift.startTime + ' - ' + activeShift.endTime + ')'}"></strong>
-                <span th:if="${activeShift == null}" class="text-danger fw-medium">Ngoài khung giờ ca học (BR-09)</span>
+                <span th:if="${activeShift == null}" class="text-danger fw-medium">Ngoài khung giờ ca học</span>
             </p>
         </div>
         <div class="d-flex gap-2">
@@ -194,7 +194,7 @@
 <dialog id="damageReturnModal" class="native-dialog" aria-labelledby="damageReturnModalTitle">
     <form th:action="@{/storekeeper/return-damaged}" method="post" enctype="multipart/form-data">
         <div class="native-dialog-header">
-            <h3 id="damageReturnModalTitle" class="h6 clean-title mb-0">Ghi nhận hư hỏng khi thu hồi (UC06)</h3>
+            <h3 id="damageReturnModalTitle" class="h6 clean-title mb-0">Ghi nhận hư hỏng khi thu hồi</h3>
             <button type="button" class="btn-close" data-close-dialog="damageReturnModal" aria-label="Đóng"></button>
         </div>
         <div class="native-dialog-body">

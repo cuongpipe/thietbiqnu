@@ -1,5 +1,6 @@
 package vn.qnu.edu.thietbiqnu.config;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -19,7 +20,9 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
+import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.GoogleOidcUserService;
+import vn.qnu.edu.thietbiqnu.service.LoginAttemptService;
 
 /**
  * Cấu hình Spring Security xác thực phiên HttpOnly, CSRF Token và phân quyền RBAC 04 vai trò (NFR-03).
@@ -32,6 +35,8 @@ public class SecurityConfig {
     private final UserRepository userRepository;
     private final ObjectProvider<ClientRegistrationRepository> clientRegistrationRepository;
     private final GoogleOidcUserService googleOidcUserService;
+    private final LoginAttemptService loginAttemptService;
+    private final ObjectProvider<AuthService> authServiceProvider;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -101,23 +106,19 @@ public class SecurityConfig {
 
     /**
      * Điều hướng sau đăng nhập thành công: ép đổi mật khẩu nếu là lần đầu hoặc vào đúng dashboard theo vai trò.
+     * Áp dụng đồng nhất cho cả đăng nhập mật khẩu và đăng nhập Google (không được bỏ qua cờ MustChangePassword).
      */
     @Bean
     public AuthenticationSuccessHandler authenticationSuccessHandler() {
         return (request, response, authentication) -> {
-            User user = userRepository.findByUserCode(authentication.getName()).orElse(null);
-            if (!(authentication instanceof org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken)
-                    && user != null && user.isMustChangePassword()) {
+            String userCode = authentication.getName();
+            loginAttemptService.recordSuccess(userCode);
+            User user = userRepository.findByUserCode(userCode).orElse(null);
+            if (user != null && user.isMustChangePassword()) {
                 response.sendRedirect("/change-password?firstLogin");
                 return;
             }
-            String role = authentication.getAuthorities().iterator().next().getAuthority();
-            String target = switch (role) {
-                case "ROLE_ADMIN" -> "/admin/dashboard";
-                case "ROLE_STOREKEEPER" -> "/storekeeper/dashboard";
-                case "ROLE_TECHNICIAN" -> "/technician/dashboard";
-                default -> "/user/dashboard";
-            };
+            String target = authServiceProvider.getObject().getLandingUrl(user);
             response.sendRedirect(target);
         };
     }
@@ -128,10 +129,14 @@ public class SecurityConfig {
     @Bean
     public AuthenticationFailureHandler authenticationFailureHandler() {
         return (request, response, exception) -> {
+            String userCode = request.getParameter("username");
+            boolean locked = loginAttemptService.recordFailure(userCode);
             if (exception instanceof LockedException) {
                 response.sendRedirect("/login?locked");
             } else if (exception instanceof OAuth2AuthenticationException) {
                 response.sendRedirect("/login?googleError");
+            } else if (locked) {
+                response.sendRedirect("/login?error&passwordLocked=15min");
             } else {
                 response.sendRedirect("/login?error");
             }

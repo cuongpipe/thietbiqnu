@@ -24,7 +24,9 @@ public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, 
     @Query("SELECT i FROM IncidentTicket i "
             + "JOIN FETCH i.device d "
             + "JOIN FETCH d.room "
+            + "JOIN FETCH d.category "
             + "JOIN FETCH i.reporter "
+            + "LEFT JOIN FETCH i.technician "
             + "WHERE i.incidentId = :incidentId")
     Optional<IncidentTicket> findByIdWithDetails(@Param("incidentId") Integer incidentId);
 

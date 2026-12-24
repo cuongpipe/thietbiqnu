@@ -34,6 +34,7 @@ public class TechnicianController {
 
     /**
      * Cập nhật kết quả kiểm tra sự cố: Resolved (về Ready) hoặc Maintenance (đề xuất Admin ngừng sử dụng UC11).
+     * Chỉ KTV đã nhận phiếu (Processing) mới được cập nhật kết quả.
      */
     @PostMapping("/incidents/{incidentId}/resolve")
     public String resolveIncident(Authentication authentication,
@@ -47,6 +48,22 @@ public class TechnicianController {
                     ? "Đã khắc phục và khôi phục thiết bị về Ready."
                     : "Đã chuyển thiết bị sang Cần thay thế (Maintenance) để đề xuất Admin xem xét.";
             redirectAttributes.addFlashAttribute("successMessage", "Phiếu #INC-" + incidentId + ": " + label);
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/technician/dashboard";
+    }
+
+    /**
+     * Kỹ thuật viên nhận xử lý phiếu sự cố: chuyển từ Pending sang Processing và gán TechnicianId (UC10).
+     */
+    @PostMapping("/incidents/{incidentId}/take-over")
+    public String takeOverIncident(Authentication authentication,
+                                   @PathVariable("incidentId") Integer incidentId,
+                                   RedirectAttributes redirectAttributes) {
+        try {
+            incidentService.takeOverIncident(incidentId, authentication.getName());
+            redirectAttributes.addFlashAttribute("successMessage", "Đã nhận xử lý phiếu sự cố #INC-" + incidentId + ".");
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }

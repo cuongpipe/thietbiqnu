@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import vn.qnu.edu.thietbiqnu.entity.User;
@@ -44,9 +43,6 @@ public class ForcePasswordChangeInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        if (auth instanceof OAuth2AuthenticationToken) {
-            return true;
-        }
         if (uri.startsWith("/change-password")) {
             return true;
         }

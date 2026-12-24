@@ -56,6 +56,7 @@ import vn.qnu.edu.thietbiqnu.service.BorrowService;
 import vn.qnu.edu.thietbiqnu.service.DeviceService;
 import vn.qnu.edu.thietbiqnu.service.GroqAiService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
+import vn.qnu.edu.thietbiqnu.service.LoginAttemptService;
 
 @SpringBootTest
 @Transactional
@@ -391,11 +392,11 @@ class ThietbiqnuApplicationTests {
 
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", outsideShift))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("BR-09");
+                .hasMessageContaining("khung giờ hoạt động");
 
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-PRJ-002", "USR-4651050032", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("BR-07");
+                .hasMessageContaining("không thể cấp phát mượn");
 
         BorrowTicket ticket = borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", morningBorrow);
         assertThat(ticket.getStatus()).isEqualTo("Borrowing");
@@ -404,7 +405,7 @@ class ThietbiqnuApplicationTests {
 
         assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-REM-02", "USR-4651050032", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("BR-05");
+                .hasMessageContaining("đang giữ thiết bị khác chưa hoàn trả");
 
         int marked = borrowService.markOverdueTicketsAt(LocalDateTime.of(today, LocalTime.of(11, 51)));
         assertThat(marked).isEqualTo(1);
@@ -499,6 +500,13 @@ class ThietbiqnuApplicationTests {
         List<IncidentTicket> allIncidents = incidentTicketRepository.findAll();
         assertThat(allIncidents).isNotEmpty();
         IncidentTicket inc1 = allIncidents.get(allIncidents.size() - 1);
+
+        // KTV01 nhận xử lý phiếu (Pending → Processing) trước khi cập nhật kết quả
+        mockMvc.perform(post("/technician/incidents/" + inc1.getIncidentId() + "/take-over")
+                        .with(user("KTV01").roles("TECHNICIAN"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
 
         mockMvc.perform(post("/technician/incidents/" + inc1.getIncidentId() + "/resolve")
                         .with(user("KTV01").roles("TECHNICIAN"))
@@ -612,5 +620,147 @@ class ThietbiqnuApplicationTests {
                 .andReturn();
         assertThat(new String(pdfRes.getResponse().getContentAsByteArray(), 0, 4, StandardCharsets.US_ASCII))
                 .isEqualTo("%PDF");
+    }
+
+    @Test
+    void dot2TechTakeOverAndResolveOnlyAssignee() throws Exception {
+        Device prj = deviceRepository.findById("DEV-PRJ-002").orElseThrow();
+        prj.setStatus("Ready");
+        deviceRepository.save(prj);
+
+        MockMultipartFile photo = new MockMultipartFile(
+                "photo", "camera.jpg", "image/jpeg", createValidJpegBytes());
+
+        mockMvc.perform(multipart("/user/report-incident")
+                        .file(photo)
+                        .param("deviceId", "DEV-PRJ-002")
+                        .param("description", "Máy chiếu bị nhấp nháy và không hiển thị hình ảnh")
+                        .with(user("4651050032").roles("USER"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+
+        List<IncidentTicket> all = incidentTicketRepository.findAll();
+        IncidentTicket inc = all.get(all.size() - 1);
+
+        // KTV01 nhận xử lý phiếu (Pending → Processing)
+        mockMvc.perform(post("/technician/incidents/" + inc.getIncidentId() + "/take-over")
+                        .with(user("KTV01").roles("TECHNICIAN"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(incidentTicketRepository.findById(inc.getIncidentId()).orElseThrow().getStatus())
+                .isEqualTo("Processing");
+        assertThat(incidentTicketRepository.findById(inc.getIncidentId()).orElseThrow().getTechnician().getUserCode())
+                .isEqualTo("KTV01");
+
+        // KTV khác không thể cập nhật kết quả (chỉ assignee mới được) - trạng thái vẫn là Processing
+        mockMvc.perform(post("/technician/incidents/" + inc.getIncidentId() + "/resolve")
+                        .with(user("KTV02").roles("TECHNICIAN"))
+                        .with(csrf())
+                        .param("outcome", "Resolved")
+                        .param("resolutionNote", "Thử xử lý bởi KTV khác"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(incidentTicketRepository.findById(inc.getIncidentId()).orElseThrow().getStatus())
+                .isEqualTo("Processing");
+
+        // KTV01 (assignee) cập nhật kết quả Resolved
+        mockMvc.perform(post("/technician/incidents/" + inc.getIncidentId() + "/resolve")
+                        .with(user("KTV01").roles("TECHNICIAN"))
+                        .with(csrf())
+                        .param("outcome", "Resolved")
+                        .param("resolutionNote", "Đã thay thành nguồn mới"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(incidentTicketRepository.findById(inc.getIncidentId()).orElseThrow().getStatus())
+                .isEqualTo("Resolved");
+        assertThat(deviceRepository.findById("DEV-PRJ-002").orElseThrow().getStatus()).isEqualTo("Ready");
+
+        Files.deleteIfExists(java.nio.file.Paths.get("uploads", java.nio.file.Paths.get(inc.getImagePath()).getFileName().toString()));
+    }
+
+    @Test
+    void dot2UserWithdrawOwnPendingIncident() throws Exception {
+        Device prj = deviceRepository.findById("DEV-PRJ-002").orElseThrow();
+        prj.setStatus("Ready");
+        deviceRepository.save(prj);
+
+        MockMultipartFile photo = new MockMultipartFile(
+                "photo", "camera.jpg", "image/jpeg", createValidJpegBytes());
+
+        // Người dùng 4651050032 báo sự cố (Pending)
+        mockMvc.perform(multipart("/user/report-incident")
+                        .file(photo)
+                        .param("deviceId", "DEV-PRJ-002")
+                        .param("description", "Máy chiếu bị nhấp nháy và không hiển thị hình ảnh")
+                        .with(user("4651050032").roles("USER"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+
+        List<IncidentTicket> all = incidentTicketRepository.findAll();
+        IncidentTicket inc = all.get(all.size() - 1);
+        assertThat(inc.getStatus()).isEqualTo("Pending");
+        assertThat(deviceRepository.findById("DEV-PRJ-002").orElseThrow().getStatus()).isEqualTo("UnderInspection");
+
+        // Chủ sở hữu thu hồi phiếu (Pending → Cancelled, thiết bị về Ready)
+        mockMvc.perform(post("/user/incidents/" + inc.getIncidentId() + "/withdraw")
+                        .with(user("4651050032").roles("USER"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(incidentTicketRepository.findById(inc.getIncidentId()).orElseThrow().getStatus())
+                .isEqualTo("Cancelled");
+        assertThat(deviceRepository.findById("DEV-PRJ-002").orElseThrow().getStatus()).isEqualTo("Ready");
+
+        // Người khác không thể thu hồi phiếu của người khác
+        mockMvc.perform(post("/user/incidents/" + inc.getIncidentId() + "/withdraw")
+                        .with(user("4651050099").roles("USER"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        Files.deleteIfExists(java.nio.file.Paths.get("uploads", java.nio.file.Paths.get(inc.getImagePath()).getFileName().toString()));
+    }
+
+    @Test
+    void dot2FiveFailedPasswordsLocksFor15Minutes(@Autowired LoginAttemptService loginAttemptService) {
+        String code = "TEST_LOCK_SVC";
+        for (int i = 0; i < 4; i++) {
+            assertThat(loginAttemptService.recordFailure(code)).isFalse();
+            assertThat(loginAttemptService.isLocked(code)).isFalse();
+        }
+        assertThat(loginAttemptService.recordFailure(code)).isTrue();
+        assertThat(loginAttemptService.isLocked(code)).isTrue();
+        assertThat(loginAttemptService.remainingLockMinutes(code)).isEqualTo(15);
+
+        // Lần thứ 6 vẫn bị khóa
+        assertThat(loginAttemptService.recordFailure(code)).isTrue();
+        assertThat(loginAttemptService.isLocked(code)).isTrue();
+
+        // Đăng nhập thành công xóa bộ đếm
+        loginAttemptService.recordSuccess(code);
+        assertThat(loginAttemptService.isLocked(code)).isFalse();
+        assertThat(loginAttemptService.failedCount(code)).isZero();
+    }
+
+    @Test
+    void dot2GoogleMustChangePasswordRedirectsToChangePassword() throws Exception {
+        // Tạo tài khoản USER có cờ bắt buộc đổi mật khẩu (áp dụng đồng nhất cho đăng nhập Google OAuth2
+        // sau khi bỏ qua kiểm tra MustChangePassword cho OAuth2AuthenticationToken trong interceptor)
+        User googleUser = new User();
+        googleUser.setUserCode("TEST_GOOGLE_MCP");
+        googleUser.setFullName("Người Dùng Google");
+        googleUser.setEmail("test_google_mcp@st.qnu.edu.vn");
+        googleUser.setUserType("Student");
+        googleUser.setRole(roleRepository.findByRoleName("USER").orElseThrow());
+        googleUser.setPasswordHash(passwordEncoder.encode("QNU@TEST_GOOGLE_MCP"));
+        googleUser.setMustChangePassword(true);
+        userRepository.save(googleUser);
+
+        // Mở trực tiếp /user/dashboard phải được chuyển về đổi mật khẩu
+        mockMvc.perform(get("/user/dashboard").with(user("TEST_GOOGLE_MCP").roles("USER")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/change-password?firstLogin"));
     }
 }

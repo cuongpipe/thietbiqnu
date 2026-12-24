@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Phiếu đã báo')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
+
+<main class="app-container">
+    <header class="page-header">
+        <div>
+            <h1 class="page-header-title">Phiếu đã báo</h1>
+            <p class="page-header-desc">Danh sách phiếu báo hỏng sự cố thiết bị mà bạn đã gửi. Chỉ có thể thu hồi phiếu đang ở trạng thái Chờ xử lý (Pending).</p>
+        </div>
+        <a th:href="@{/user/dashboard}" class="btn btn-outline-clean btn-sm">← Về trang tra cứu</a>
+    </header>
+
+    <div th:if="${successMessage}" class="alert alert-success border py-2 mb-3" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger border py-2 mb-3" th:text="${errorMessage}"></div>
+
+    <section class="clean-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h6 clean-title mb-0">Danh sách phiếu báo hỏng của tôi</h2>
+            <span class="badge-clean" th:text="${#lists.size(incidents) + ' phiếu'}"></span>
+        </div>
+
+        <div th:if="${#lists.isEmpty(incidents)}" class="text-center clean-muted py-4">
+            Bạn chưa có phiếu báo hỏng sự cố nào.
+        </div>
+
+        <div th:if="${!#lists.isEmpty(incidents)}" class="table-scroll">
+            <table class="table table-hover align-middle">
+                <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Thiết bị</th>
+                    <th>Phòng</th>
+                    <th>Mô tả sự cố</th>
+                    <th>Thời gian báo</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="inc : ${incidents}">
+                    <td class="mono-data small fw-medium" th:text="${'#INC-' + inc.incidentId}"></td>
+                    <td>
+                        <div class="fw-medium" th:text="${inc.device.deviceName}"></div>
+                        <div class="small clean-muted mono-data" th:text="${inc.device.deviceId}"></div>
+                    </td>
+                    <td class="small" th:text="${inc.device.room.roomName + ' (' + inc.device.room.building + ')'}"></td>
+                    <td class="small clean-muted" th:text="${inc.description}"></td>
+                    <td class="mono-data small" th:text="${#temporals.format(inc.reportTime, 'HH:mm dd/MM/yyyy')}"></td>
+                    <td>
+                        <span class="badge-clean"
+                              th:classappend="${inc.status == 'Pending' ? 'badge-warning' : (inc.status == 'Processing' ? 'badge-accent' : (inc.status == 'Resolved' ? 'badge-success' : (inc.status == 'Cancelled' ? 'badge-danger' : 'badge-secondary')))}"
+                              th:text="${inc.status == 'Pending' ? 'Chờ xử lý' : (inc.status == 'Processing' ? 'Đang xử lý' : (inc.status == 'Resolved' ? 'Đã khắc phục' : (inc.status == 'Cancelled' ? 'Đã thu hồi' : inc.status)))}"></span>
+                    </td>
+                    <td>
+                        <form th:if="${inc.status == 'Pending'}"
+                              th:action="@{'/user/incidents/' + ${inc.incidentId} + '/withdraw'}"
+                              method="post" class="d-inline"
+                              onsubmit="return confirm('Bạn chắc chắn muốn thu hồi phiếu sự cố #INC-${inc.incidentId}?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Thu hồi</button>
+                        </form>
+                        <span th:if="${inc.status != 'Pending'}" class="small clean-muted">—</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
