@@ -57,6 +57,12 @@ public class User {
     @Column(name = "MustChangePassword", nullable = false)
     private boolean mustChangePassword = false;
 
+    @Column(name = "ResetTokenHash", length = 64)
+    private String resetTokenHash;
+
+    @Column(name = "ResetTokenExpiry")
+    private LocalDateTime resetTokenExpiry;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "RoleId", nullable = false)
     private Role role;

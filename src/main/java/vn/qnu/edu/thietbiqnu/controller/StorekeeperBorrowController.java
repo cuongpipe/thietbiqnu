@@ -149,6 +149,25 @@ public class StorekeeperBorrowController {
     }
 
     /**
+     * Báo mất thiết bị luân chuyển khi thu hồi tại quầy (BR-12).
+     * Đóng phiếu sang Lost, thiết bị về Lost, khóa quyền mượn người mượn.
+     */
+    @PostMapping("/borrow/{ticketId}/lost")
+    public String confirmBorrowLost(Authentication authentication,
+                                    @PathVariable("ticketId") Integer ticketId,
+                                    @RequestParam("notes") String notes,
+                                    RedirectAttributes redirectAttributes) {
+        try {
+            borrowService.markBorrowLost(ticketId, notes, authentication.getName());
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Đã báo mất thiết bị qua phiếu #TK-" + ticketId + ". Quyền mượn của người mượn đã bị khóa.");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/storekeeper/dashboard";
+    }
+
+    /**
      * Hiển thị danh sách tài khoản vi phạm 3-Strike để tiếp nhận giải trình và mở khóa (UC07).
      */
     @GetMapping("/unlock")

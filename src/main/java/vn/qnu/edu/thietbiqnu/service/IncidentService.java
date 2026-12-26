@@ -100,6 +100,15 @@ public class IncidentService {
                     "Thiết bị hiện ở trạng thái '" + device.getStatus() + "', không thể gửi thêm báo hỏng mới.");
         }
 
+        boolean hasPendingOrProcessing = incidentTicketRepository.findAllWithDetails().stream()
+                .anyMatch(i -> i.getDevice().getDeviceId().equals(deviceId)
+                        && ("Pending".equalsIgnoreCase(i.getStatus())
+                                || "Processing".equalsIgnoreCase(i.getStatus())));
+        if (hasPendingOrProcessing) {
+            throw new IllegalArgumentException(
+                    "Thiết bị " + deviceId + " đã có phiếu sự cố Chờ xử lý hoặc Đang xử lý, không thể tạo phiếu mới.");
+        }
+
         SavedImage savedImg = validateAndSavePhoto(photo);
         User reporter = userRepository.findByUserCode(reporterCode)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản người báo."));
@@ -287,6 +296,14 @@ public class IncidentService {
         incidentTicketRepository.save(ticket);
 
         device.setStatus("Resolved".equals(normalizedOutcome) ? "Ready" : "Maintenance");
+        if ("Resolved".equals(normalizedOutcome)) {
+            boolean hasOpenBorrow = borrowTicketRepository.existsByDevice_DeviceIdAndStatusIn(
+                    device.getDeviceId(), List.of("Borrowing", "Overdue"));
+            if (hasOpenBorrow) {
+                throw new IllegalStateException(
+                        "Thiết bị " + device.getDeviceId() + " đang có phiếu mượn chưa đóng, không thể khôi phục về Sẵn sàng.");
+            }
+        }
         deviceRepository.save(device);
 
         auditLogRepository.save(new AuditLog(
@@ -328,8 +345,15 @@ public class IncidentService {
         incidentTicketRepository.save(ticket);
 
         if ("UnderInspection".equalsIgnoreCase(device.getStatus())) {
-            device.setStatus("Ready");
-            deviceRepository.save(device);
+            boolean otherPendingOrProcessing = incidentTicketRepository.findAllWithDetails().stream()
+                    .anyMatch(i -> !i.getIncidentId().equals(incidentId)
+                            && i.getDevice().getDeviceId().equals(device.getDeviceId())
+                            && ("Pending".equalsIgnoreCase(i.getStatus())
+                                    || "Processing".equalsIgnoreCase(i.getStatus())));
+            if (!otherPendingOrProcessing) {
+                device.setStatus("Ready");
+                deviceRepository.save(device);
+            }
         }
 
         User reporter = ticket.getReporter();
@@ -351,6 +375,9 @@ public class IncidentService {
         String clean = description == null ? "" : description.trim();
         if (clean.length() < 10) {
             throw new IllegalArgumentException("Mô tả chi tiết lỗi phải có từ 10 ký tự trở lên.");
+        }
+        if (clean.length() > 500) {
+            throw new IllegalArgumentException("Mô tả chi tiết lỗi không được vượt quá 500 ký tự.");
         }
         return clean;
     }

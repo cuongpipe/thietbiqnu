@@ -34,8 +34,5 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
     @Query("SELECT d FROM Device d JOIN FETCH d.category JOIN FETCH d.room WHERE d.room.roomId = :roomId AND d.status <> 'Disposed' ORDER BY d.deviceId")
     List<Device> findActiveByRoomIdWithDetails(@Param("roomId") Integer roomId);
 
-    @Query("SELECT d FROM Device d JOIN FETCH d.category JOIN FETCH d.room WHERE d.status = :status ORDER BY d.createdAt DESC")
-    List<Device> findByStatusWithDetails(@Param("status") String status);
-
     long countByCategory_GroupTypeAndStatusNot(String groupType, String status);
 }

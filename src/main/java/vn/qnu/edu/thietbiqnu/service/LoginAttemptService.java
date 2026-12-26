@@ -71,7 +71,8 @@ public class LoginAttemptService {
         if (current == null || current.lockedUntil() == null) {
             return 0;
         }
-        long minutes = java.time.temporal.ChronoUnit.MINUTES.between(LocalDateTime.now(), current.lockedUntil());
+        long seconds = java.time.temporal.ChronoUnit.SECONDS.between(LocalDateTime.now(), current.lockedUntil());
+        long minutes = (seconds + 59) / 60; // ceil
         return minutes > 0 ? minutes : 0;
     }
 

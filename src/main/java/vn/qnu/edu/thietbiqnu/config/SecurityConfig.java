@@ -1,6 +1,7 @@
 package vn.qnu.edu.thietbiqnu.config;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -12,6 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.web.SecurityFilterChain;
@@ -61,7 +63,8 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/login", "/oauth2/**", "/login/oauth2/**",
-                        "/css/**", "/js/**", "/images/**", "/error/**").permitAll()
+                        "/css/**", "/js/**", "/images/**", "/error/**",
+                        "/forgot-password", "/reset-password").permitAll()
                 .requestMatchers("/change-password", "/uploads/**").authenticated()
                 .requestMatchers("/sse/**").hasAnyRole("ADMIN", "STOREKEEPER", "TECHNICIAN", "USER")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
@@ -112,6 +115,15 @@ public class SecurityConfig {
     public AuthenticationSuccessHandler authenticationSuccessHandler() {
         return (request, response, authentication) -> {
             String userCode = authentication.getName();
+            if (loginAttemptService.isLocked(userCode)) {
+                SecurityContextHolder.clearContext();
+                HttpSession session = request.getSession(false);
+                if (session != null) {
+                    session.invalidate();
+                }
+                response.sendRedirect("/login?error&passwordLocked=15min");
+                return;
+            }
             loginAttemptService.recordSuccess(userCode);
             User user = userRepository.findByUserCode(userCode).orElse(null);
             if (user != null && user.isMustChangePassword()) {

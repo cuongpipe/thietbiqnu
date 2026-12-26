@@ -41,10 +41,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
+import vn.qnu.edu.thietbiqnu.entity.Category;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
+import vn.qnu.edu.thietbiqnu.entity.Room;
 import vn.qnu.edu.thietbiqnu.entity.ShiftConfig;
 import vn.qnu.edu.thietbiqnu.entity.User;
+import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.repository.BorrowTicketRepository;
 import vn.qnu.edu.thietbiqnu.repository.CategoryRepository;
 import vn.qnu.edu.thietbiqnu.repository.DeviceRepository;
@@ -100,6 +103,9 @@ class ThietbiqnuApplicationTests {
 
     @Autowired
     private IncidentTicketRepository incidentTicketRepository;
+
+    @Autowired
+    private vn.qnu.edu.thietbiqnu.repository.AuditLogRepository auditLogRepository;
 
     @Autowired
     private GroqAiService groqAiService;
@@ -461,6 +467,119 @@ class ThietbiqnuApplicationTests {
     }
 
     @Test
+    void chBorrowLostAndFoundLifecycle() throws Exception {
+        LocalDate today = LocalDate.now();
+
+        BorrowTicket ticket = borrowService.borrowDeviceAt(
+                "DEV-MIC-01", "USR-4651050032", "KHO01",
+                LocalDateTime.of(today, LocalTime.of(8, 0)));
+        assertThat(ticket.getStatus()).isEqualTo("Borrowing");
+        assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("InUse");
+
+        // Endpoint Quẹt QR báo mất (controller) phải khóa quyền mượn và đổi trạng thái
+        mockMvc.perform(post("/storekeeper/borrow/" + ticket.getTicketId() + "/lost")
+                        .with(user("KHO01").roles("STOREKEEPER"))
+                        .with(csrf())
+                        .param("notes", "Thiết bị không tìm thấy sau khi kết thúc ca"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("warningMessage"));
+
+        assertThat(borrowTicketRepository.findById(ticket.getTicketId()).orElseThrow().getStatus()).isEqualTo("Lost");
+        assertThat(borrowTicketRepository.findById(ticket.getTicketId()).orElseThrow().getReturnTime()).isNotNull();
+        assertThat(borrowTicketRepository.findById(ticket.getTicketId()).orElseThrow().getNotes()).contains("Báo mất");
+        assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("Lost");
+        assertThat(userRepository.findByUserCode("4651050032").orElseThrow().isBorrowLocked()).isTrue();
+
+        // Không được báo mất lại khi đã Lost
+        assertThatThrownBy(() -> borrowService.markBorrowLost(ticket.getTicketId(), "Hàng lại", "KHO01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("chỉ có thể báo mất");
+
+        // Endpoint tìm lại thiết bị bị mất (controller)
+        mockMvc.perform(post("/admin/devices/DEV-MIC-01/find-lost")
+                        .with(user("ADMIN01").roles("ADMIN"))
+                        .with(csrf())
+                        .param("notes", "Tìm thấy trong kho phụ tùng"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("Ready");
+
+        // Cấp phát lại, báo mất, rồi ngừng sử dụng thiết bị bị mất (endpoint dispose-lost)
+        BorrowTicket secondTicket = borrowService.borrowDeviceAt(
+                "DEV-MIC-01", "USR-4651050032", "KHO01",
+                LocalDateTime.of(today, LocalTime.of(13, 0)));
+        borrowService.markBorrowLost(secondTicket.getTicketId(), "Mất thiết bị", "KHO01");
+
+        mockMvc.perform(post("/admin/devices/DEV-MIC-01/dispose-lost")
+                        .with(user("ADMIN01").roles("ADMIN"))
+                        .with(csrf())
+                        .param("reason", "Hủy thiết bị đã mất không tìm lại"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("Disposed");
+
+        // Không được dispose thiết bị không ở Lost
+        assertThatThrownBy(() -> deviceService.disposeLostDevice("DEV-MIC-01", "Thử lại", "ADMIN01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Chỉ có thể ngừng sử dụng thiết bị ở trạng thái Lost");
+
+        // Không được báo mất thiết bị Cố định (DEV-PRJ-002) - kiểm tra kiểm soát trạng thái thiết bị
+        assertThatThrownBy(() -> deviceService.findDeviceLost("DEV-PRJ-002", "Thử", "KHO01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Chỉ có thể tìm lại thiết bị đang ở trạng thái Lost");
+    }
+
+    @Test
+    void storekeeperCanFindAndDisposeLostDevice() throws Exception {
+        Integer categoryId = categoryRepository.findAll().get(0).getCategoryId();
+        Integer roomId = roomRepository.findAll().get(0).getRoomId();
+
+        // Tạo thiết bị ở trạng thái Lost
+        deviceService.createDevice("DEV-SK-LOST", "Thiết bị test SK lost",
+                categoryId, roomId, null, "KHO01");
+        Device lostDevice = deviceRepository.findById("DEV-SK-LOST").orElseThrow();
+        lostDevice.setStatus("Lost");
+        deviceRepository.save(lostDevice);
+
+        // STOREKEEPER gọi find-lost → Ready
+        mockMvc.perform(post("/storekeeper/devices/DEV-SK-LOST/find-lost")
+                        .with(user("KHO01").roles("STOREKEEPER"))
+                        .with(csrf())
+                        .param("notes", "Tìm thấy trong kho phụ tùng"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(deviceRepository.findById("DEV-SK-LOST").orElseThrow().getStatus()).isEqualTo("Ready");
+
+        // Đặt lại về Lost để test dispose-lost
+        lostDevice.setStatus("Lost");
+        deviceRepository.save(lostDevice);
+
+        // STOREKEEPER gọi dispose-lost → Disposed
+        mockMvc.perform(post("/storekeeper/devices/DEV-SK-LOST/dispose-lost")
+                        .with(user("KHO01").roles("STOREKEEPER"))
+                        .with(csrf())
+                        .param("notes", "BB-2024-001"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(deviceRepository.findById("DEV-SK-LOST").orElseThrow().getStatus()).isEqualTo("Disposed");
+
+        // AuditLog ghi NGUNG_SU_DUNG_THIET_BI
+        boolean found = auditLogRepository.findAllWithUserOrderByTimestampDesc().stream()
+                .anyMatch(l -> l.getAction().equals("NGUNG_SU_DUNG_THIET_BI")
+                        && l.getDetails() != null
+                        && l.getDetails().contains("BB-2024-001"));
+        assertThat(found).isTrue();
+
+        // Không gọi được khi notes trống
+        mockMvc.perform(post("/storekeeper/devices/DEV-SK-LOST/dispose-lost")
+                        .with(user("KHO01").roles("STOREKEEPER"))
+                        .with(csrf())
+                        .param("notes", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("errorMessage"));
+    }
+
+    @Test
     void ch4IncidentsSseAndTechnicianWorkflow() throws Exception {
         Device prj = deviceRepository.findById("DEV-PRJ-002").orElseThrow();
         prj.setStatus("Ready");
@@ -745,9 +864,103 @@ class ThietbiqnuApplicationTests {
     }
 
     @Test
+    void dot2LockedUserCannotLoginEvenWithCorrectPassword(@Autowired LoginAttemptService loginAttemptService) throws Exception {
+        String code = "TEST_LOCK_LOGIN";
+        User tempUser = new User();
+        tempUser.setUserCode(code);
+        tempUser.setFullName("Tài khoản bị khóa đăng nhập");
+        tempUser.setEmail("test_lock_login@st.qnu.edu.vn");
+        tempUser.setUserType("Student");
+        tempUser.setRole(roleRepository.findByRoleName("USER").orElseThrow());
+        tempUser.setPasswordHash(passwordEncoder.encode("QNU@" + code));
+        tempUser.setMustChangePassword(false);
+        userRepository.save(tempUser);
+
+        // Ghi nhận 5 lần sai → khóa 15 phút
+        for (int i = 0; i < 5; i++) {
+            loginAttemptService.recordFailure(code);
+        }
+        assertThat(loginAttemptService.isLocked(code)).isTrue();
+
+        // Lần thứ 6 nhập đúng mật khẩu vẫn bị từ chối do AuthenticationSuccessHandler kiểm tra isLocked()
+        mockMvc.perform(formLogin("/login").user(code).password("QNU@" + code))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error&passwordLocked=15min"));
+
+        // Giải phóng khóa → có thể đăng nhập
+        loginAttemptService.recordSuccess(code);
+        assertThat(loginAttemptService.isLocked(code)).isFalse();
+
+        mockMvc.perform(formLogin("/login").user(code).password("QNU@" + code))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/user/dashboard"));
+    }
+
+    @Test
+    @Transactional
+    void dot3FindDeviceLostKeeps3StrikeLockWhenPenaltyCountGe3() {
+        // Tạo người dùng đã bị khóa 3-Strike (penaltyCount = 3, borrowLocked = true)
+        User lockedUser = new User();
+        lockedUser.setUserCode("TEST_LOCKED_FOUND");
+        lockedUser.setFullName("Người Bị Khóa Tìm Lại");
+        lockedUser.setEmail("test_locked_found@st.qnu.edu.vn");
+        lockedUser.setUserType("Student");
+        lockedUser.setRole(roleRepository.findByRoleName("USER").orElseThrow());
+        lockedUser.setPasswordHash(passwordEncoder.encode("QNU@TEST_LOCKED_FOUND"));
+        lockedUser.setPenaltyCount(3);
+        lockedUser.setBorrowLocked(true);
+        userRepository.save(lockedUser);
+
+        // Tạo thiết bị ở trạng thái Lost
+        Category category = categoryRepository.findAll().get(0);
+        Room room = roomRepository.findAll().get(0);
+        Device lostDevice = new Device();
+        lostDevice.setDeviceId("DEV-LOCKED-FOUND");
+        lostDevice.setDeviceName("Thiết bị kiểm tra khóa 3-Strike");
+        lostDevice.setStatus("Lost");
+        lostDevice.setCategory(category);
+        lostDevice.setRoom(room);
+        deviceRepository.save(lostDevice);
+
+        // Tạo phiếu mượn Lost liên kết thiết bị và người dùng bị khóa
+        BorrowTicket lostTicket = new BorrowTicket();
+        lostTicket.setDevice(lostDevice);
+        lostTicket.setBorrower(lockedUser);
+        lostTicket.setStatus("Lost");
+        lostTicket.setBorrowTime(LocalDateTime.now().minusDays(1));
+        lostTicket.setDeadlineTime(LocalDateTime.now().minusDays(1));
+        lostTicket.setReturnTime(LocalDateTime.now());
+        lostTicket.setNotes("Báo mất kiểm tra");
+        lostTicket.setRoom(room);
+        ShiftConfig activeShift = shiftConfigRepository.findAll().stream()
+                .filter(s -> s.isWithinShift(LocalTime.now()))
+                .findFirst()
+                .orElse(shiftConfigRepository.findAll().get(0));
+        lostTicket.setShift(activeShift);
+        borrowTicketRepository.save(lostTicket);
+
+        // Gọi findDeviceLost
+        deviceService.findDeviceLost("DEV-LOCKED-FOUND", "Tìm thấy trong kho", "ADMIN01");
+
+        // Thiết bị đã về Ready
+        assertThat(deviceRepository.findById("DEV-LOCKED-FOUND").orElseThrow().getStatus()).isEqualTo("Ready");
+
+        // Người dùng VẪN bị khóa (penaltyCount >= 3 → giữ nguyên borrowLocked)
+        User stillLocked = userRepository.findByUserCode("TEST_LOCKED_FOUND").orElseThrow();
+        assertThat(stillLocked.isBorrowLocked()).isTrue();
+        assertThat(stillLocked.getPenaltyCount()).isEqualTo(3);
+
+        // AuditLog phải ghi chú giữ nguyên khóa 3-Strike
+        List<AuditLog> logs = auditLogRepository.findAllWithUserOrderByTimestampDesc();
+        boolean foundNote = logs.stream()
+                .anyMatch(l -> l.getAction().equals("TIM_LAI_THIET_BI_MAT")
+                        && l.getDetails() != null
+                        && l.getDetails().contains("Giữ nguyên khóa 3-Strike do còn đủ điểm phạt trả trễ"));
+        assertThat(foundNote).isTrue();
+    }
+
+    @Test
     void dot2GoogleMustChangePasswordRedirectsToChangePassword() throws Exception {
-        // Tạo tài khoản USER có cờ bắt buộc đổi mật khẩu (áp dụng đồng nhất cho đăng nhập Google OAuth2
-        // sau khi bỏ qua kiểm tra MustChangePassword cho OAuth2AuthenticationToken trong interceptor)
         User googleUser = new User();
         googleUser.setUserCode("TEST_GOOGLE_MCP");
         googleUser.setFullName("Người Dùng Google");

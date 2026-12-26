@@ -300,6 +300,12 @@ public class BorrowService {
         Device device = deviceRepository.findByIdForUpdate(deviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
 
+        if (!"InUse".equalsIgnoreCase(device.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Thiết bị " + deviceId + " hiện ở trạng thái '" + device.getStatus()
+                            + "', không thể thu hồi (chỉ thu hồi khi đang InUse).");
+        }
+
         BorrowTicket ticket = borrowTicketRepository.findOpenByDeviceId(deviceId, OPEN_TICKET_STATUSES)
                 .orElseThrow(() -> new IllegalArgumentException("Thiết bị " + deviceId + " hiện không có phiếu mượn đang mở."));
 
@@ -340,6 +346,56 @@ public class BorrowService {
                 borrower.getPenaltyCount(),
                 borrower.isBorrowLocked()
         );
+    }
+
+    /**
+     * Báo mất thiết bị luân chuyển: đóng phiếu mượn sang Lost, thiết bị chuyển sang Lost,
+     * khóa quyền mượn của người mượn (BR-12). Chỉ áp dụng cho phiếu Borrowing hoặc Overdue.
+     */
+    @Transactional
+    public void markBorrowLost(Integer ticketId, String notes, String storekeeperCode) {
+        BorrowTicket ticket = borrowTicketRepository.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu mượn #" + ticketId));
+
+        if (!"Borrowing".equalsIgnoreCase(ticket.getStatus()) && !"Overdue".equalsIgnoreCase(ticket.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Phiếu mượn #" + ticketId + " đang ở trạng thái '" + ticket.getStatus()
+                            + "', chỉ có thể báo mất khi phiếu đang Borrowing hoặc Overdue.");
+        }
+
+        String cleanNotes = notes == null ? "" : notes.trim();
+        if (cleanNotes.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập ghi chú mô tả tình trạng thiết bị bị mất.");
+        }
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        ticket.setReturnTime(now);
+        ticket.setStatus("Lost");
+        ticket.setNotes("Báo mất: " + cleanNotes);
+        borrowTicketRepository.save(ticket);
+
+        Device device = ticket.getDevice();
+        device.setStatus("Lost");
+        deviceRepository.save(device);
+
+        User borrower = ticket.getBorrower();
+        borrower.setBorrowLocked(true);
+        userRepository.save(borrower);
+
+        User storekeeper = userRepository.findByUserCode(storekeeperCode).orElse(null);
+        auditLogRepository.save(new AuditLog(
+                storekeeper,
+                "BAO_MAT_THIET_BI",
+                "Báo mất thiết bị " + device.getDeviceId() + " (Phòng " + device.getRoom().getRoomName()
+                        + ") qua phiếu #" + ticket.getTicketId() + " của " + borrower.getUserCode()
+                        + ". Ghi chú: " + cleanNotes + ". Quyền mượn đã bị khóa."
+        ));
+        sseService.broadcast("borrow-update", java.util.Map.of(
+                "action", "MARK_LOST",
+                "ticketId", ticketId,
+                "deviceId", device.getDeviceId(),
+                "borrowerCode", borrower.getUserCode()
+        ));
     }
 
     /**

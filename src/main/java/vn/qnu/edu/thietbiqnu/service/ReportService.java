@@ -111,7 +111,8 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public List<Device> getDevicesByStatusAndRoom(String status, Integer roomId) {
-        return deviceRepository.findByStatusWithDetails(status).stream()
+        return deviceRepository.findAllWithDetails().stream()
+                .filter(d -> status == null || d.getStatus().equalsIgnoreCase(status))
                 .filter(d -> roomId == null || d.getRoom().getRoomId().equals(roomId))
                 .toList();
     }

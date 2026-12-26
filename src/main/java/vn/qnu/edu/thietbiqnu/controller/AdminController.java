@@ -149,6 +149,36 @@ public class AdminController {
         return "redirect:" + ("/admin/incidents".equals(returnTo) ? "/admin/incidents" : "/admin/devices");
     }
 
+    @PostMapping("/devices/{deviceId}/find-lost")
+    public String findLostDevice(Authentication authentication,
+                                 @PathVariable("deviceId") String deviceId,
+                                 @RequestParam("notes") String notes,
+                                 RedirectAttributes redirectAttributes) {
+        try {
+            deviceService.findDeviceLost(deviceId, notes, authentication.getName());
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã tìm lại thiết bị " + deviceId + ", chuyển về Sẵn sàng (Ready).");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/devices";
+    }
+
+    @PostMapping("/devices/{deviceId}/dispose-lost")
+    public String disposeLostDevice(Authentication authentication,
+                                    @PathVariable("deviceId") String deviceId,
+                                    @RequestParam("reason") String reason,
+                                    RedirectAttributes redirectAttributes) {
+        try {
+            deviceService.disposeLostDevice(deviceId, reason, authentication.getName());
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã xác nhận ngừng sử dụng thiết bị bị mất " + deviceId + " (Disposed).");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/devices";
+    }
+
     // --- UC12: Quản lý người dùng & Import danh sách SV/GV ---
 
     @GetMapping("/users")

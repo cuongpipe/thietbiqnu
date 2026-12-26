@@ -17,6 +17,8 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     Optional<User> findByEmailIgnoreCase(String email);
 
+    Optional<User> findByResetTokenHash(String resetTokenHash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.userCode = :userCode")
     Optional<User> findByUserCodeForUpdate(@Param("userCode") String userCode);

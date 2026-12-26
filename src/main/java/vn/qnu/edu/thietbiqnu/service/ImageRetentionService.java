@@ -39,13 +39,10 @@ public class ImageRetentionService {
     @Transactional
     public void cleanOldImages() {
         LocalDateTime cutoff = LocalDateTime.now().minusMonths(12);
-        List<IncidentTicket> tickets = incidentTicketRepository.findAllWithDetails();
+        List<IncidentTicket> tickets = incidentTicketRepository.findOldResolvedOrCancelledWithImages(cutoff);
         User systemUser = userRepository.findByUserCode("ADMIN01").orElse(null);
         int cleaned = 0;
         for (IncidentTicket t : tickets) {
-            if (!"Resolved".equalsIgnoreCase(t.getStatus()) && !"Cancelled".equalsIgnoreCase(t.getStatus())) continue;
-            LocalDateTime refTime = t.getResolvedTime() != null ? t.getResolvedTime() : t.getReportTime();
-            if (refTime == null || !refTime.isBefore(cutoff)) continue;
             boolean changed = false;
             if (t.getImagePath() != null) {
                 deleteFile(t.getImagePath());
@@ -62,7 +59,7 @@ public class ImageRetentionService {
                 cleaned++;
             }
         }
-        if (cleaned > 0 && systemUser != null) {
+        if (cleaned > 0) {
             auditLogRepository.save(new AuditLog(systemUser, "RETENTION_CLEAN",
                     "Dọn " + cleaned + " ảnh sự cố cũ hơn 12 tháng."));
         }

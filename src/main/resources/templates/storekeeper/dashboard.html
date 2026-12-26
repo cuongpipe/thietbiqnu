@@ -179,6 +179,14 @@
                                             th:data-device-name="${t.device.deviceName}">
                                         Báo hỏng
                                     </button>
+                                    <button type="button" class="btn btn-outline-warning btn-sm quick-lost-btn"
+                                            th:data-ticket-id="${t.ticketId}"
+                                            th:data-device-id="${t.device.deviceId}"
+                                            th:data-device-name="${t.device.deviceName}"
+                                            th:data-borrower-code="${t.borrower.userCode}"
+                                            th:data-borrower-name="${t.borrower.fullName}">
+                                        Báo mất
+                                    </button>
                                 </div>
                             </td>
                         </tr>
@@ -247,6 +255,7 @@
     const confirmBorrowBtn = document.getElementById('confirmBorrowBtn');
     const borrowConfirmForm = document.getElementById('borrowConfirmForm');
     const damageModalEl = document.getElementById('damageReturnModal');
+    const lostReportModal = document.getElementById('lostReportModal');
 
     function normalizeScannedCode(raw) {
         let code = (raw || '').trim();
@@ -460,6 +469,26 @@
     }
     bindQuickDamageButtons();
 
+    function bindQuickLostButtons() {
+        document.querySelectorAll('.quick-lost-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const ticketId = btn.dataset.ticketId;
+                document.getElementById('lostTicketId').value = ticketId;
+                document.getElementById('lostTicketLabel').textContent = '#TK-' + ticketId;
+                document.getElementById('lostDeviceLabel').textContent =
+                    btn.dataset.deviceId + ' - ' + btn.dataset.deviceName;
+                document.getElementById('lostBorrowerLabel').textContent =
+                    btn.dataset.borrowerName + ' (' + btn.dataset.borrowerCode + ')';
+                document.getElementById('lostNotes').value = '';
+                document.getElementById('lostReportForm').action =
+                    '/storekeeper/borrow/' + encodeURIComponent(ticketId) + '/lost';
+                const lostReportModal = document.getElementById('lostReportModal');
+                lostReportModal.showModal();
+            });
+        });
+    }
+    bindQuickLostButtons();
+
     // Camera chụp trực tiếp minh chứng hư hỏng lúc thu hồi (UC06)
     let damageStream = null;
     const damageVideo = document.getElementById('damageVideo');
@@ -547,6 +576,7 @@
             if (currentTickets && nextTickets) {
                 currentTickets.innerHTML = nextTickets.innerHTML;
                 bindQuickDamageButtons();
+                bindQuickLostButtons();
             }
         } catch (e) {
             // Bỏ qua lỗi mạng tạm thời khi làm mới nền
@@ -559,5 +589,33 @@
 </script>
     <div th:replace="~{fragments/layout :: scripts}"></div> <!-- kết nối layout.html-->
     <div th:replace="~{fragments/layout :: footer}"></div>
+
+<!-- Hộp thoại báo mất thiết bị khi thu hồi (BR-12) -->
+<dialog id="lostReportModal" class="native-dialog" aria-labelledby="lostReportModalTitle">
+    <form id="lostReportForm" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input type="hidden" name="ticketId" id="lostTicketId">
+        <div class="native-dialog-header">
+            <h3 id="lostReportModalTitle" class="h6 clean-title mb-0">Báo mất thiết bị luân chuyển</h3>
+            <button type="button" class="btn-close" data-close-dialog="lostReportModal" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <div class="small mb-2">Phiếu: <strong id="lostTicketLabel"></strong></div>
+            <div class="small mb-2">Thiết bị: <strong id="lostDeviceLabel"></strong></div>
+            <div class="small mb-2">Người mượn: <strong id="lostBorrowerLabel"></strong></div>
+            <div class="mb-3">
+                <label for="lostNotes" class="form-label small fw-medium">
+                    Ghi chú mô tả tình trạng mất (bắt buộc)
+                </label>
+                <textarea name="notes" id="lostNotes" class="form-control" rows="3"
+                          minlength="5" required placeholder="Ví dụ: Thiết bị không nằm trong phòng sau khi kết thúc ca..."></textarea>
+            </div>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm" data-close-dialog="lostReportModal">Hủy</button>
+            <button type="submit" class="btn btn-warning btn-sm">Xác nhận báo mất</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>

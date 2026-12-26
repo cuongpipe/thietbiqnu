@@ -51,6 +51,7 @@
                         <option value="UnderInspection" th:selected="${selectedStatus == 'UnderInspection'}">Chờ kiểm tra</option>
                         <option value="Maintenance" th:selected="${selectedStatus == 'Maintenance'}">Chờ duyệt ngừng sử dụng</option>
                         <option value="Disposed" th:selected="${selectedStatus == 'Disposed'}">Đã ngừng sử dụng</option>
+                        <option value="Lost" th:selected="${selectedStatus == 'Lost'}">Đã báo mất</option>
                     </select>
                 </div>
                 <div class="col-12 col-md-2 d-grid">
@@ -97,9 +98,9 @@
                                 <span class="badge-clean" th:text="${d.category.groupType == 'FIXED' ? 'Cố định' : 'Luân chuyển'}">Cố định</span>
                             </td>
                             <td class="col-nowrap">
-                                <span class="badge-clean"
-                                      th:classappend="${d.status == 'Ready'} ? ' badge-success' : (${d.status == 'Disposed'} ? ' badge-danger' : (${d.status == 'UnderInspection' or d.status == 'Maintenance'} ? ' badge-warning' : ''))"
-                                      th:text="${d.status == 'Ready' ? 'Sẵn sàng' : (d.status == 'InUse' ? 'Đang được mượn' : (d.status == 'UnderInspection' ? 'Chờ kiểm tra' : (d.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : (d.status == 'Disposed' ? 'Đã ngừng sử dụng' : d.status))))}">Sẵn sàng</span>
+                                 <span class="badge-clean"
+                                       th:classappend="${d.status == 'Ready'} ? ' badge-success' : (${d.status == 'Disposed'} ? ' badge-danger' : (${d.status == 'UnderInspection' or d.status == 'Maintenance'} ? ' badge-warning' : (${d.status == 'Lost'} ? ' badge-secondary' : '')))"
+                                       th:text="${d.status == 'Ready' ? 'Sẵn sàng' : (d.status == 'InUse' ? 'Đang được mượn' : (d.status == 'UnderInspection' ? 'Chờ kiểm tra' : (d.status == 'Maintenance' ? 'Chờ duyệt ngừng sử dụng' : (d.status == 'Disposed' ? 'Đã ngừng sử dụng' : (d.status == 'Lost' ? 'Đã báo mất' : d.status)))))}">Sẵn sàng</span>
                             </td>
                             <td class="text-end col-nowrap">
                                 <div class="d-inline-flex gap-1">
@@ -120,6 +121,18 @@
                                             th:attr="data-id=${d.deviceId},data-name=${d.deviceName}"
                                             onclick="openRejectDisposeDialog(this)">
                                         Yêu cầu sửa lại
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-clean"
+                                            th:if="${d.status == 'Lost'}"
+                                            th:attr="data-id=${d.deviceId},data-name=${d.deviceName}"
+                                            onclick="openFindLostDialog(this)">
+                                        Đã tìm thấy / Nhận lại bồi thường
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            th:if="${d.status == 'Lost'}"
+                                            th:attr="data-id=${d.deviceId},data-name=${d.deviceName}"
+                                            onclick="openDisposeLostDialog(this)">
+                                        Đã bồi thường (Ngừng sử dụng)
                                     </button>
                                 </div>
                             </td>
@@ -264,6 +277,64 @@
             cb.checked = e.target.checked;
         });
     });
+
+    function openFindLostDialog(btn) {
+        document.getElementById('findLostTargetLabel').textContent = btn.dataset.name + ' (' + btn.dataset.id + ')';
+        const baseUrl = document.getElementById('findLostForm').dataset.baseUrl || '/admin';
+        document.getElementById('findLostForm').action = baseUrl + '/devices/' + encodeURIComponent(btn.dataset.id) + '/find-lost';
+        document.getElementById('findLostDialog').showModal();
+    }
+
+    function openDisposeLostDialog(btn) {
+        document.getElementById('disposeLostTargetLabel').textContent = btn.dataset.name + ' (' + btn.dataset.id + ')';
+        const baseUrl = document.getElementById('disposeLostForm').dataset.baseUrl || '/admin';
+        document.getElementById('disposeLostForm').action = baseUrl + '/devices/' + encodeURIComponent(btn.dataset.id) + '/dispose-lost';
+        document.getElementById('disposeLostDialog').showModal();
+    }
 </script>
+
+<!-- Hộp thoại tìm lại thiết bị bị mất -->
+<dialog id="findLostDialog" closedby="any" class="native-dialog">
+    <form id="findLostForm" method="post" class="m-0" th:attr="data-base-url=${isAdminView ? '/admin' : '/storekeeper'}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Tìm lại thiết bị bị mất</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('findLostDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 13.5px;">
+                Thiết bị <strong id="findLostTargetLabel"></strong> sẽ chuyển từ <strong>Đã báo mất</strong> về <strong>Sẵn sàng</strong> để tiếp tục cấp phát.
+            </p>
+            <label class="form-label fw-semibold" style="font-size: 13.5px;">Ghi chú khi tìm lại</label>
+            <textarea name="notes" class="form-control" rows="3" minlength="5" placeholder="Ghi rõ địa điểm, thời điểm tìm thấy thiết bị..." required></textarea>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('findLostDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary-clean btn-sm px-4">Xác nhận tìm lại</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Hộp thoại xác nhận ngừng sử dụng thiết bị bị mất -->
+<dialog id="disposeLostDialog" closedby="any" class="native-dialog">
+    <form id="disposeLostForm" method="post" class="m-0" th:attr="data-base-url=${isAdminView ? '/admin' : '/storekeeper'}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị bị mất</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('disposeLostDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 13.5px;">
+                Thiết bị <strong id="disposeLostTargetLabel"></strong> sẽ chuyển sang trạng thái <strong>Đã ngừng sử dụng</strong> và ẩn khỏi danh sách tra cứu/cấp phát nhưng vẫn giữ nguyên lịch sử đối soát.
+            </p>
+            <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do ngừng sử dụng</label>
+            <textarea name="reason" class="form-control" rows="3" placeholder="Ghi rõ kết luận thiết bị bị mất không thể tìm lại..." required></textarea>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('disposeLostDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-danger btn-sm px-4">Xác nhận ngừng sử dụng</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>

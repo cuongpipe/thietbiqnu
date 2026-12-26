@@ -23,9 +23,11 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
     Optional<BorrowTicket> findOpenByDeviceId(@Param("deviceId") String deviceId,
                                               @Param("statuses") Collection<String> statuses);
 
-    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
-            + "WHERE b.ticketId = :ticketId")
-    Optional<BorrowTicket> findByIdWithDetails(@Param("ticketId") Integer ticketId);
+    @Query("SELECT b FROM BorrowTicket b WHERE b.device.deviceId = :deviceId AND b.status = 'Lost' ORDER BY b.ticketId DESC LIMIT 1")
+    Optional<BorrowTicket> findFirstLostByDeviceId(@Param("deviceId") String deviceId);
+
+    @Query(value = "SELECT * FROM BorrowTickets WHERE TicketId = :ticketId FOR UPDATE", nativeQuery = true)
+    Optional<BorrowTicket> findByIdForUpdate(@Param("ticketId") Integer ticketId);
 
     @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.device JOIN FETCH b.room "
             + "WHERE b.status = 'Borrowing' AND b.deadlineTime < :now")

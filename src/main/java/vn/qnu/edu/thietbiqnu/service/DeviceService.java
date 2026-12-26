@@ -278,4 +278,97 @@ public class DeviceService {
                 cleanReason
         );
     }
+
+    /**
+     * Thiết bị bị mất được tìm lại: chuyển trạng thái từ Lost về Ready để tiếp tục cấp phát (BR-12).
+     */
+    @Transactional
+    public void findDeviceLost(String deviceId, String notes, String actorUserCode) {
+        Device device = deviceRepository.findByIdForUpdate(deviceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
+        if (!device.isLost()) {
+            throw new IllegalArgumentException(
+                    "Chỉ có thể tìm lại thiết bị đang ở trạng thái Lost, thiết bị '" + deviceId
+                            + "' hiện ở trạng thái '" + device.getStatus() + "'.");
+        }
+        String cleanNotes = notes == null ? "" : notes.trim();
+        if (cleanNotes.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập ghi chú khi thiết bị được tìm lại.");
+        }
+
+        device.setStatus("Ready");
+        deviceRepository.save(device);
+
+        // Đã tìm lại nên gỡ khóa quyền mượn của người mượn (nếu bị khóa do báo mất).
+        // Chỉ tự động mở khóa nếu người dùng KHÔNG đang bị khóa do 3-Strike (penaltyCount < 3).
+        // Nếu penaltyCount >= 3, giữ nguyên borrowLocked = true và ghi rõ trong AuditLog.
+        StringBuilder auditDetails = new StringBuilder(
+                "Tìm lại thiết bị bị mất " + deviceId + " (Phòng " + device.getRoom().getRoomName()
+                        + "), chuyển về Sẵn sàng (Ready). Ghi chú: " + cleanNotes
+        );
+        borrowTicketRepository.findFirstLostByDeviceId(deviceId)
+                .ifPresent(ticket -> {
+                    User borrower = ticket.getBorrower();
+                    if (borrower.isBorrowLocked()) {
+                        if (borrower.getPenaltyCount() < 3) {
+                            // Chưa chạm mốc 3-Strike → tự động mở khóa quyền mượn
+                            borrower.setBorrowLocked(false);
+                            userRepository.save(borrower);
+                            auditDetails.append(" Đã mở khóa quyền mượn của người mượn ");
+                            auditDetails.append(borrower.getUserCode());
+                        } else {
+                            // Đã chạm mốc 3-Strike → giữ nguyên khóa, ghi chú trong AuditLog
+                            auditDetails.append(" Giữ nguyên khóa 3-Strike do còn đủ điểm phạt trả trễ (");
+                            auditDetails.append("penaltyCount=").append(borrower.getPenaltyCount()).append(").");
+                        }
+                    }
+                });
+
+        User actor = userRepository.findByUserCode(actorUserCode).orElse(null);
+        auditLogRepository.save(new AuditLog(
+                actor,
+                "TIM_LAI_THIET_BI_MAT",
+                auditDetails.toString()
+        ));
+        sseService.broadcast("device-update", Map.of(
+                "action", "FOUND_LOST",
+                "deviceId", device.getDeviceId(),
+                "status", device.getStatus()
+        ));
+    }
+
+    /**
+     * Xác nhận ngừng sử dụng thiết bị bị mất: chuyển từ Lost sang Disposed (Admin hoặc Cán bộ trực kho - BR-12).
+     * Ghi số biên bản/biên lai thu tiền bồi thường vào notes.
+     */
+    @Transactional
+    public void disposeLostDevice(String deviceId, String notes, String actorUserCode) {
+        Device device = deviceRepository.findByIdForUpdate(deviceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
+        if (!device.isLost()) {
+            throw new IllegalArgumentException(
+                    "Chỉ có thể ngừng sử dụng thiết bị ở trạng thái Lost, thiết bị '" + deviceId
+                            + "' hiện ở trạng thái '" + device.getStatus() + "'.");
+        }
+        String cleanNotes = notes == null ? "" : notes.trim();
+        if (cleanNotes.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập số biên bản/biên lai thu tiền bồi thường.");
+        }
+
+        device.setStatus("Disposed");
+        deviceRepository.save(device);
+
+        User actor = userRepository.findByUserCode(actorUserCode).orElse(null);
+        auditLogRepository.save(new AuditLog(
+                actor,
+                "NGUNG_SU_DUNG_THIET_BI",
+                "Xác nhận ngừng sử dụng (Disposed) thiết bị bị mất " + deviceId
+                        + ". Số biên bản/biên lai: " + cleanNotes
+        ));
+        sseService.broadcast("device-update", Map.of(
+                "action", "DISPOSED_LOST",
+                "deviceId", device.getDeviceId(),
+                "status", device.getStatus()
+        ));
+    }
 }

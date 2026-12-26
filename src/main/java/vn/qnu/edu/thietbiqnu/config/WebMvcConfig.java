@@ -38,6 +38,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(forcePasswordChangeInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/login", "/logout", "/css/**", "/js/**", "/images/**", "/error/**");
+                .excludePathPatterns("/login", "/logout", "/css/**", "/js/**", "/images/**", "/uploads/**", "/error/**");
     }
 }

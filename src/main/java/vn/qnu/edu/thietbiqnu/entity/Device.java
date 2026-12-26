@@ -64,4 +64,8 @@ public class Device {
     public boolean isDisposed() {
         return "Disposed".equalsIgnoreCase(status);
     }
+
+    public boolean isLost() {
+        return "Lost".equalsIgnoreCase(status);
+    }
 }
