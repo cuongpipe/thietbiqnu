@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Yêu cầu không hợp lệ (400)')}"></head>
+<body>
+
+<main class="app-container error-shell">
+    <section class="clean-card p-4 p-md-5 text-center w-100" style="max-width: 480px;">
+        <span class="badge-clean badge-warning mono-data mb-3">HTTP <span th:text="${status}">400</span> BAD REQUEST</span>
+        <h1 class="clean-title fs-4 mb-2">Yêu cầu không hợp lệ</h1>
+        <p class="clean-muted mb-4" style="font-size: 14px;">
+            Yêu cầu bạn gửi đi không đúng định dạng hoặc thiếu thông tin cần thiết. Vui lòng kiểm tra lại và thử lại.
+        </p>
+        <a th:href="${backUrl}" class="btn btn-primary-clean px-4 py-2">Quay về trang trước</a>
+        <a th:href="@{/}" class="btn btn-outline-clean px-4 py-2 ms-2 mt-2">Trang chủ</a>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

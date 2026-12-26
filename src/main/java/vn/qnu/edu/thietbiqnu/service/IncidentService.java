@@ -100,10 +100,7 @@ public class IncidentService {
                     "Thiết bị hiện ở trạng thái '" + device.getStatus() + "', không thể gửi thêm báo hỏng mới.");
         }
 
-        boolean hasPendingOrProcessing = incidentTicketRepository.findAllWithDetails().stream()
-                .anyMatch(i -> i.getDevice().getDeviceId().equals(deviceId)
-                        && ("Pending".equalsIgnoreCase(i.getStatus())
-                                || "Processing".equalsIgnoreCase(i.getStatus())));
+        boolean hasPendingOrProcessing = incidentTicketRepository.existsPendingOrProcessingByDeviceId(deviceId);
         if (hasPendingOrProcessing) {
             throw new IllegalArgumentException(
                     "Thiết bị " + deviceId + " đã có phiếu sự cố Chờ xử lý hoặc Đang xử lý, không thể tạo phiếu mới.");
@@ -345,11 +342,8 @@ public class IncidentService {
         incidentTicketRepository.save(ticket);
 
         if ("UnderInspection".equalsIgnoreCase(device.getStatus())) {
-            boolean otherPendingOrProcessing = incidentTicketRepository.findAllWithDetails().stream()
-                    .anyMatch(i -> !i.getIncidentId().equals(incidentId)
-                            && i.getDevice().getDeviceId().equals(device.getDeviceId())
-                            && ("Pending".equalsIgnoreCase(i.getStatus())
-                                    || "Processing".equalsIgnoreCase(i.getStatus())));
+            boolean otherPendingOrProcessing = incidentTicketRepository.existsOtherPendingOrProcessingByDeviceId(
+                    incidentId, device.getDeviceId());
             if (!otherPendingOrProcessing) {
                 device.setStatus("Ready");
                 deviceRepository.save(device);

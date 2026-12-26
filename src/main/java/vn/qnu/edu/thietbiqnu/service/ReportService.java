@@ -2,10 +2,11 @@ package vn.qnu.edu.thietbiqnu.service;
 
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -61,9 +62,7 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public List<Device> getDevicesByRoom(Integer roomId) {
-        return deviceRepository.findAllWithDetails().stream()
-                .filter(d -> roomId == null || d.getRoom().getRoomId().equals(roomId))
-                .toList();
+        return deviceRepository.findAllWithDetails(roomId, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -111,10 +110,7 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public List<Device> getDevicesByStatusAndRoom(String status, Integer roomId) {
-        return deviceRepository.findAllWithDetails().stream()
-                .filter(d -> status == null || d.getStatus().equalsIgnoreCase(status))
-                .filter(d -> roomId == null || d.getRoom().getRoomId().equals(roomId))
-                .toList();
+        return deviceRepository.findAllWithDetails(roomId, null, status);
     }
 
     @Transactional(readOnly = true)
@@ -141,15 +137,9 @@ public class ReportService {
     @Transactional(readOnly = true)
     public List<AuditLog> searchAuditLogs(String keyword, LocalDate fromDate, LocalDate toDate) {
         String kw = keyword == null ? "" : keyword.trim().toLowerCase();
-        return auditLogRepository.findAllWithUserOrderByTimestampDesc().stream()
-                .filter(log -> kw.isEmpty()
-                        || log.getAction().toLowerCase().contains(kw)
-                        || log.getDetails().toLowerCase().contains(kw)
-                        || (log.getUser() != null && (log.getUser().getUserCode().toLowerCase().contains(kw)
-                        || log.getUser().getFullName().toLowerCase().contains(kw))))
-                .filter(log -> fromDate == null || !log.getTimestamp().toLocalDate().isBefore(fromDate))
-                .filter(log -> toDate == null || !log.getTimestamp().toLocalDate().isAfter(toDate))
-                .toList();
+        LocalDateTime fromDt = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toDt = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        return auditLogRepository.searchWithFilters(kw, fromDt, toDt);
     }
 
     /**
@@ -244,11 +234,11 @@ public class ReportService {
             for (IncidentTicket inc : incidents) {
                 html.append("<tr>");
                 html.append("<td>#INC-").append(inc.getIncidentId()).append("</td>");
-                html.append("<td>").append(escapeXml(inc.getDevice().getDeviceId())).append(" - ").append(escapeXml(inc.getDevice().getDeviceName())).append("</td>");
-                html.append("<td>").append(escapeXml(inc.getDevice().getRoom().getRoomName())).append("</td>");
-                html.append("<td>").append(escapeXml(inc.getDescription())).append("</td>");
-                html.append("<td>").append(escapeXml(formatIncidentStatus(inc.getStatus()))).append("</td>");
-                html.append("<td>").append(escapeXml(inc.getResolutionNote() != null ? inc.getResolutionNote() : "-")).append("</td>");
+                html.append("<td>").append(PdfUtils.escapeXml(inc.getDevice().getDeviceId())).append(" - ").append(PdfUtils.escapeXml(inc.getDevice().getDeviceName())).append("</td>");
+                html.append("<td>").append(PdfUtils.escapeXml(inc.getDevice().getRoom().getRoomName())).append("</td>");
+                html.append("<td>").append(PdfUtils.escapeXml(inc.getDescription())).append("</td>");
+                html.append("<td>").append(PdfUtils.escapeXml(formatIncidentStatus(inc.getStatus()))).append("</td>");
+                html.append("<td>").append(PdfUtils.escapeXml(inc.getResolutionNote() != null ? inc.getResolutionNote() : "-")).append("</td>");
                 html.append("</tr>");
             }
         }
@@ -260,14 +250,14 @@ public class ReportService {
             html.append("<tr><td colspan=\"4\">Không có thiết bị nào ở trạng thái Maintenance hoặc Disposed.</td></tr>");
         } else {
             for (Device d : maintenanceList) {
-                html.append("<tr><td>").append(escapeXml(d.getDeviceId())).append("</td><td>")
-                        .append(escapeXml(d.getDeviceName())).append("</td><td>")
-                        .append(escapeXml(d.getRoom().getRoomName())).append("</td><td>Cần thay thế (Maintenance)</td></tr>");
+                html.append("<tr><td>").append(PdfUtils.escapeXml(d.getDeviceId())).append("</td><td>")
+                        .append(PdfUtils.escapeXml(d.getDeviceName())).append("</td><td>")
+                        .append(PdfUtils.escapeXml(d.getRoom().getRoomName())).append("</td><td>Cần thay thế (Maintenance)</td></tr>");
             }
             for (Device d : disposedList) {
-                html.append("<tr><td>").append(escapeXml(d.getDeviceId())).append("</td><td>")
-                        .append(escapeXml(d.getDeviceName())).append("</td><td>")
-                        .append(escapeXml(d.getRoom().getRoomName())).append("</td><td>Đã ngừng sử dụng (Disposed)</td></tr>");
+                html.append("<tr><td>").append(PdfUtils.escapeXml(d.getDeviceId())).append("</td><td>")
+                        .append(PdfUtils.escapeXml(d.getDeviceName())).append("</td><td>")
+                        .append(PdfUtils.escapeXml(d.getRoom().getRoomName())).append("</td><td>Đã ngừng sử dụng (Disposed)</td></tr>");
             }
         }
         html.append("</table></body></html>");
@@ -275,7 +265,7 @@ public class ReportService {
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
             builder.useFastMode();
-            registerVietnameseFont(builder);
+            PdfUtils.registerVietnameseFont(builder);
             builder.withHtmlContent(html.toString(), null);
             builder.toStream(baos);
             builder.run();
@@ -296,31 +286,5 @@ public class ReportService {
             return "Chờ duyệt ngừng sử dụng";
         }
         return status != null ? status : "";
-    }
-
-    private void registerVietnameseFont(PdfRendererBuilder builder) {
-        String[] candidates = {
-                "C:/Windows/Fonts/arial.ttf",
-                "C:/Windows/Fonts/tahoma.ttf",
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-        };
-        for (String path : candidates) {
-            File fontFile = new File(path);
-            if (fontFile.exists()) {
-                builder.useFont(fontFile, "AppFont");
-                return;
-            }
-        }
-    }
-
-    private String escapeXml(String text) {
-        if (text == null) {
-            return "";
-        }
-        return text.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&apos;");
     }
 }

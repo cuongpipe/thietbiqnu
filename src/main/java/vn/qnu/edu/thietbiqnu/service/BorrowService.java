@@ -437,13 +437,7 @@ public class BorrowService {
     @Transactional(readOnly = true)
     public List<User> findPenaltyAccounts(String keyword) {
         String kw = keyword == null ? "" : keyword.trim().toLowerCase();
-        return userRepository.findByBorrowLockedTrueOrPenaltyCountGreaterThanOrderByBorrowLockedDescPenaltyCountDesc(0)
-                .stream()
-                .filter(u -> kw.isEmpty()
-                        || u.getUserCode().toLowerCase().contains(kw)
-                        || u.getFullName().toLowerCase().contains(kw)
-                        || u.getEmail().toLowerCase().contains(kw))
-                .toList();
+        return userRepository.findPenaltyAccountsByKeyword(kw);
     }
 
     @Transactional(readOnly = true)

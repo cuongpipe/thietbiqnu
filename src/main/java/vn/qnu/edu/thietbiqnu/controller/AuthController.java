@@ -14,11 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
-// Thêm 2 dòng import này ở đầu file:
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
-
-
 
 /**
  * Controller xử lý đăng nhập, điều hướng trang chủ theo vai trò, đổi mật khẩu và trang lỗi 403 (UC15).
@@ -97,6 +94,7 @@ public class AuthController {
     @RequestMapping(value = "/error/403", method = {RequestMethod.GET, RequestMethod.POST})
     public String accessDenied(HttpServletResponse response, Authentication authentication, Model model) {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        model.addAttribute("status", HttpServletResponse.SC_FORBIDDEN);
         if (authentication != null && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken)) {
             User user = authService.getByUserCode(authentication.getName());
@@ -112,6 +110,7 @@ public class AuthController {
     @RequestMapping(value = "/error/upload-too-large", method = {RequestMethod.GET, RequestMethod.POST})
     public String uploadTooLarge(HttpServletRequest request, HttpServletResponse response, Model model) {
         response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+        model.addAttribute("status", HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
         model.addAttribute("backUrl", request.getAttribute("backUrl") != null ? request.getAttribute("backUrl") : "/user/dashboard");
         model.addAttribute("maxUploadSize", "10 MB");
         model.addAttribute("errorMessage", "Kích thước ảnh vượt quá giới hạn tối đa 10 MB.");

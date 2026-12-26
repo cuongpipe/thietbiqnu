@@ -66,13 +66,7 @@ public class DeviceService {
      */
     @Transactional(readOnly = true)
     public List<Device> findAllDevices(Integer roomId, String groupType, String status) {
-        return deviceRepository.findAllWithDetails().stream()
-                .filter(d -> roomId == null || d.getRoom().getRoomId().equals(roomId))
-                .filter(d -> groupType == null || groupType.isBlank()
-                        || d.getCategory().getGroupType().equalsIgnoreCase(groupType))
-                .filter(d -> status == null || status.isBlank()
-                        || d.getStatus().equalsIgnoreCase(status))
-                .toList();
+        return deviceRepository.findAllWithDetails(roomId, groupType, status);
     }
 
     /**
@@ -92,9 +86,7 @@ public class DeviceService {
         if (deviceIds == null || deviceIds.isEmpty()) {
             return deviceRepository.findAllActiveWithDetails();
         }
-        return deviceRepository.findAllActiveWithDetails().stream()
-                .filter(d -> deviceIds.contains(d.getDeviceId()))
-                .toList();
+        return deviceRepository.findByIdsWithDetails(deviceIds);
     }
 
     /**

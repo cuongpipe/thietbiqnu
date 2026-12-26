@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
@@ -20,6 +21,7 @@ import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 
+@Slf4j
 @Service
 public class PasswordResetService {
 
@@ -100,7 +102,7 @@ public class PasswordResetService {
         String link = baseUrl + "/reset-password?token=" + rawToken;
         if (mailSender == null || mailFrom == null || mailFrom.trim().isEmpty()) {
             // Chưa cấu hình SMTP: ghi log cảnh báo, không làm lỗi
-            System.out.println("[WARN] SMTP chưa cấu hình. Link đặt lại mật khẩu cho " + user.getUserCode() + ": " + link);
+            log.warn("SMTP chưa cấu hình. Link đặt lại mật khẩu cho {}: {}", user.getUserCode(), link);
             return;
         }
         try {
@@ -113,7 +115,7 @@ public class PasswordResetService {
                     + link + "\n\nNếu bạn không yêu cầu, hãy bỏ qua email này.");
             mailSender.send(msg);
         } catch (Exception e) {
-            System.out.println("[WARN] Gửi email thất bại: " + e.getMessage());
+            log.warn("Gửi email thất bại: {}", e.getMessage());
         }
     }
 

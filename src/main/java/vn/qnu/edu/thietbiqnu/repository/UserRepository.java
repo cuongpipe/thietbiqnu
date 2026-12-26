@@ -36,4 +36,10 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     List<User> findByBorrowLockedTrueOrPenaltyCountGreaterThanOrderByBorrowLockedDescPenaltyCountDesc(int penaltyCount);
 
     long countByBorrowLockedTrue();
+
+    @Query("SELECT u FROM User u JOIN FETCH u.role WHERE (?1 IS NULL OR ?1 = '' OR LOWER(u.userCode) LIKE CONCAT('%', ?1, '%') OR LOWER(u.fullName) LIKE CONCAT('%', ?1, '%') OR LOWER(u.email) LIKE CONCAT('%', ?1, '%')) AND (?2 IS NULL OR ?2 = '' OR LOWER(u.role.roleName) = LOWER(?2)) ORDER BY u.createdAt DESC")
+    List<User> searchUsers(String kw, String roleName);
+
+    @Query("SELECT u FROM User u JOIN FETCH u.role WHERE (u.borrowLocked = true OR u.penaltyCount > 0) AND (?1 IS NULL OR ?1 = '' OR LOWER(u.userCode) LIKE CONCAT('%', ?1, '%') OR LOWER(u.fullName) LIKE CONCAT('%', ?1, '%') OR LOWER(u.email) LIKE CONCAT('%', ?1, '%')) ORDER BY u.borrowLocked DESC, u.penaltyCount DESC")
+    List<User> findPenaltyAccountsByKeyword(String kw);
 }

@@ -60,14 +60,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<User> searchUsers(String keyword, String roleName) {
         String kw = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-        return userRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(u -> kw.isEmpty()
-                        || u.getUserCode().toLowerCase(Locale.ROOT).contains(kw)
-                        || u.getFullName().toLowerCase(Locale.ROOT).contains(kw)
-                        || u.getEmail().toLowerCase(Locale.ROOT).contains(kw))
-                .filter(u -> roleName == null || roleName.isBlank()
-                        || u.getRole().getRoleName().equalsIgnoreCase(roleName))
-                .toList();
+        return userRepository.searchUsers(kw, roleName);
     }
 
     @Transactional(readOnly = true)

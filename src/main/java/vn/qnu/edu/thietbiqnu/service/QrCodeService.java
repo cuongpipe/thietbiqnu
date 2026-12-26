@@ -8,7 +8,6 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.List;
@@ -112,9 +111,9 @@ public class QrCodeService {
                             ? "Cố định" : "Luân chuyển";
                     html.append("<td class=\"cell\">");
                     html.append("<img class=\"qr\" src=\"").append(qrUri).append("\" alt=\"QR\"/>");
-                    html.append("<div class=\"code\">").append(escapeXml(d.getDeviceId())).append("</div>");
-                    html.append("<div class=\"name\">").append(escapeXml(d.getDeviceName())).append("</div>");
-                    html.append("<div class=\"meta\">Phòng: ").append(escapeXml(d.getRoom().getRoomName()))
+                    html.append("<div class=\"code\">").append(PdfUtils.escapeXml(d.getDeviceId())).append("</div>");
+                    html.append("<div class=\"name\">").append(PdfUtils.escapeXml(d.getDeviceName())).append("</div>");
+                    html.append("<div class=\"meta\">Phòng: ").append(PdfUtils.escapeXml(d.getRoom().getRoomName()))
                             .append(" | ").append(groupLabel).append("</div>");
                     html.append("</td>");
                 } else {
@@ -128,7 +127,7 @@ public class QrCodeService {
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
             builder.useFastMode();
-            registerVietnameseFont(builder);
+            PdfUtils.registerVietnameseFont(builder);
             builder.withHtmlContent(html.toString(), null);
             builder.toStream(baos);
             builder.run();
@@ -137,30 +136,5 @@ public class QrCodeService {
             throw new IllegalStateException("Không thể kết xuất tệp PDF tem mã QR.", ex);
         }
     }
-
-    private void registerVietnameseFont(PdfRendererBuilder builder) {
-        String[] candidates = {
-                "C:/Windows/Fonts/arial.ttf",
-                "C:/Windows/Fonts/tahoma.ttf",
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-        };
-        for (String path : candidates) {
-            File fontFile = new File(path);
-            if (fontFile.exists()) {
-                builder.useFont(fontFile, "AppFont");
-                return;
-            }
-        }
-    }
-
-    private String escapeXml(String text) {
-        if (text == null) {
-            return "";
-        }
-        return text.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&apos;");
-    }
 }
+

@@ -38,6 +38,12 @@ public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, 
 
     boolean existsByDevice_Room_RoomId(Integer roomId);
 
+    @Query("SELECT CASE WHEN COUNT(i) > 0 THEN true ELSE false END FROM IncidentTicket i WHERE i.device.deviceId = :deviceId AND (i.status = 'Pending' OR i.status = 'Processing')")
+    boolean existsPendingOrProcessingByDeviceId(@Param("deviceId") String deviceId);
+
+    @Query("SELECT CASE WHEN COUNT(i) > 0 THEN true ELSE false END FROM IncidentTicket i WHERE i.device.deviceId = :deviceId AND i.incidentId <> :incidentId AND (i.status = 'Pending' OR i.status = 'Processing')")
+    boolean existsOtherPendingOrProcessingByDeviceId(@Param("incidentId") Integer incidentId, @Param("deviceId") String deviceId);
+
     long countByStatus(String status);
 
     /**

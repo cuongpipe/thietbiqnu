@@ -1,5 +1,6 @@
 package vn.qnu.edu.thietbiqnu.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,4 +13,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Integer> {
 
     @Query("SELECT a FROM AuditLog a LEFT JOIN FETCH a.user ORDER BY a.timestamp DESC")
     List<AuditLog> findAllWithUserOrderByTimestampDesc();
+
+    @Query("SELECT a FROM AuditLog a LEFT JOIN FETCH a.user WHERE (?1 IS NULL OR ?1 = '' OR LOWER(a.action) LIKE CONCAT('%', ?1, '%') OR LOWER(a.details) LIKE CONCAT('%', ?1, '%') OR (a.user IS NOT NULL AND (LOWER(a.user.userCode) LIKE CONCAT('%', ?1, '%') OR LOWER(a.user.fullName) LIKE CONCAT('%', ?1, '%')))) AND (?2 IS NULL OR a.timestamp >= ?2) AND (?3 IS NULL OR a.timestamp <= ?3) ORDER BY a.timestamp DESC")
+    List<AuditLog> searchWithFilters(String kw, LocalDateTime fromDate, LocalDateTime toDate);
 }

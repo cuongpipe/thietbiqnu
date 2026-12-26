@@ -1,0 +1,47 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-26T13:19:57.066+07:00  INFO 23812 --- [thietbiqnu] [           main] v.q.e.thietbiqnu.ThietbiqnuApplication   : Starting ThietbiqnuApplication v0.0.1-SNAPSHOT using Java 25.0.4.1 with PID 23812 (E:\java\new\thietbiqnu\target\thietbiqnu-0.0.1-SNAPSHOT.jar started by pipe in E:\java\new\thietbiqnu)
+2026-12-26T13:19:57.070+07:00  INFO 23812 --- [thietbiqnu] [           main] v.q.e.thietbiqnu.ThietbiqnuApplication   : No active profile set, falling back to 1 default profile: "default"
+2026-12-26T13:19:58.310+07:00  INFO 23812 --- [thietbiqnu] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-26T13:19:58.397+07:00  INFO 23812 --- [thietbiqnu] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 74 ms. Found 9 JPA repository interfaces.
+2026-12-26T13:19:59.235+07:00  INFO 23812 --- [thietbiqnu] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8080 (http)
+2026-12-26T13:19:59.251+07:00  INFO 23812 --- [thietbiqnu] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-26T13:19:59.251+07:00  INFO 23812 --- [thietbiqnu] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-26T13:19:59.296+07:00  INFO 23812 --- [thietbiqnu] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 2127 ms
+2026-12-26T13:19:59.494+07:00  INFO 23812 --- [thietbiqnu] [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-26T13:19:59.565+07:00  INFO 23812 --- [thietbiqnu] [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.15.Final
+2026-12-26T13:20:00.207+07:00  INFO 23812 --- [thietbiqnu] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-26T13:20:00.252+07:00  INFO 23812 --- [thietbiqnu] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-26T13:20:00.468+07:00  INFO 23812 --- [thietbiqnu] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@e24528ea
+2026-12-26T13:20:00.471+07:00  INFO 23812 --- [thietbiqnu] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-26T13:20:00.552+07:00  WARN 23812 --- [thietbiqnu] [           main] org.hibernate.orm.deprecation            : HHH90000025: MySQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-26T13:20:00.576+07:00  INFO 23812 --- [thietbiqnu] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:mysql://localhost:3306/thietbiqnu?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8]
+	Database driver: MySQL Connector/J
+	Database dialect: MySQLDialect
+	Database version: 8.0.46
+	Default catalog/schema: thietbiqnu/undefined
+	Autocommit mode: undefined/unknown
+	Isolation level: REPEATABLE_READ [default REPEATABLE_READ]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-26T13:20:02.687+07:00  INFO 23812 --- [thietbiqnu] [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-26T13:20:02.699+07:00  INFO 23812 --- [thietbiqnu] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-26T13:20:02.844+07:00  INFO 23812 --- [thietbiqnu] [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-26T13:20:04.962+07:00  INFO 23812 --- [thietbiqnu] [           main] f.a.AutowiredAnnotationBeanPostProcessor : Inconsistent constructor declaration on bean with name 'passwordResetService': single autowire-marked constructor flagged as optional - this constructor is effectively required since there is no default constructor to fall back to: public vn.qnu.edu.thietbiqnu.service.PasswordResetService(vn.qnu.edu.thietbiqnu.repository.UserRepository,org.springframework.security.crypto.password.PasswordEncoder,vn.qnu.edu.thietbiqnu.service.LoginAttemptService,org.springframework.security.core.session.SessionRegistry,vn.qnu.edu.thietbiqnu.repository.AuditLogRepository,vn.qnu.edu.thietbiqnu.service.PasswordResetRateLimiter,org.springframework.mail.javamail.JavaMailSender)
+2026-12-26T13:20:05.369+07:00  INFO 23812 --- [thietbiqnu] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name customUserDetailsService
+2026-12-26T13:20:06.041+07:00  INFO 23812 --- [thietbiqnu] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path '/'
+2026-12-26T13:20:06.096+07:00  INFO 23812 --- [thietbiqnu] [           main] v.q.e.thietbiqnu.ThietbiqnuApplication   : Started ThietbiqnuApplication in 9.683 seconds (process running for 10.412)
+2026-12-26T13:22:11.537+07:00  INFO 23812 --- [thietbiqnu] [nio-8080-exec-3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-26T13:22:11.537+07:00  INFO 23812 --- [thietbiqnu] [nio-8080-exec-3] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-26T13:22:11.540+07:00  INFO 23812 --- [thietbiqnu] [nio-8080-exec-3] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms

@@ -42,6 +42,7 @@
 
                 <form th:action="@{/user/dashboard}" method="get" class="row g-2 mb-3" id="manualLookupForm">
                     <div class="col-sm-8">
+                        <label for="deviceCodeInput" class="visually-hidden">Mã thiết bị</label>
                         <input type="text" name="q" id="deviceCodeInput" class="form-control"
                                th:value="${queryCode}" placeholder="Nhập hoặc quét mã thiết bị (VD: DEV-PROJ-A201)...">
                     </div>
