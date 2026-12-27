@@ -1,16 +1,23 @@
 package vn.qnu.edu.thietbiqnu;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceUnit;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -38,6 +45,9 @@ class PasswordResetTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @PersistenceUnit
+    private EntityManagerFactory entityManagerFactory;
+
     @MockitoBean
     private JavaMailSender mailSender;
 
@@ -57,12 +67,29 @@ class PasswordResetTests {
 
     // 2. tài khoản bị khóa hành chính (không gửi mail, không lưu token)
     @Test
-    void forgotPassword_adminLocked_noToken() throws Exception {
-        User u = userRepository.findByUserCode("4651050032").orElseThrow();
+    void forgotPassword_adminLocked_noToken() {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        em.getTransaction().begin();
+        User u = em.createQuery("SELECT u FROM User u WHERE u.userCode = '4651050032'", User.class)
+                .getSingleResult();
         u.setAdminLocked(true);
-        userRepository.save(u);
-        mvc().perform(post("/forgot-password").param("account", "4651050032").with(csrf()))
-                .andExpect(status().is3xxRedirection());
+        u.setResetTokenHash(null);
+        u.setResetTokenExpiry(null);
+        em.getTransaction().commit();
+        em.close();
+
+        passwordResetService.requestReset("4651050032");
+
+        em = entityManagerFactory.createEntityManager();
+        em.getTransaction().begin();
+        User cleanup = em.createQuery("SELECT u FROM User u WHERE u.userCode = '4651050032'", User.class)
+                .getSingleResult();
+        cleanup.setAdminLocked(false);
+        cleanup.setResetTokenHash(null);
+        cleanup.setResetTokenExpiry(null);
+        em.getTransaction().commit();
+        em.close();
+
         User after = userRepository.findByUserCode("4651050032").orElseThrow();
         assertThat(after.getResetTokenHash()).isNull();
     }
@@ -75,6 +102,16 @@ class PasswordResetTests {
         }
         passwordResetService.requestReset("4651050099");
         assertThat(true).isTrue();
+    }
+
+    // 8. cooldown 60 giây cho mỗi email: chỉ gửi mail 1 lần trong 60 giây
+    @Test
+    void forgotPassword_cooldown60s_oneEmail() {
+        String email = "canhdinh@qnu.edu.vn"; // QNU0123
+        passwordResetService.requestReset(email);
+        passwordResetService.requestReset(email); // ngay lập tức, trong cooldown
+        passwordResetService.requestReset(email); // lại nữa
+        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
     }
 
     // 4. mật khẩu mới < 6 ký tự

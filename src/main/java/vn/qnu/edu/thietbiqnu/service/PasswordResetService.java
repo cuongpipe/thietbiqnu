@@ -4,10 +4,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +39,8 @@ public class PasswordResetService {
     private final PasswordResetRateLimiter rateLimiter;
     private final JavaMailSender mailSender; // may be null if not configured
     private final Clock clock;
+    private final ConcurrentHashMap<String, Instant> lastSent = new ConcurrentHashMap<>();
+    private static final long COOLDOWN_SECONDS = 60;
 
     @Value("${app.mail.from:}")
     private String mailFrom;
@@ -81,11 +85,26 @@ public class PasswordResetService {
             return; // không tiết lộ
         }
         User user = userOpt.get();
+
         if (user.isAdminLocked()) {
             return; // không gửi mail cho tài khoản bị khóa hành chính
         }
         if (!rateLimiter.allow(user.getUserCode())) {
             return; // vượt giới hạn tần suất, không tiết lộ
+        }
+
+        // Cooldown 60s cho mỗi email để chống spam gửi mail
+        String email = user.getEmail();
+        if (email != null) {
+            Instant now = Instant.now(clock);
+            if (lastSent.size() > 1000) {
+                lastSent.entrySet().removeIf(e -> e.getValue().plusSeconds(COOLDOWN_SECONDS).isBefore(now));
+            }
+            Instant last = lastSent.compute(email, (k, v) ->
+                    (v != null && v.plusSeconds(COOLDOWN_SECONDS).isAfter(now)) ? v : now);
+            if (last != now) {
+                return; // đang trong cooldown, không gửi mail mới, vẫn trả thông báo chung
+            }
         }
 
         // Sinh token

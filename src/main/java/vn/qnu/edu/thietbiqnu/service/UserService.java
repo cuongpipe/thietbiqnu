@@ -261,6 +261,31 @@ public class UserService {
         Set<String> seenCodes = new HashSet<>();
         Set<String> seenEmails = new HashSet<>();
 
+        // Pre-fetch existing codes/emails in DB to avoid N+1 queries in the loop
+        Set<String> codesToCheck = new HashSet<>();
+        Set<String> emailsToCheck = new HashSet<>();
+        for (int i = 0; i < rows.size(); i++) {
+            String[] cols = rows.get(i);
+            if (cols.length < 4) continue;
+            String code = cols[0].trim();
+            String email = cols[2].trim().toLowerCase(Locale.ROOT);
+            if ("usercode".equalsIgnoreCase(code)) continue;
+            if (!code.isEmpty() && !email.isEmpty()) {
+                codesToCheck.add(code.toLowerCase(Locale.ROOT));
+                emailsToCheck.add(email);
+            }
+        }
+        Set<String> existingCodes = new HashSet<>();
+        Set<String> existingEmails = new HashSet<>();
+        if (!codesToCheck.isEmpty()) {
+            userRepository.findAllByUserCodeInIgnoreCase(codesToCheck)
+                    .forEach(u -> existingCodes.add(u.getUserCode().toLowerCase(Locale.ROOT)));
+        }
+        if (!emailsToCheck.isEmpty()) {
+            userRepository.findAllByEmailInIgnoreCase(emailsToCheck)
+                    .forEach(u -> existingEmails.add(u.getEmail().toLowerCase(Locale.ROOT)));
+        }
+
         for (int i = 0; i < rows.size(); i++) {
             String[] cols = rows.get(i);
             int rowNum = i + 1;
@@ -280,11 +305,11 @@ public class UserService {
                 errors.add("Dòng " + rowNum + ": Dữ liệu không hợp lệ hoặc sai UserType (chỉ nhận Student hoặc Lecturer).");
                 continue;
             }
-            if (!seenCodes.add(code.toLowerCase(Locale.ROOT)) || userRepository.existsByUserCodeIgnoreCase(code)) {
+            if (!seenCodes.add(code.toLowerCase(Locale.ROOT)) || existingCodes.contains(code.toLowerCase(Locale.ROOT))) {
                 errors.add("Dòng " + rowNum + ": Trùng mã tài khoản '" + code + "'.");
                 continue;
             }
-            if (!seenEmails.add(email) || userRepository.existsByEmailIgnoreCase(email)) {
+            if (!seenEmails.add(email) || existingEmails.contains(email)) {
                 errors.add("Dòng " + rowNum + ": Trùng email '" + email + "'.");
                 continue;
             }

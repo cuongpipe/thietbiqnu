@@ -1,6 +1,7 @@
 package vn.qnu.edu.thietbiqnu.repository;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.Lock;
@@ -15,8 +16,6 @@ import vn.qnu.edu.thietbiqnu.entity.User;
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByUserCode(String userCode);
 
-    Optional<User> findByQrToken(String qrToken);
-
     @Query("SELECT u FROM User u WHERE u.qrToken IS NULL OR u.qrToken = ''")
     List<User> findUsersWithMissingQrToken();
 
@@ -30,6 +29,12 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     boolean existsByUserCode(String userCode);
     boolean existsByQrToken(String qrToken);
+
+    @Query("SELECT u FROM User u WHERE LOWER(u.userCode) IN :codes")
+    List<User> findAllByUserCodeInIgnoreCase(@Param("codes") Collection<String> codes);
+
+    @Query("SELECT u FROM User u WHERE LOWER(u.email) IN :emails")
+    List<User> findAllByEmailInIgnoreCase(@Param("emails") Collection<String> emails);
 
     boolean existsByUserCodeIgnoreCase(String userCode);
 
