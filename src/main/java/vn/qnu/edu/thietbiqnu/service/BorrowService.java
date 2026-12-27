@@ -176,9 +176,17 @@ public class BorrowService {
      */
     @Transactional(readOnly = true)
     public UserScanInfo inspectUserForCounter(String rawCode) {
-        String userCode = qrCodeService.extractUserCode(rawCode);
-        User user = userRepository.findByUserCode(userCode)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản: " + userCode));
+        QrCodeService.UserQr qr = qrCodeService.parseUserQr(rawCode);
+        User user = userRepository.findByUserCode(qr.userCode())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản: " + qr.userCode()));
+
+        if (qr.qrToken() != null) {
+            if (user.getQrToken() == null || !user.getQrToken().equalsIgnoreCase(qr.qrToken())) {
+                throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ.");
+            }
+        } else if (user.getQrToken() != null && !user.getQrToken().isBlank()) {
+            throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ (thiếu mã token).");
+        }
 
         boolean hasOpen = borrowTicketRepository.existsByBorrower_UserIdAndStatusIn(
                 user.getUserId(), OPEN_TICKET_STATUSES);

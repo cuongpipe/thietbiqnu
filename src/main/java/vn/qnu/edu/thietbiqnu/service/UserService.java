@@ -8,8 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.Set;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -111,6 +113,7 @@ public class UserService {
         user.setUserType("USER".equals(role.getRoleName()) && userType != null && !userType.isBlank()
                 ? userType.trim() : null);
         user.setMustChangePassword(mustChangePassword);
+        user.setQrToken(generateUniqueQrToken());
         userRepository.save(user);
 
         User admin = userRepository.findByUserCode(adminCode).orElse(null);
@@ -294,6 +297,7 @@ public class UserService {
             user.setRole(userRole);
             user.setPasswordHash(passwordEncoder.encode("QNU@" + code));
             user.setMustChangePassword(true);
+            user.setQrToken(generateUniqueQrToken());
             userRepository.save(user);
             imported++;
         }
@@ -386,6 +390,36 @@ public class UserService {
             }
         }
         return rows;
+    }
+
+    private static final String QR_TOKEN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    public static String generateQrToken() {
+        StringBuilder sb = new StringBuilder(8);
+        for (int i = 0; i < 8; i++) {
+            sb.append(QR_TOKEN_CHARS.charAt(SECURE_RANDOM.nextInt(QR_TOKEN_CHARS.length())));
+        }
+        return sb.toString();
+    }
+
+    private String generateUniqueQrToken() {
+        String token;
+        do {
+            token = generateQrToken();
+        } while (userRepository.existsByQrToken(token));
+        return token;
+    }
+
+    @PostConstruct
+    public void backfillQrTokens() {
+        List<User> users = userRepository.findAll();
+        for (User u : users) {
+            if (u.getQrToken() == null || u.getQrToken().isBlank()) {
+                u.setQrToken(generateUniqueQrToken());
+                userRepository.save(u);
+            }
+        }
     }
 
     private String normalizeUserType(String value) {

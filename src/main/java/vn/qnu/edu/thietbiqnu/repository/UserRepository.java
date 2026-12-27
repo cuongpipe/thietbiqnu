@@ -15,6 +15,8 @@ import vn.qnu.edu.thietbiqnu.entity.User;
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByUserCode(String userCode);
 
+    Optional<User> findByQrToken(String qrToken);
+
     Optional<User> findByEmailIgnoreCase(String email);
 
     Optional<User> findByResetTokenHash(String resetTokenHash);
@@ -24,6 +26,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByUserCodeForUpdate(@Param("userCode") String userCode);
 
     boolean existsByUserCode(String userCode);
+    boolean existsByQrToken(String qrToken);
 
     boolean existsByUserCodeIgnoreCase(String userCode);
 

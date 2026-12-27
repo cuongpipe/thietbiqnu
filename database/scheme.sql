@@ -28,11 +28,13 @@ CREATE TABLE IF NOT EXISTS `Users` (
     `MustChangePassword` BIT(1) NOT NULL DEFAULT b'0',
     `ResetTokenHash` VARCHAR(64) NULL,
     `ResetTokenExpiry` DATETIME NULL,
+    `QrToken` VARCHAR(32) NULL,
     `RoleId` INT NOT NULL,
     `CreatedAt` DATETIME(6) NOT NULL,
     PRIMARY KEY (`UserId`),
     UNIQUE KEY `UK_Users_UserCode` (`UserCode`),
     UNIQUE KEY `UK_Users_Email` (`Email`),
+    UNIQUE KEY `UK_Users_QrToken` (`QrToken`),
     CONSTRAINT `FK_Users_Roles` FOREIGN KEY (`RoleId`) REFERENCES `Roles` (`RoleId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

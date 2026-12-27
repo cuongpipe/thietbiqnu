@@ -63,6 +63,9 @@ public class User {
     @Column(name = "ResetTokenExpiry")
     private LocalDateTime resetTokenExpiry;
 
+    @Column(name = "QrToken", unique = true, length = 32)
+    private String qrToken;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "RoleId", nullable = false)
     private Role role;
@@ -96,6 +99,9 @@ public class User {
     }
 
     public String getAccountQrContent() {
-        return "USR-" + userCode;
+        if (qrToken == null || qrToken.isBlank()) {
+            return "USR-" + userCode;
+        }
+        return "USR-" + userCode + "-" + qrToken;
     }
 }
