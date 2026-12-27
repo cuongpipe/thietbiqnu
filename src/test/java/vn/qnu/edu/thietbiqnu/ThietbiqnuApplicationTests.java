@@ -60,6 +60,7 @@ import vn.qnu.edu.thietbiqnu.service.DeviceService;
 import vn.qnu.edu.thietbiqnu.service.GroqAiService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
 import vn.qnu.edu.thietbiqnu.service.LoginAttemptService;
+import vn.qnu.edu.thietbiqnu.service.UserService;
 
 @SpringBootTest
 @Transactional
@@ -144,6 +145,15 @@ class ThietbiqnuApplicationTests {
         }
         assertThat(foundShifts).containsExactlyInAnyOrder("Sáng", "Chiều", "Tối");
         shiftConfigRepository.saveAll(shifts);
+    }
+
+    private String qrForUser(String userCode) {
+        User user = userRepository.findByUserCode(userCode).orElseThrow();
+        if (user.getQrToken() == null || user.getQrToken().isBlank()) {
+            user.setQrToken(UserService.generateQrToken());
+            userRepository.save(user);
+        }
+        return "USR-" + user.getUserCode() + "-" + user.getQrToken();
     }
 
     private byte[] createValidJpegBytes() throws IOException {
@@ -396,20 +406,20 @@ class ThietbiqnuApplicationTests {
         LocalDateTime morningBorrow = LocalDateTime.of(today, LocalTime.of(8, 0));
         LocalDateTime outsideShift = LocalDateTime.of(today, LocalTime.of(23, 30));
 
-        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", outsideShift))
+        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", qrForUser("4651050032"), "KHO01", outsideShift))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("khung giờ hoạt động");
 
-        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-PRJ-002", "USR-4651050032", "KHO01", morningBorrow))
+        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-PRJ-002", qrForUser("4651050032"), "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("không thể cấp phát mượn");
 
-        BorrowTicket ticket = borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", morningBorrow);
+        BorrowTicket ticket = borrowService.borrowDeviceAt("DEV-MIC-01", qrForUser("4651050032"), "KHO01", morningBorrow);
         assertThat(ticket.getStatus()).isEqualTo("Borrowing");
         assertThat(ticket.getDeadlineTime()).isEqualTo(LocalDateTime.of(today, LocalTime.of(11, 50)));
         assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("InUse");
 
-        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-REM-02", "USR-4651050032", "KHO01", morningBorrow))
+        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-REM-02", qrForUser("4651050032"), "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("đang giữ thiết bị khác chưa hoàn trả");
 
@@ -423,19 +433,19 @@ class ThietbiqnuApplicationTests {
         assertThat(r1.penaltyCount()).isEqualTo(1);
         assertThat(r1.borrowLocked()).isFalse();
 
-        borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(13, 0)));
+        borrowService.borrowDeviceAt("DEV-MIC-01", qrForUser("4651050032"), "KHO01", LocalDateTime.of(today, LocalTime.of(13, 0)));
         BorrowService.ReturnResult r2 = borrowService.returnDeviceHealthyAt(
                 "DEV-MIC-01", "KHO01", LocalDateTime.of(today, LocalTime.of(18, 0)));
         assertThat(r2.penaltyCount()).isEqualTo(2);
         assertThat(r2.borrowLocked()).isFalse();
 
-        borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(19, 0)));
+        borrowService.borrowDeviceAt("DEV-MIC-01", qrForUser("4651050032"), "KHO01", LocalDateTime.of(today, LocalTime.of(19, 0)));
         BorrowService.ReturnResult r3 = borrowService.returnDeviceHealthyAt(
                 "DEV-MIC-01", "KHO01", LocalDateTime.of(today, LocalTime.of(22, 5)));
         assertThat(r3.penaltyCount()).isEqualTo(3);
         assertThat(r3.borrowLocked()).isTrue();
 
-        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "USR-4651050032", "KHO01", morningBorrow))
+        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", qrForUser("4651050032"), "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("3-Strike");
 
@@ -471,7 +481,7 @@ class ThietbiqnuApplicationTests {
         LocalDate today = LocalDate.now();
 
         BorrowTicket ticket = borrowService.borrowDeviceAt(
-                "DEV-MIC-01", "USR-4651050032", "KHO01",
+                "DEV-MIC-01", qrForUser("4651050032"), "KHO01",
                 LocalDateTime.of(today, LocalTime.of(8, 0)));
         assertThat(ticket.getStatus()).isEqualTo("Borrowing");
         assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("InUse");
@@ -506,7 +516,7 @@ class ThietbiqnuApplicationTests {
 
         // Cấp phát lại, báo mất, rồi ngừng sử dụng thiết bị bị mất (endpoint dispose-lost)
         BorrowTicket secondTicket = borrowService.borrowDeviceAt(
-                "DEV-MIC-01", "USR-4651050032", "KHO01",
+                "DEV-MIC-01", qrForUser("4651050032"), "KHO01",
                 LocalDateTime.of(today, LocalTime.of(13, 0)));
         borrowService.markBorrowLost(secondTicket.getTicketId(), "Mất thiết bị", "KHO01");
 
@@ -643,7 +653,7 @@ class ThietbiqnuApplicationTests {
 
         LocalDate today = LocalDate.now();
         BorrowTicket bt = borrowService.borrowDeviceAt(
-                "DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(8, 0)));
+                "DEV-MIC-01", qrForUser("4651050032"), "KHO01", LocalDateTime.of(today, LocalTime.of(8, 0)));
         IncidentTicket inc2 = incidentService.recordDamagedReturnAt(
                 "DEV-MIC-01", "Đầu micro bị móp và mất nắp pin", photo, "KHO01",
                 LocalDateTime.of(today, LocalTime.of(9, 0)));
@@ -681,7 +691,7 @@ class ThietbiqnuApplicationTests {
 
         LocalDate today = LocalDate.now();
         borrowService.borrowDeviceAt(
-                "DEV-MIC-01", "USR-4651050032", "KHO01", LocalDateTime.of(today, LocalTime.of(8, 0)));
+                "DEV-MIC-01", qrForUser("4651050032"), "KHO01", LocalDateTime.of(today, LocalTime.of(8, 0)));
 
         Integer a2301Id = roomRepository.findAllByOrderByRoomNameAsc().stream()
                 .filter(r -> "A2-301".equals(r.getRoomName()))

@@ -3,14 +3,24 @@ package vn.qnu.edu.thietbiqnu.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import vn.qnu.edu.thietbiqnu.entity.Category;
+import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.Role;
+import vn.qnu.edu.thietbiqnu.entity.Room;
+import vn.qnu.edu.thietbiqnu.entity.ShiftConfig;
 import vn.qnu.edu.thietbiqnu.entity.User;
+import vn.qnu.edu.thietbiqnu.repository.CategoryRepository;
+import vn.qnu.edu.thietbiqnu.repository.DeviceRepository;
 import vn.qnu.edu.thietbiqnu.repository.RoleRepository;
+import vn.qnu.edu.thietbiqnu.repository.RoomRepository;
+import vn.qnu.edu.thietbiqnu.repository.ShiftConfigRepository;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 
 @SpringBootTest
@@ -22,6 +32,18 @@ class QrTokenTests {
 
     @Autowired
     private RoleRepository roleRepository;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private RoomRepository roomRepository;
+
+    @Autowired
+    private DeviceRepository deviceRepository;
+
+    @Autowired
+    private ShiftConfigRepository shiftConfigRepository;
 
     @Autowired
     private QrCodeService qrCodeService;
@@ -125,6 +147,35 @@ class QrTokenTests {
         User u = makeUser("TEST-QR-U6", null);
         BorrowService.UserScanInfo info = borrowService.inspectUserForCounter("USR-TEST-QR-U6");
         assertThat(info.userCode()).isEqualTo("TEST-QR-U6");
+    }
+
+    @Test
+    void borrowDeviceAt_WrongToken_throws() {
+        ShiftConfig shift = new ShiftConfig();
+        shift.setShiftName("Ca 24/7 test");
+        shift.setStartTime(LocalTime.MIDNIGHT);
+        shift.setEndTime(LocalTime.MAX);
+        shiftConfigRepository.save(shift);
+
+        Category rotating = new Category("Test rotating", "ROTATING");
+        categoryRepository.save(rotating);
+        Room room = roomRepository.findAll().get(0);
+
+        Device device = new Device();
+        device.setDeviceId("DEV-QR-TOKEN-TEST");
+        device.setDeviceName("Thiết bị test token");
+        device.setCategory(rotating);
+        device.setRoom(room);
+        device.setStatus("Ready");
+        deviceRepository.save(device);
+
+        makeUser("TEST-QR-BORROW", "AB23CD45");
+
+        assertThatThrownBy(() -> borrowService.borrowDeviceAt(
+                "DEV-QR-TOKEN-TEST", "USR-TEST-QR-BORROW-XY99ZZ88", "KHO01",
+                LocalDateTime.now()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không hợp lệ");
     }
 
     @Test

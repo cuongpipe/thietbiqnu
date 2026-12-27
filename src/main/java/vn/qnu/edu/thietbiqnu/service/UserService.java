@@ -392,13 +392,13 @@ public class UserService {
         return rows;
     }
 
-    private static final String QR_TOKEN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     public static String generateQrToken() {
         StringBuilder sb = new StringBuilder(8);
         for (int i = 0; i < 8; i++) {
-            sb.append(QR_TOKEN_CHARS.charAt(SECURE_RANDOM.nextInt(QR_TOKEN_CHARS.length())));
+            sb.append(QrCodeService.QR_TOKEN_CHARS.charAt(
+                    SECURE_RANDOM.nextInt(QrCodeService.QR_TOKEN_CHARS.length())));
         }
         return sb.toString();
     }
@@ -413,7 +413,7 @@ public class UserService {
 
     @PostConstruct
     public void backfillQrTokens() {
-        List<User> users = userRepository.findAll();
+        List<User> users = userRepository.findUsersWithMissingQrToken();
         for (User u : users) {
             if (u.getQrToken() == null || u.getQrToken().isBlank()) {
                 u.setQrToken(generateUniqueQrToken());

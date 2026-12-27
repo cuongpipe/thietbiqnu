@@ -180,13 +180,7 @@ public class BorrowService {
         User user = userRepository.findByUserCode(qr.userCode())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản: " + qr.userCode()));
 
-        if (qr.qrToken() != null) {
-            if (user.getQrToken() == null || !user.getQrToken().equalsIgnoreCase(qr.qrToken())) {
-                throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ.");
-            }
-        } else if (user.getQrToken() != null && !user.getQrToken().isBlank()) {
-            throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ (thiếu mã token).");
-        }
+        assertQrTokenMatches(user, qr);
 
         boolean hasOpen = borrowTicketRepository.existsByBorrower_UserIdAndStatusIn(
                 user.getUserId(), OPEN_TICKET_STATUSES);
@@ -218,6 +212,19 @@ public class BorrowService {
     }
 
     /**
+     * Kiểm tra mã token QR tài khoản khớp với token lưu của người dùng; chặn việc quét mã cũ/ sai token.
+     */
+    private void assertQrTokenMatches(User user, QrCodeService.UserQr qr) {
+        if (qr.qrToken() != null) {
+            if (user.getQrToken() == null || !user.getQrToken().equalsIgnoreCase(qr.qrToken())) {
+                throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ.");
+            }
+        } else if (user.getQrToken() != null && !user.getQrToken().isBlank()) {
+            throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ (thiếu mã token).");
+        }
+    }
+
+    /**
      * Cấp phát thiết bị luân chuyển tại Phòng trực theo thời gian thực của hệ thống (UC04).
      */
     @Transactional
@@ -236,7 +243,8 @@ public class BorrowService {
                         "Hiện không nằm trong khung giờ hoạt động của các ca học."));
 
         String deviceId = qrCodeService.extractDeviceId(rawDeviceCode);
-        String userCode = qrCodeService.extractUserCode(rawUserCode);
+        QrCodeService.UserQr qr = qrCodeService.parseUserQr(rawUserCode);
+        String userCode = qr.userCode();
 
         // Khóa bi quan bản ghi thiết bị để đảm bảo chỉ duy nhất 01 phiếu mượn được tạo khi có tranh chấp đồng thời (BR-11)
         Device device = deviceRepository.findByIdForUpdate(deviceId)
@@ -255,6 +263,7 @@ public class BorrowService {
 
         User borrower = userRepository.findByUserCodeForUpdate(userCode)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản người mượn: " + userCode));
+        assertQrTokenMatches(borrower, qr);
         if (borrower.isAdminLocked()) {
             throw new IllegalArgumentException("Tài khoản " + userCode + " đang bị tạm khóa hành chính.");
         }

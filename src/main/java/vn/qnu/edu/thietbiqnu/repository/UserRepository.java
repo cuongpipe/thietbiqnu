@@ -17,6 +17,9 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     Optional<User> findByQrToken(String qrToken);
 
+    @Query("SELECT u FROM User u WHERE u.qrToken IS NULL OR u.qrToken = ''")
+    List<User> findUsersWithMissingQrToken();
+
     Optional<User> findByEmailIgnoreCase(String email);
 
     Optional<User> findByResetTokenHash(String resetTokenHash);

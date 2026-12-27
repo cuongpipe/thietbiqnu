@@ -109,14 +109,14 @@ public class QrCodeService {
             return false;
         }
         for (int i = 0; i < value.length(); i++) {
-            if (QR_CODE_SERVICE_TOKEN_CHARS.indexOf(value.charAt(i)) < 0) {
+            if (QR_TOKEN_CHARS.indexOf(value.charAt(i)) < 0) {
                 return false;
             }
         }
         return true;
     }
 
-    private static final String QR_CODE_SERVICE_TOKEN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    public static final String QR_TOKEN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     /**
      * Chuẩn hóa mã người dùng khi quét QR tài khoản: trả về UserCode (tương thích ngược).
