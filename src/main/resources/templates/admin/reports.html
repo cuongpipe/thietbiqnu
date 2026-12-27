@@ -121,7 +121,7 @@
                 </div>
                 <div class="progress" style="height: 8px; background-color: var(--bg-subtle);">
                     <div class="progress-bar" role="progressbar"
-                         th:style="'width:' + ${ru.percent} + '%; background-color: var(--accent);'"
+                         th:style="'width:' + (${ru.percent} != null ? ${ru.percent} : 0) + '%; background-color: var(--accent);'"
                          th:aria-valuenow="${ru.percent}" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
             </div>

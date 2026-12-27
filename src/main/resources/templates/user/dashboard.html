@@ -12,9 +12,11 @@
         </div>
         <div class="d-flex align-items-center gap-2">
             <span class="badge-clean"
+                  th:if="${currentUser != null}"
                   th:classappend="${currentUser.borrowLocked ? 'badge-danger' : (currentUser.penaltyCount > 0 ? 'badge-warning' : 'badge-success')}"
                   th:text="${currentUser.borrowLocked ? 'Đang khóa quyền mượn (3/3)' : 'Vi phạm trả trễ: ' + currentUser.penaltyCount + '/3'}">
             </span>
+            <span th:unless="${currentUser != null}" class="badge-clean badge-secondary">—</span>
         </div>
     </header>
 

@@ -2,7 +2,9 @@ package vn.qnu.edu.thietbiqnu.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -22,6 +24,10 @@ public class SseController {
 
     @GetMapping(value = "/sse/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamEvents(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new AccessDeniedException("Chưa đăng nhập, không thể mở kết nối SSE.");
+        }
         User user = userRepository.findByUserCode(authentication.getName())
                 .orElseThrow(() -> new IllegalStateException("Không tìm thấy tài khoản đang mở kết nối SSE."));
         return sseService.subscribe(user.getUserCode(), user.getEmail());

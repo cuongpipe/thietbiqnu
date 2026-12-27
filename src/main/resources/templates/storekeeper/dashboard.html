@@ -346,7 +346,7 @@
             const userBox = document.getElementById('stepUserBox');
             const userBadge = document.getElementById('stepUserBadge');
             document.getElementById('stepUserInfo').textContent =
-                `${data.fullName} (${qrUserCode}) — ${data.message}`;
+                `${data.fullName} (${qrUserCode}) — ${data.message || ''}`;
             if (data.eligible) {
                 userBox.classList.add('is-ready');
                 userBadge.textContent = 'Hợp lệ';
@@ -482,7 +482,6 @@
                 document.getElementById('lostNotes').value = '';
                 document.getElementById('lostReportForm').action =
                     '/storekeeper/borrow/' + encodeURIComponent(ticketId) + '/lost';
-                const lostReportModal = document.getElementById('lostReportModal');
                 lostReportModal.showModal();
             });
         });
