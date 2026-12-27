@@ -3,6 +3,7 @@ package vn.qnu.edu.thietbiqnu.service;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -57,7 +58,7 @@ public class InventoryService {
         Set<String> scannedIds = new LinkedHashSet<>();
         if (scannedRawCodes != null) {
             for (String raw : scannedRawCodes) {
-                String clean = qrCodeService.extractDeviceId(raw).toUpperCase();
+                String clean = qrCodeService.extractDeviceId(raw).toUpperCase(Locale.ROOT);
                 if (!clean.isEmpty()) {
                     scannedIds.add(clean);
                 }
@@ -66,14 +67,14 @@ public class InventoryService {
 
         List<Device> roomLedger = deviceRepository.findActiveByRoomIdWithDetails(roomId);
         Map<String, Device> ledgerMap = roomLedger.stream()
-                .collect(Collectors.toMap(d -> d.getDeviceId().toUpperCase(), Function.identity()));
+                .collect(Collectors.toMap(d -> d.getDeviceId().toUpperCase(Locale.ROOT), Function.identity()));
 
         List<InventoryItem> matched = new ArrayList<>();
         List<InventoryItem> missing = new ArrayList<>();
         List<InventoryItem> wrongRoom = new ArrayList<>();
 
         for (Device d : roomLedger) {
-            String key = d.getDeviceId().toUpperCase();
+            String key = d.getDeviceId().toUpperCase(Locale.ROOT);
             if (scannedIds.contains(key)) {
                 matched.add(new InventoryItem(d.getDeviceId(), d.getDeviceName(), d.getStatus(), "Đúng sổ cái phòng " + room.getRoomName()));
             } else {
@@ -84,24 +85,36 @@ public class InventoryService {
             }
         }
 
+        // Batch-fetch scanned devices not in ledger to avoid N+1 queries
+        List<String> unknownScanned = new ArrayList<>();
         for (String scannedId : scannedIds) {
             if (!ledgerMap.containsKey(scannedId)) {
-                Device other = deviceRepository.findActiveByIdWithDetails(scannedId).orElse(null);
-                if (other != null) {
-                    wrongRoom.add(new InventoryItem(
-                            other.getDeviceId(),
-                            other.getDeviceName(),
-                            other.getStatus(),
-                            "Sổ cái thuộc phòng " + other.getRoom().getRoomName()
-                    ));
-                } else {
-                    wrongRoom.add(new InventoryItem(
-                            scannedId,
-                            "Không rõ thiết bị",
-                            "Unknown",
-                            "Không thuộc sổ cái hoạt động"
-                    ));
-                }
+                unknownScanned.add(scannedId);
+            }
+        }
+        Map<String, Device> otherMap = deviceRepository.findByIdsWithDetails(unknownScanned).stream()
+                .filter(d -> !"Disposed".equalsIgnoreCase(d.getStatus()))
+                .collect(Collectors.toMap(d -> d.getDeviceId().toUpperCase(Locale.ROOT), Function.identity()));
+
+        for (String scannedId : scannedIds) {
+            if (ledgerMap.containsKey(scannedId)) {
+                continue;
+            }
+            Device other = otherMap.get(scannedId);
+            if (other != null) {
+                wrongRoom.add(new InventoryItem(
+                        other.getDeviceId(),
+                        other.getDeviceName(),
+                        other.getStatus(),
+                        "Sổ cái thuộc phòng " + other.getRoom().getRoomName()
+                ));
+            } else {
+                wrongRoom.add(new InventoryItem(
+                        scannedId,
+                        "Không rõ thiết bị",
+                        "Unknown",
+                        "Không thuộc sổ cái hoạt động"
+                ));
             }
         }
 

@@ -79,8 +79,8 @@ public class ReportService {
 
         long totalBorrows = borrows.size();
         long lateBorrows = borrows.stream()
-                .filter(b -> "Overdue".equalsIgnoreCase(b.getStatus())
-                        || (b.getNotes() != null && b.getNotes().toLowerCase().contains("trễ")))
+                .filter(b -> b.getReturnTime() != null && b.getDeadlineTime() != null
+                        && b.getReturnTime().isAfter(b.getDeadlineTime()))
                 .count();
         double lateRate = totalBorrows == 0 ? 0.0 : Math.round((lateBorrows * 1000.0) / totalBorrows) / 10.0;
 

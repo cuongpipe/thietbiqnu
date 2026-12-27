@@ -45,14 +45,16 @@ public class ImageRetentionService {
         for (IncidentTicket t : tickets) {
             boolean changed = false;
             if (t.getImagePath() != null) {
-                deleteFile(t.getImagePath());
-                t.setImagePath(null);
-                changed = true;
+                if (deleteFile(t.getImagePath())) {
+                    t.setImagePath(null);
+                    changed = true;
+                }
             }
             if (t.getResolvedImagePath() != null) {
-                deleteFile(t.getResolvedImagePath());
-                t.setResolvedImagePath(null);
-                changed = true;
+                if (deleteFile(t.getResolvedImagePath())) {
+                    t.setResolvedImagePath(null);
+                    changed = true;
+                }
             }
             if (changed) {
                 incidentTicketRepository.save(t);
@@ -65,13 +67,17 @@ public class ImageRetentionService {
         }
     }
 
-    private void deleteFile(String webPath) {
+    private boolean deleteFile(String webPath) {
         try {
             String filename = webPath.replace("/uploads/", "");
-            Path target = Paths.get(uploadDir).toAbsolutePath().normalize().resolve(filename);
-            Files.deleteIfExists(target);
+            Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+            Path target = uploadPath.resolve(filename).normalize();
+            if (!target.startsWith(uploadPath)) {
+                return false; // path traversal attempt, skip
+            }
+            return Files.deleteIfExists(target);
         } catch (IOException e) {
-            // ignore
+            return false;
         }
     }
 }

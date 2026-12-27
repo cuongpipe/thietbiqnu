@@ -3,6 +3,7 @@ package vn.qnu.edu.thietbiqnu.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
@@ -35,6 +36,7 @@ public class PasswordResetService {
     private final AuditLogRepository auditLogRepository;
     private final PasswordResetRateLimiter rateLimiter;
     private final JavaMailSender mailSender; // may be null if not configured
+    private final Clock clock;
 
     @Value("${app.mail.from:}")
     private String mailFrom;
@@ -49,6 +51,7 @@ public class PasswordResetService {
                                SessionRegistry sessionRegistry,
                                AuditLogRepository auditLogRepository,
                                PasswordResetRateLimiter rateLimiter,
+                               Clock clock,
                                JavaMailSender mailSender) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -56,6 +59,7 @@ public class PasswordResetService {
         this.sessionRegistry = sessionRegistry;
         this.auditLogRepository = auditLogRepository;
         this.rateLimiter = rateLimiter;
+        this.clock = clock;
         this.mailSender = mailSender;
     }
 
@@ -91,7 +95,7 @@ public class PasswordResetService {
         String hash = sha256Hex(rawToken);
 
         user.setResetTokenHash(hash);
-        user.setResetTokenExpiry(LocalDateTime.now().plusMinutes(EXPIRY_MINUTES));
+        user.setResetTokenExpiry(LocalDateTime.now(clock).plusMinutes(EXPIRY_MINUTES));
         userRepository.save(user);
 
         // Gửi email ngoài transaction chính: bắt ngoại lệ
@@ -131,7 +135,7 @@ public class PasswordResetService {
         Optional<User> userOpt = userRepository.findByResetTokenHash(hash);
         if (userOpt.isEmpty()) return false;
         User user = userOpt.get();
-        if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().isBefore(LocalDateTime.now())) {
+        if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().isBefore(LocalDateTime.now(clock))) {
             return false; // hết hạn
         }
 
