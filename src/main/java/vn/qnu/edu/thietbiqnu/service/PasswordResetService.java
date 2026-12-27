@@ -143,6 +143,19 @@ public class PasswordResetService {
     }
 
     /**
+     * Kiểm tra token đặt lại mật khẩu có tồn tại và chưa hết hạn (không tiêu thụ token).
+     */
+    public boolean isTokenValid(String token) {
+        if (token == null || token.trim().isEmpty()) return false;
+        String hash = sha256Hex(token.trim());
+        Optional<User> userOpt = userRepository.findByResetTokenHash(hash);
+        if (userOpt.isEmpty()) return false;
+        User user = userOpt.get();
+        return user.getResetTokenExpiry() != null
+                && !user.getResetTokenExpiry().isBefore(LocalDateTime.now(clock));
+    }
+
+    /**
      * Đặt lại mật khẩu bằng token. Trả về true nếu thành công.
      */
     @Transactional

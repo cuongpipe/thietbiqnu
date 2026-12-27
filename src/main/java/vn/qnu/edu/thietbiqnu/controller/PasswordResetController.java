@@ -34,7 +34,13 @@ public class PasswordResetController {
     }
 
     @GetMapping("/reset-password")
-    public String resetPasswordPage(@RequestParam(value = "token", required = false) String token, Model model) {
+    public String resetPasswordPage(@RequestParam(value = "token", required = false) String token,
+                                    RedirectAttributes redirectAttributes, Model model) {
+        if (!passwordResetService.isTokenValid(token)) {
+            redirectAttributes.addFlashAttribute("error",
+                    "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+            return "redirect:/forgot-password";
+        }
         model.addAttribute("token", token);
         return "auth/reset-password";
     }
