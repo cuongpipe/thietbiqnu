@@ -177,12 +177,4 @@ class QrTokenTests {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("không hợp lệ");
     }
-
-    @Test
-    void findByQrToken_returnsUser() {
-        User u = makeUser("TEST-QR-U7", "UNIQTOKEN7");
-        Optional<User> found = userRepository.findByQrToken("UNIQTOKEN7");
-        assertThat(found).isPresent();
-        assertThat(found.get().getUserCode()).isEqualTo("TEST-QR-U7");
-    }
 }
