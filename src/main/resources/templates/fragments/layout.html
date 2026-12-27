@@ -6,7 +6,7 @@
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2314766d'/%3E%3Cg transform='translate(4,4)' fill='none' stroke='%23ffffff' stroke-width='1.9' stroke-linecap='square'%3E%3Crect x='3' y='3' width='7' height='7'/%3E%3Crect x='14' y='3' width='7' height='7'/%3E%3Crect x='3' y='14' width='7' height='7'/%3E%3Cpath d='M14 14h3v3h-3zM20 14v7h-7'/%3E%3C/g%3E%3C/svg%3E">
-    <title th:text="${pageTitle} + ' | Hệ thống Thiết bị QNU'">Hệ thống Thiết bị QNU</title>
+    <title th:text="${pageTitle} + ' | QNU Equipment'">Hệ thống Thiết bị QNU</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,6 +16,10 @@
 <body>
 
 <header th:fragment="navbar(currentUser)" class="app-navbar">
+    <button type="button" id="sidebarToggle" class="sidebar-toggle" aria-label="Thu gọn sidebar" aria-controls="appNavbar" aria-expanded="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+
     <a th:href="@{/}" class="brand-link" aria-label="QNU Equipment, về trang chính">
         <span class="brand-emblem" aria-hidden="true">
             <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square">
@@ -49,7 +53,7 @@
 
         <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
             <a th:href="@{/storekeeper/dashboard}" class="nav-link-item">Phòng trực QR</a>
-            <a th:href="@{/storekeeper/devices}" class="nav-link-item">Kho &amp; Tem QR</a>
+            <a th:href="@{/storekeeper/devices}" class="nav-link-item">Danh mục thiết bị</a>
             <a th:href="@{/storekeeper/inventory}" class="nav-link-item">Kiểm kê phòng</a>
             <a th:href="@{/storekeeper/unlock}" class="nav-link-item">Mở khóa 3-Strike</a>
         </th:block>
@@ -61,7 +65,7 @@
         <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
             <a th:href="@{/admin/dashboard}" class="nav-link-item">Tổng quan</a>
             <a th:href="@{/admin/incidents}" class="nav-link-item">Phiếu sự cố</a>
-            <a th:href="@{/admin/devices}" class="nav-link-item">Thiết bị &amp; Tem QR</a>
+            <a th:href="@{/admin/devices}" class="nav-link-item">Danh mục thiết bị</a>
             <a th:href="@{/admin/users}" class="nav-link-item">Người dùng</a>
             <a th:href="@{/admin/config}" class="nav-link-item">Ca học &amp; Danh mục</a>
             <a th:href="@{/admin/reports}" class="nav-link-item">Thống kê &amp; AuditLog</a>
@@ -84,7 +88,7 @@
 
             <th:block th:if="${currentUser.role.roleName == 'STOREKEEPER'}">
                 <a th:href="@{/storekeeper/dashboard}" class="nav-link-item">Phòng trực QR</a>
-                <a th:href="@{/storekeeper/devices}" class="nav-link-item">Kho &amp; Tem QR</a>
+<a th:href="@{/storekeeper/devices}" class="nav-link-item">Danh mục thiết bị</a>
                 <a th:href="@{/storekeeper/inventory}" class="nav-link-item">Kiểm kê phòng</a>
                 <a th:href="@{/storekeeper/unlock}" class="nav-link-item">Mở khóa 3-Strike</a>
             </th:block>
@@ -96,7 +100,7 @@
             <th:block th:if="${currentUser.role.roleName == 'ADMIN'}">
                 <a th:href="@{/admin/dashboard}" class="nav-link-item">Tổng quan</a>
                 <a th:href="@{/admin/incidents}" class="nav-link-item">Phiếu sự cố</a>
-                <a th:href="@{/admin/devices}" class="nav-link-item">Thiết bị &amp; Tem QR</a>
+<a th:href="@{/admin/devices}" class="nav-link-item">Danh mục thiết bị</a>
                 <a th:href="@{/admin/users}" class="nav-link-item">Người dùng</a>
                 <a th:href="@{/admin/config}" class="nav-link-item">Ca học &amp; Danh mục</a>
                 <a th:href="@{/admin/reports}" class="nav-link-item">Thống kê &amp; AuditLog</a>
@@ -116,6 +120,23 @@
             if (window.location.pathname === link.getAttribute('href')) {
                 link.classList.add('is-active');
             }
+        });
+
+        const sidebar = document.querySelector('.app-navbar');
+        const sidebarToggle = document.getElementById('sidebarToggle');
+        let isCollapsed = false;
+
+        const setCollapsed = (collapsed) => {
+            isCollapsed = collapsed;
+            document.body.classList.toggle('sidebar-collapsed', collapsed);
+            if (sidebarToggle) {
+                sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+                sidebarToggle.setAttribute('aria-label', collapsed ? 'Mở sidebar' : 'Thu gọn sidebar');
+            }
+        };
+
+        sidebarToggle?.addEventListener('click', () => {
+            setCollapsed(!isCollapsed);
         });
     </script>
 </div>

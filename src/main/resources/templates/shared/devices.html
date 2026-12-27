@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Danh mục thiết bị & Xuất tem QR')}"></head>
+<head th:replace="~{fragments/layout :: head('Danh mục thiết bị')}"></head>
 <body>
 
 <header th:replace="~{fragments/layout :: navbar(${currentUser})}"></header>
@@ -8,7 +8,7 @@
 <main class="app-container">
     <div class="page-header">
         <hgroup>
-            <h1 class="page-header-title">Danh mục Thiết bị &amp; Xuất tem QR</h1>
+            <h1 class="page-header-title">Danh mục thiết bị</h1>
             <p class="page-header-desc">Quản lý thiết bị cố định/luân chuyển, xuất lưới tem QR khổ A4. Nghiêm cấm xóa cứng bản ghi thiết bị.</p>
         </hgroup>
         <div class="d-flex flex-wrap gap-2">
@@ -125,14 +125,16 @@
                                     <button type="button" class="btn btn-sm btn-outline-clean"
                                             th:if="${d.status == 'Lost'}"
                                             th:attr="data-id=${d.deviceId},data-name=${d.deviceName}"
+                                            title="Đưa thiết bị về Sẵn sàng và mở khóa người mượn nếu đủ điều kiện"
                                             onclick="openFindLostDialog(this)">
-                                        Đã tìm thấy / Nhận lại bồi thường
+                                        Tìm thấy / Bồi thường xong
                                     </button>
                                     <button type="button" class="btn btn-sm btn-outline-danger"
                                             th:if="${d.status == 'Lost'}"
                                             th:attr="data-id=${d.deviceId},data-name=${d.deviceName}"
+                                            title="Ngừng sử dụng hẳn thiết bị đã mất"
                                             onclick="openDisposeLostDialog(this)">
-                                        Đã bồi thường (Ngừng sử dụng)
+                                        Thanh lý / Ngừng sử dụng
                                     </button>
                                 </div>
                             </td>
@@ -142,6 +144,21 @@
             </div>
         </form>
     </section>
+    <details class="mt-3">
+        <summary>Lịch sử báo mất / xử lý mất (nhanh)</summary>
+        <table class="table table-sm">
+            <thead><tr><th>Thời gian</th><th>Người thao tác</th><th>Hành động</th><th>Chi tiết</th></tr></thead>
+            <tbody>
+                <tr th:each="l : ${lostHistory}">
+                    <td th:text="${l.timestamp}"></td>
+                    <td th:text="${l.user != null ? l.user.userCode : '-'}"></td>
+                    <td th:text="${l.action}"></td>
+                    <td th:text="${l.details}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(lostHistory)}"><td colspan="4">Chưa có bản ghi.</td></tr>
+            </tbody>
+        </table>
+    </details>
 </main>
 
 <!-- Hộp thoại <dialog closedby="any"> Thêm / Cập nhật thiết bị (UC09) -->
@@ -280,22 +297,22 @@
 
     function openFindLostDialog(btn) {
         document.getElementById('findLostTargetLabel').textContent = btn.dataset.name + ' (' + btn.dataset.id + ')';
-        const baseUrl = document.getElementById('findLostForm').dataset.baseUrl || '/admin';
-        document.getElementById('findLostForm').action = baseUrl + '/devices/' + encodeURIComponent(btn.dataset.id) + '/find-lost';
+        const baseUrl = document.getElementById('findLostForm').dataset.baseUrl || '/admin/devices';
+        document.getElementById('findLostForm').action = baseUrl + '/' + encodeURIComponent(btn.dataset.id) + '/find-lost';
         document.getElementById('findLostDialog').showModal();
     }
 
     function openDisposeLostDialog(btn) {
         document.getElementById('disposeLostTargetLabel').textContent = btn.dataset.name + ' (' + btn.dataset.id + ')';
-        const baseUrl = document.getElementById('disposeLostForm').dataset.baseUrl || '/admin';
-        document.getElementById('disposeLostForm').action = baseUrl + '/devices/' + encodeURIComponent(btn.dataset.id) + '/dispose-lost';
+        const baseUrl = document.getElementById('disposeLostForm').dataset.baseUrl || '/admin/devices';
+        document.getElementById('disposeLostForm').action = baseUrl + '/' + encodeURIComponent(btn.dataset.id) + '/dispose-lost';
         document.getElementById('disposeLostDialog').showModal();
     }
 </script>
 
 <!-- Hộp thoại tìm lại thiết bị bị mất -->
 <dialog id="findLostDialog" closedby="any" class="native-dialog">
-    <form id="findLostForm" method="post" class="m-0" th:attr="data-base-url=${isAdminView ? '/admin' : '/storekeeper'}">
+    <form id="findLostForm" method="post" class="m-0" th:attr="data-base-url=${baseUrl}">
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
         <div class="native-dialog-header">
             <h2 class="clean-title fs-6 mb-0">Tìm lại thiết bị bị mất</h2>
@@ -317,7 +334,7 @@
 
 <!-- Hộp thoại xác nhận ngừng sử dụng thiết bị bị mất -->
 <dialog id="disposeLostDialog" closedby="any" class="native-dialog">
-    <form id="disposeLostForm" method="post" class="m-0" th:attr="data-base-url=${isAdminView ? '/admin' : '/storekeeper'}">
+    <form id="disposeLostForm" method="post" class="m-0" th:attr="data-base-url=${baseUrl}">
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
         <div class="native-dialog-header">
             <h2 class="clean-title fs-6 mb-0">Xác nhận ngừng sử dụng thiết bị bị mất</h2>

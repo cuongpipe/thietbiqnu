@@ -84,22 +84,22 @@
                                     <option value="Resolved">Đã sửa xong (về Ready)</option>
                                     <option value="Maintenance">Hỏng nặng (Maintenance)</option>
                                 </select>
-                                <input type="file" name="resolutionPhoto" id="resolutionPhotoInput" accept="image/*" class="d-none" required>
-                                <div class="d-flex gap-2 incident-actions">
-                                    <button type="button" id="openResolutionCamBtn" class="btn btn-outline-clean btn-sm">
-                                        Mở camera chụp ảnh xử lý
-                                    </button>
-                                    <span id="resolutionPhotoStatus" class="small clean-muted align-self-center">Chưa có ảnh chụp xử lý.</span>
-                                </div>
-                                <div id="resolutionCamBox" class="d-none border rounded p-2 bg-light mt-2">
-                                    <video id="resolutionVideo" autoplay playsinline class="w-100 rounded" style="max-height: 220px; object-fit: cover;"></video>
-                                    <div class="d-flex gap-2 mt-2">
-                                        <button type="button" id="captureResolutionBtn" class="btn btn-primary-clean btn-sm">Chụp ảnh</button>
-                                        <button type="button" id="closeResolutionCamBtn" class="btn btn-outline-clean btn-sm">Tắt camera</button>
-                                    </div>
-                                </div>
-                                <canvas id="resolutionCanvas" class="d-none"></canvas>
-                                <img id="resolutionPreview" alt="Ảnh xử lý sự cố" class="d-none img-fluid rounded border mt-2" style="max-height: 180px;">
+<input type="file" name="resolutionPhoto" class="resolution-photo-input d-none" accept="image/*" required>
+<div class="d-flex gap-2 incident-actions">
+    <button type="button" class="btn btn-outline-clean btn-sm open-resolution-cam-btn">
+        Mở camera chụp ảnh xử lý
+    </button>
+    <span class="resolution-photo-status small clean-muted align-self-center">Chưa có ảnh chụp xử lý.</span>
+</div>
+<div class="resolution-cam-box d-none border rounded p-2 bg-light mt-2">
+    <video class="resolution-video w-100 rounded" autoplay playsinline style="max-height: 220px; object-fit: cover;"></video>
+    <div class="d-flex gap-2 mt-2">
+        <button type="button" class="btn btn-primary-clean btn-sm capture-resolution-btn">Chụp ảnh</button>
+        <button type="button" class="btn btn-outline-clean btn-sm close-resolution-cam-btn">Tắt camera</button>
+    </div>
+</div>
+<canvas class="resolution-canvas d-none"></canvas>
+<img class="resolution-preview d-none img-fluid rounded border mt-2" alt="Ảnh xử lý sự cố" style="max-height: 180px;">
                                 <button type="submit" class="btn btn-primary-clean btn-sm">Cập nhật kết quả</button>
                             </form>
                             <form th:if="${inc.status == 'Pending'}"
@@ -122,6 +122,34 @@
                         </div>
                     </div>
                 </article>
+            </div>
+        </section>
+        <section class="clean-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 clean-title mb-0">Lịch sử báo mất / xử lý mất (nhanh)</h2>
+            </div>
+            <div class="table-scroll">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Người thao tác</th>
+                        <th>Hành động</th>
+                        <th>Chi tiết</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="l : ${lostHistory}">
+                        <td class="small mono-data" th:text="${#temporals.format(l.timestamp, 'HH:mm dd/MM/yyyy')}"></td>
+                        <td class="small" th:text="${l.user != null ? l.user.userCode : '-'}"></td>
+                        <td class="small" th:text="${l.action}"></td>
+                        <td class="small clean-muted" th:text="${l.details}"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(lostHistory)}">
+                        <td colspan="4" class="text-center clean-muted py-4">Chưa có bản ghi.</td>
+                    </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
     </div>
@@ -235,62 +263,104 @@
     sse.addEventListener('incident-update', refreshTechnicianSilently);
     sse.addEventListener('device-update', refreshTechnicianSilently);
 
-    // Chụp ảnh trực tiếp từ camera sau trước khi cập nhật kết quả xử lý phiếu báo hỏng
-    let resolutionStream = null;
-    const resolutionVideo = document.getElementById('resolutionVideo');
-    const resolutionCanvas = document.getElementById('resolutionCanvas');
-    const resolutionPreview = document.getElementById('resolutionPreview');
-    const resolutionPhotoInput = document.getElementById('resolutionPhotoInput');
-    const resolutionCamBox = document.getElementById('resolutionCamBox');
-    const resolutionPhotoStatus = document.getElementById('resolutionPhotoStatus');
+    // Chụp ảnh trực tiếp từ camera sau trước khi cập nhật kết quả xử lý phiếu báo hỏng (hỗ trợ nhiều phiếu qua event delegation)
+    const resolutionStreams = new WeakMap();
+    let activeResolutionForm = null;
 
-    function stopResolutionCamera() {
-        if (resolutionStream) {
-            resolutionStream.getTracks().forEach(t => t.stop());
-            resolutionStream = null;
-        }
-        resolutionCamBox.classList.add('d-none');
+    function getResolutionEls(form) {
+        return {
+            input: form.querySelector('.resolution-photo-input'),
+            status: form.querySelector('.resolution-photo-status'),
+            camBox: form.querySelector('.resolution-cam-box'),
+            video: form.querySelector('.resolution-video'),
+            canvas: form.querySelector('.resolution-canvas'),
+            preview: form.querySelector('.resolution-preview'),
+        };
     }
 
-    document.getElementById('openResolutionCamBtn').addEventListener('click', async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            resolutionPhotoInput.click();
+    function stopResolutionCamera(form) {
+        const targetForm = form || activeResolutionForm;
+        if (!targetForm) return;
+        const stream = resolutionStreams.get(targetForm);
+        if (stream) {
+            stream.getTracks().forEach(t => t.stop());
+            resolutionStreams.delete(targetForm);
+        }
+        const { camBox } = getResolutionEls(targetForm);
+        if (camBox) camBox.classList.add('d-none');
+        if (targetForm === activeResolutionForm) activeResolutionForm = null;
+    }
+
+    document.addEventListener('click', async (e) => {
+        const openBtn = e.target.closest('.open-resolution-cam-btn');
+        if (openBtn) {
+            const form = openBtn.closest('form');
+            if (!form) return;
+            // Tắt stream đang mở ở phiếu khác (nếu có) trước khi mở camera ở phiếu mới
+            if (activeResolutionForm && activeResolutionForm !== form) {
+                stopResolutionCamera(activeResolutionForm);
+            }
+            activeResolutionForm = form;
+            const { input, camBox, video } = getResolutionEls(form);
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (input) input.click();
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+                resolutionStreams.set(form, stream);
+                if (video) video.srcObject = stream;
+                if (camBox) camBox.classList.remove('d-none');
+            } catch (err) {
+                resolutionStreams.delete(form);
+                if (input) input.click();
+            }
             return;
         }
-        try {
-            resolutionStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-            resolutionVideo.srcObject = resolutionStream;
-            resolutionCamBox.classList.remove('d-none');
-        } catch (err) {
-            resolutionPhotoInput.click();
+        const closeBtn = e.target.closest('.close-resolution-cam-btn');
+        if (closeBtn) {
+            const form = closeBtn.closest('form');
+            stopResolutionCamera(form);
+            return;
+        }
+        const captureBtn = e.target.closest('.capture-resolution-btn');
+        if (captureBtn) {
+            const form = captureBtn.closest('form');
+            if (!form) return;
+            const { input, camBox, video, canvas, preview, status } = getResolutionEls(form);
+            if (!video || !video.videoWidth) return;
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            canvas.toBlob(blob => {
+                if (!blob) return;
+                const file = new File([blob], 'resolution-' + Date.now() + '.jpg', { type: 'image/jpeg' });
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                if (input) input.files = dt.files;
+                if (preview) {
+                    preview.src = URL.createObjectURL(blob);
+                    preview.classList.remove('d-none');
+                }
+                if (status) status.textContent = 'Đã chụp ảnh xử lý trực tiếp.';
+                stopResolutionCamera(form);
+            }, 'image/jpeg', 0.88);
+            return;
         }
     });
 
-    document.getElementById('closeResolutionCamBtn').addEventListener('click', stopResolutionCamera);
-
-    document.getElementById('captureResolutionBtn').addEventListener('click', () => {
-        if (!resolutionVideo.videoWidth) return;
-        resolutionCanvas.width = resolutionVideo.videoWidth;
-        resolutionCanvas.height = resolutionVideo.videoHeight;
-        resolutionCanvas.getContext('2d').drawImage(resolutionVideo, 0, 0);
-        resolutionCanvas.toBlob(blob => {
-            if (!blob) return;
-            const file = new File([blob], 'resolution-' + Date.now() + '.jpg', { type: 'image/jpeg' });
-            const dt = new DataTransfer();
-            dt.items.add(file);
-            resolutionPhotoInput.files = dt.files;
-            resolutionPreview.src = URL.createObjectURL(blob);
-            resolutionPreview.classList.remove('d-none');
-            resolutionPhotoStatus.textContent = 'Đã chụp ảnh xử lý trực tiếp.';
-            stopResolutionCamera();
-        }, 'image/jpeg', 0.88);
-    });
-
-    resolutionPhotoInput.addEventListener('change', () => {
-        if (resolutionPhotoInput.files && resolutionPhotoInput.files[0]) {
-            resolutionPreview.src = URL.createObjectURL(resolutionPhotoInput.files[0]);
-            resolutionPreview.classList.remove('d-none');
-            resolutionPhotoStatus.textContent = 'Đã chọn ảnh xử lý.';
+    document.addEventListener('change', (e) => {
+        const input = e.target.closest('.resolution-photo-input');
+        if (!input) return;
+        const form = input.closest('form');
+        if (!form) return;
+        const { preview, status } = getResolutionEls(form);
+        if (input.files && input.files[0]) {
+            if (preview) {
+                preview.src = URL.createObjectURL(input.files[0]);
+                preview.classList.remove('d-none');
+            }
+            if (status) status.textContent = 'Đã chọn ảnh xử lý.';
         }
     });
 </script>

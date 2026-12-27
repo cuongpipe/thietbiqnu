@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
 import vn.qnu.edu.thietbiqnu.entity.User;
+import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.BorrowService;
 import vn.qnu.edu.thietbiqnu.service.ConfigService;
@@ -42,6 +43,7 @@ public class UserPortalController {
     private final QrCodeService qrCodeService;
     private final IncidentService incidentService;
     private final GroqAiService groqAiService;
+    private final AuditLogRepository auditLogRepository;
 
     public record AiChatRequest(String question) {
     }
@@ -82,6 +84,7 @@ public class UserPortalController {
         model.addAttribute("borrowHistory", borrowHistory);
         model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowHistory));
         model.addAttribute("queryCode", queryCode);
+        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc().stream().limit(20).toList());
 
         if (queryCode != null && !queryCode.isBlank()) {
             try {
@@ -91,6 +94,64 @@ public class UserPortalController {
             }
         }
         return "user/dashboard";
+    }
+
+    /**
+     * Danh mục thiết bị đầy đủ cho người dùng (xem tra cứu + lịch sử báo mất) (UC01).
+     */
+    @GetMapping("/devices")
+    public String userDevices(Authentication authentication,
+                              @RequestParam(value = "roomId", required = false) Integer roomId,
+                              @RequestParam(value = "groupType", required = false) String groupType,
+                              @RequestParam(value = "status", required = false) String status,
+                              Model model) {
+        model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
+        model.addAttribute("devices", deviceService.findAllDevices(roomId, groupType, status));
+        model.addAttribute("rooms", configService.findAllRooms());
+        model.addAttribute("categories", configService.findAllCategories());
+        model.addAttribute("selectedRoomId", roomId);
+        model.addAttribute("selectedGroupType", groupType);
+        model.addAttribute("selectedStatus", status);
+        model.addAttribute("isAdminView", false);
+        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc().stream().limit(20).toList());
+        model.addAttribute("baseUrl", "/user/devices");
+        return "shared/devices";
+    }
+
+    /**
+     * Người dùng tìm lại thiết bị bị mất (chuyển về Sẵn sàng) (UC01).
+     */
+    @PostMapping("/devices/{deviceId}/find-lost")
+    public String userFindLostDevice(Authentication authentication,
+                                   @PathVariable("deviceId") String deviceId,
+                                   @RequestParam("notes") String notes,
+                                   RedirectAttributes redirectAttributes) {
+        try {
+            deviceService.findDeviceLost(deviceId, notes, authentication.getName());
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã tìm lại thiết bị " + deviceId + ", chuyển về Sẵn sàng (Ready).");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/user/devices";
+    }
+
+    /**
+     * Người dùng xác nhận ngừng sử dụng thiết bị bị mất (Disposed) (UC01).
+     */
+    @PostMapping("/devices/{deviceId}/dispose-lost")
+    public String userDisposeLostDevice(Authentication authentication,
+                                    @PathVariable("deviceId") String deviceId,
+                                    @RequestParam("notes") String notes,
+                                    RedirectAttributes redirectAttributes) {
+        try {
+            deviceService.disposeLostDevice(deviceId, notes, authentication.getName());
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã xác nhận ngừng sử dụng thiết bị bị mất " + deviceId + " (Disposed).");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/user/devices";
     }
 
     /**
@@ -176,7 +237,7 @@ public class UserPortalController {
         try {
             incidentService.withdrawIncident(incidentId, authentication.getName());
             redirectAttributes.addFlashAttribute("successMessage", "Đã thu hồi phiếu sự cố #INC-" + incidentId + ".");
-        } catch (IllegalArgumentException ex) {
+        } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return "redirect:/user/incidents";

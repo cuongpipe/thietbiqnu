@@ -12,9 +12,10 @@
             <p class="page-header-desc">Tra cứu mô tả báo hỏng, lý do Admin yêu cầu kiểm tra lại và kết luận xử lý của Kỹ thuật viên.</p>
         </hgroup>
         <span class="badge-clean mono-data" th:text="${#lists.size(incidents)} + ' phiếu'">0 phiếu</span>
-        <form th:action="@{/admin/incidents/clean-images}" method="post" class="d-inline ms-2">
-            <button type="submit" class="btn btn-sm btn-outline-clean">Dọn ảnh cũ (>12 tháng)</button>
-        </form>
+    <form th:action="@{/admin/incidents/clean-images}" method="post" class="d-inline ms-2"
+          onsubmit="return confirm('Dọn ảnh minh chứng cũ hơn 12 tháng? Hành động này không thể hoàn tác.');">
+        <button type="submit" class="btn btn-sm btn-outline-clean">Dọn ảnh cũ (>12 tháng)</button>
+    </form>
     </div>
 
     <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3"

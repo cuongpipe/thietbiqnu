@@ -11,6 +11,10 @@
             Vai trò tài khoản hiện tại không được phân quyền sử dụng chức năng hoặc đường dẫn này.
         </p>
         <a th:href="@{${homeUrl}}" class="btn btn-primary-clean px-4 py-2">Quay về trang chính của bạn</a>
+        <form th:action="@{/logout}" method="post" class="m-0 mt-2">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button type="submit" class="btn btn-outline-clean px-4 py-2">Đăng xuất</button>
+        </form>
     </section>
 </main>
 

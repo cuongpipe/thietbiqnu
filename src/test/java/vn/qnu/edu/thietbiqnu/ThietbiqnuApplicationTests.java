@@ -844,7 +844,7 @@ class ThietbiqnuApplicationTests {
 
         // Người khác không thể thu hồi phiếu của người khác
         mockMvc.perform(post("/user/incidents/" + inc.getIncidentId() + "/withdraw")
-                        .with(user("4651050099").roles("USER"))
+                        .with(user("QNU0123").roles("USER"))
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("errorMessage"));

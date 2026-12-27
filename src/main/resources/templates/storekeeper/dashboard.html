@@ -16,7 +16,7 @@
             </p>
         </div>
         <div class="d-flex gap-2">
-            <a th:href="@{/storekeeper/devices}" class="btn btn-outline-clean btn-sm">Danh mục &amp; Tem QR</a>
+            <a th:href="@{/storekeeper/devices}" class="btn btn-outline-clean btn-sm">Danh mục thiết bị</a>
             <a th:href="@{/storekeeper/unlock}" class="btn btn-outline-clean btn-sm">Mở khóa 3-Strike</a>
         </div>
     </header>
@@ -255,7 +255,6 @@
     const confirmBorrowBtn = document.getElementById('confirmBorrowBtn');
     const borrowConfirmForm = document.getElementById('borrowConfirmForm');
     const damageModalEl = document.getElementById('damageReturnModal');
-    const lostReportModal = document.getElementById('lostReportModal');
 
     function normalizeScannedCode(raw) {
         let code = (raw || '').trim();
@@ -482,7 +481,7 @@
                 document.getElementById('lostNotes').value = '';
                 document.getElementById('lostReportForm').action =
                     '/storekeeper/borrow/' + encodeURIComponent(ticketId) + '/lost';
-                lostReportModal.showModal();
+                document.getElementById('lostReportModal').showModal();
             });
         });
     }

@@ -18,6 +18,7 @@ import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.ConfigService;
 import vn.qnu.edu.thietbiqnu.service.DeviceService;
+import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
 import vn.qnu.edu.thietbiqnu.service.QrCodeService;
 
 /**
@@ -32,6 +33,7 @@ public class StorekeeperDeviceController {
     private final DeviceService deviceService;
     private final ConfigService configService;
     private final QrCodeService qrCodeService;
+    private final AuditLogRepository auditLogRepository;
 
     @GetMapping
     public String listDevices(Authentication authentication,
@@ -47,6 +49,7 @@ public class StorekeeperDeviceController {
         model.addAttribute("selectedGroupType", groupType);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("isAdminView", false);
+        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc().stream().limit(20).toList());
         model.addAttribute("baseUrl", "/storekeeper/devices");
         return "shared/devices";
     }

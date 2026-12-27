@@ -102,8 +102,8 @@ class QrTokenTests {
 
     @Test
     void accountQrContent_NewFormat_includesToken() {
-        User u = makeUser("TEST-QR-U1", "AB23CD45");
-        assertThat(u.getAccountQrContent()).isEqualTo("USR-TEST-QR-U1-AB23CD45");
+        User u = makeUser("TEST-QR-U1", "ZX98Y7W6");
+        assertThat(u.getAccountQrContent()).isEqualTo("USR-TEST-QR-U1-ZX98Y7W6");
     }
 
     @Test
@@ -121,14 +121,14 @@ class QrTokenTests {
 
     @Test
     void inspectUserForCounter_CorrectToken_succeeds() {
-        User u = makeUser("TEST-QR-U3", "AB23CD45");
-        BorrowService.UserScanInfo info = borrowService.inspectUserForCounter("USR-TEST-QR-U3-AB23CD45");
+        User u = makeUser("TEST-QR-U3", "MN45PQ67");
+        BorrowService.UserScanInfo info = borrowService.inspectUserForCounter("USR-TEST-QR-U3-MN45PQ67");
         assertThat(info.userCode()).isEqualTo("TEST-QR-U3");
     }
 
     @Test
     void inspectUserForCounter_WrongToken_throws() {
-        User u = makeUser("TEST-QR-U4", "AB23CD45");
+        User u = makeUser("TEST-QR-U4", "RS89TU23");
         assertThatThrownBy(() -> borrowService.inspectUserForCounter("USR-TEST-QR-U4-XY99ZZ88"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .message().contains("không hợp lệ");
@@ -136,7 +136,7 @@ class QrTokenTests {
 
     @Test
     void inspectUserForCounter_MissingTokenOnTokenizedUser_throws() {
-        User u = makeUser("TEST-QR-U5", "AB23CD45");
+        User u = makeUser("TEST-QR-U5", "VW45XY67");
         assertThatThrownBy(() -> borrowService.inspectUserForCounter("USR-TEST-QR-U5"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .message().contains("thiếu mã token");
@@ -169,7 +169,7 @@ class QrTokenTests {
         device.setStatus("Ready");
         deviceRepository.save(device);
 
-        makeUser("TEST-QR-BORROW", "AB23CD45");
+        makeUser("TEST-QR-BORROW", "ZA23BC45");
 
         assertThatThrownBy(() -> borrowService.borrowDeviceAt(
                 "DEV-QR-TOKEN-TEST", "USR-TEST-QR-BORROW-XY99ZZ88", "KHO01",

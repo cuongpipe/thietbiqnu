@@ -27,6 +27,7 @@ import vn.qnu.edu.thietbiqnu.service.ImageRetentionService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
 import vn.qnu.edu.thietbiqnu.service.QrCodeService;
 import vn.qnu.edu.thietbiqnu.service.ReportService;
+import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
 import vn.qnu.edu.thietbiqnu.service.UserService;
 
 /**
@@ -46,6 +47,7 @@ public class AdminController {
     private final ReportService reportService;
     private final IncidentService incidentService;
     private final ImageRetentionService imageRetentionService;
+    private final AuditLogRepository auditLogRepository;
 
     @GetMapping("/incidents")
     public String incidentsPage(Authentication authentication, Model model) {
@@ -77,6 +79,7 @@ public class AdminController {
         model.addAttribute("selectedGroupType", groupType);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("isAdminView", true);
+        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc().stream().limit(20).toList());
         model.addAttribute("baseUrl", "/admin/devices");
         return "shared/devices";
     }
