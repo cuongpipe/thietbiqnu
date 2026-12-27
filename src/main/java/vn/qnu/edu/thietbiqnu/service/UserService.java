@@ -146,8 +146,16 @@ public class UserService {
             throw new IllegalArgumentException("Không thể tự hạ vai trò quản trị của tài khoản đang đăng nhập.");
         }
 
+        boolean roleChanged = !target.getRole().getRoleName().equals(role.getRoleName());
+        boolean passwordChanged = false;
+        boolean emailChanged = !target.getEmail().equalsIgnoreCase(cleanEmail);
+
         target.setFullName(cleanName);
         target.setEmail(cleanEmail);
+        if (emailChanged) {
+            target.setResetTokenHash(null);
+            target.setResetTokenExpiry(null);
+        }
         target.setRole(role);
         target.setUserType("USER".equals(role.getRoleName()) && userType != null && !userType.isBlank()
                 ? userType.trim() : null);
@@ -158,9 +166,22 @@ public class UserService {
             }
             target.setPasswordHash(passwordEncoder.encode(newPassword.trim()));
             target.setMustChangePassword(mustChangePassword);
+            target.setResetTokenHash(null);
+            target.setResetTokenExpiry(null);
+            passwordChanged = true;
         }
 
         userRepository.save(target);
+
+        if (roleChanged || passwordChanged) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    expireActiveSessions(target);
+                    sseService.closeConnectionsForUser(target.getUserCode(), target.getEmail());
+                }
+            });
+        }
 
         User admin = userRepository.findByUserCode(adminCode).orElse(null);
         auditLogRepository.save(new AuditLog(

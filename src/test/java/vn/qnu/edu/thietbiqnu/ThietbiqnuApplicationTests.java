@@ -523,7 +523,7 @@ class ThietbiqnuApplicationTests {
         mockMvc.perform(post("/admin/devices/DEV-MIC-01/dispose-lost")
                         .with(user("ADMIN01").roles("ADMIN"))
                         .with(csrf())
-                        .param("reason", "Hủy thiết bị đã mất không tìm lại"))
+                        .param("notes", "Hủy thiết bị đã mất không tìm lại"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertThat(deviceRepository.findById("DEV-MIC-01").orElseThrow().getStatus()).isEqualTo("Disposed");

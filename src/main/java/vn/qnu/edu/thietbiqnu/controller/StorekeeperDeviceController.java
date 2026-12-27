@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
@@ -49,7 +50,7 @@ public class StorekeeperDeviceController {
         model.addAttribute("selectedGroupType", groupType);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("isAdminView", false);
-        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc().stream().limit(20).toList());
+        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc(PageRequest.of(0, 20)).getContent());
         model.addAttribute("baseUrl", "/storekeeper/devices");
         return "shared/devices";
     }

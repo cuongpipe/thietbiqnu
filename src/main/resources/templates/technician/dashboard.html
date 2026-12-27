@@ -237,12 +237,49 @@
         });
     }
 
+    function captureIncidentFileState() {
+        const files = {};
+        document.querySelectorAll('#techDashboardContent form input.resolution-photo-input').forEach(input => {
+            const form = input.closest('form');
+            const action = form ? form.getAttribute('action') : null;
+            if (!action || !input.files || !input.files[0]) return;
+            files[action] = input.files[0];
+        });
+        return files;
+    }
+
+    function restoreIncidentFileState(files) {
+        if (!files) return;
+        document.querySelectorAll('#techDashboardContent form input.resolution-photo-input').forEach(input => {
+            const form = input.closest('form');
+            const action = form ? form.getAttribute('action') : null;
+            if (!action || !files[action]) return;
+            const dt = new DataTransfer();
+            dt.items.add(files[action]);
+            input.files = dt.files;
+            const { preview, status } = getResolutionEls(form);
+            if (preview) {
+                preview.src = URL.createObjectURL(files[action]);
+                preview.classList.remove('d-none');
+            }
+            if (status) status.textContent = 'Đã chọn ảnh xử lý.';
+        });
+    }
+
     async function refreshTechnicianSilently() {
         if (document.querySelector('dialog[open]')) {
             return;
         }
         const formSnapshot = captureIncidentFormState();
+        const fileSnapshot = captureIncidentFileState();
         try {
+            // Dừng stream camera trước khi thay đổi DOM để không để trôi track (camera led vẫn sáng)
+            resolutionStreams.forEach((stream) => {
+                stream.getTracks().forEach((track) => track.stop());
+            });
+            resolutionStreams.clear();
+            activeResolutionForm = null;
+
             const resp = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!resp.ok) return;
             const html = await resp.text();
@@ -253,6 +290,7 @@
                 current.innerHTML = next.innerHTML;
                 bindPhotoButtons();
                 restoreIncidentFormState(formSnapshot);
+                restoreIncidentFileState(fileSnapshot);
             }
         } catch (e) {
             // Bỏ qua lỗi mạng tạm thời
@@ -264,7 +302,7 @@
     sse.addEventListener('device-update', refreshTechnicianSilently);
 
     // Chụp ảnh trực tiếp từ camera sau trước khi cập nhật kết quả xử lý phiếu báo hỏng (hỗ trợ nhiều phiếu qua event delegation)
-    const resolutionStreams = new WeakMap();
+    const resolutionStreams = new Map();
     let activeResolutionForm = null;
 
     function getResolutionEls(form) {

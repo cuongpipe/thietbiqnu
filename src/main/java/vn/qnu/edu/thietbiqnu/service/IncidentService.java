@@ -159,8 +159,10 @@ public class IncidentService {
 
         Device device = deviceRepository.findByIdForUpdate(deviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
-        BorrowTicket borrowTicket = borrowTicketRepository.findOpenByDeviceId(deviceId, OPEN_TICKET_STATUSES)
+        Integer ticketId = borrowTicketRepository.findOpenTicketIdByDeviceId(deviceId, OPEN_TICKET_STATUSES)
                 .orElseThrow(() -> new IllegalArgumentException("Thiết bị " + deviceId + " không có phiếu mượn đang mở."));
+        BorrowTicket borrowTicket = borrowTicketRepository.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu mượn #" + ticketId));
 
         SavedImage savedImg = validateAndSavePhoto(photo);
         User storekeeper = userRepository.findByUserCode(storekeeperCode)
@@ -177,7 +179,8 @@ public class IncidentService {
                 : "Ghi nhận hư hỏng khi thu hồi.");
         borrowTicketRepository.save(borrowTicket);
 
-        User borrower = borrowTicket.getBorrower();
+        User borrower = userRepository.findByIdForUpdate(borrowTicket.getBorrower().getUserId())
+                .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
         if (isLate) {
             borrower.incrementPenalty();
             userRepository.save(borrower);
@@ -240,8 +243,7 @@ public class IncidentService {
         sseService.broadcast("incident-update", Map.of(
                 "incidentId", incidentId,
                 "deviceId", ticket.getDevice().getDeviceId(),
-                "status", "Processing",
-                "technicianCode", technician.getUserCode()
+                "status", "Processing"
         ));
     }
 

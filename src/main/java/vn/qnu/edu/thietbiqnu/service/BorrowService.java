@@ -323,8 +323,10 @@ public class BorrowService {
                             + "', không thể thu hồi (chỉ thu hồi khi đang InUse).");
         }
 
-        BorrowTicket ticket = borrowTicketRepository.findOpenByDeviceId(deviceId, OPEN_TICKET_STATUSES)
+        Integer ticketId = borrowTicketRepository.findOpenTicketIdByDeviceId(deviceId, OPEN_TICKET_STATUSES)
                 .orElseThrow(() -> new IllegalArgumentException("Thiết bị " + deviceId + " hiện không có phiếu mượn đang mở."));
+        BorrowTicket ticket = borrowTicketRepository.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu mượn #" + ticketId));
 
         boolean isLate = "Overdue".equalsIgnoreCase(ticket.getStatus()) || now.isAfter(ticket.getDeadlineTime());
         long lateMinutes = isLate ? Math.max(1, ChronoUnit.MINUTES.between(ticket.getDeadlineTime(), now)) : 0;
@@ -339,7 +341,8 @@ public class BorrowService {
         device.setStatus("Ready");
         deviceRepository.save(device);
 
-        User borrower = ticket.getBorrower();
+        User borrower = userRepository.findByIdForUpdate(ticket.getBorrower().getUserId())
+                .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
         if (isLate) {
             borrower.incrementPenalty();
             userRepository.save(borrower);
@@ -371,6 +374,14 @@ public class BorrowService {
      */
     @Transactional
     public void markBorrowLost(Integer ticketId, String notes, String storekeeperCode) {
+        // Lấy deviceId qua projection (không nạp toàn bộ entity trước khi khóa)
+        String deviceId = borrowTicketRepository.findDeviceIdByTicketId(ticketId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu mượn #" + ticketId));
+
+        // Thứ tự khóa thống nhất: device → ticket → user (tránh deadlock với các luồng khác)
+        Device device = deviceRepository.findByIdForUpdate(deviceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
+
         BorrowTicket ticket = borrowTicketRepository.findByIdForUpdate(ticketId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu mượn #" + ticketId));
 
@@ -391,11 +402,11 @@ public class BorrowService {
         ticket.setNotes("Báo mất: " + cleanNotes);
         borrowTicketRepository.save(ticket);
 
-        Device device = ticket.getDevice();
         device.setStatus("Lost");
         deviceRepository.save(device);
 
-        User borrower = ticket.getBorrower();
+        User borrower = userRepository.findByIdForUpdate(ticket.getBorrower().getUserId())
+                .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
         borrower.setBorrowLocked(true);
         userRepository.save(borrower);
 
@@ -410,8 +421,7 @@ public class BorrowService {
         sseService.broadcast("borrow-update", java.util.Map.of(
                 "action", "MARK_LOST",
                 "ticketId", ticketId,
-                "deviceId", device.getDeviceId(),
-                "borrowerCode", borrower.getUserCode()
+                "deviceId", device.getDeviceId()
         ));
     }
 
@@ -429,8 +439,18 @@ public class BorrowService {
      */
     @Transactional
     public int markOverdueTicketsAt(LocalDateTime now) {
-        List<BorrowTicket> candidates = borrowTicketRepository.findOverdueCandidates(now);
-        for (BorrowTicket ticket : candidates) {
+        // Truy vấn danh sách ID ứng viên trước (không nạp entity vào persistence context trước khi khóa)
+        List<Integer> candidateIds = borrowTicketRepository.findOverdueCandidateIds(now);
+        int marked = 0;
+        for (Integer ticketId : candidateIds) {
+            // Khóa phiếu theo thứ tự thống nhất (device → ticket → user): chỉ khóa ticket ở đây
+            BorrowTicket ticket = borrowTicketRepository.findByIdForUpdate(ticketId)
+                    .orElseThrow(() -> new IllegalStateException("Không tìm thấy phiếu #" + ticketId));
+            // Kiểm tra lại trạng thái dưới khóa: chỉ chuyển sang Overdue nếu vẫn đang Borrowing,
+            // tránh ghi đè trạng thái Completed do luồng trả thiết bị đã xử lý.
+            if (!"Borrowing".equalsIgnoreCase(ticket.getStatus())) {
+                continue;
+            }
             long lateMinutes = Math.max(1, ChronoUnit.MINUTES.between(ticket.getDeadlineTime(), now));
             ticket.setStatus("Overdue");
             borrowTicketRepository.save(ticket);
@@ -441,11 +461,12 @@ public class BorrowService {
                     "Vượt mốc chốt ca: tự động chuyển phiếu #" + ticket.getTicketId()
                             + " (" + ticket.getDevice().getDeviceId() + ") sang Overdue (trễ " + lateMinutes + " phút)."
             ));
+            marked++;
         }
-        if (!candidates.isEmpty()) {
-            sseService.broadcast("borrow-update", java.util.Map.of("action", "OVERDUE", "count", candidates.size()));
+        if (marked > 0) {
+            sseService.broadcast("borrow-update", java.util.Map.of("action", "OVERDUE", "count", marked));
         }
-        return candidates.size();
+        return marked;
     }
 
     /**
@@ -478,7 +499,7 @@ public class BorrowService {
      */
     @Transactional
     public void unlock3StrikeAccount(Integer userId, String reason, String storekeeperCode) {
-        User target = userRepository.findById(userId)
+        User target = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản."));
         if (target.isAdminLocked()) {
             throw new IllegalArgumentException("Tài khoản đang bị khóa hành chính bởi Ban quản lý (Admin), không thể mở khóa tại luồng 3-Strike.");
@@ -500,6 +521,6 @@ public class BorrowService {
                 "MO_KHOA_3_STRIKE",
                 "Mở khóa quyền mượn (Reset Penalty = 0) cho " + target.getUserCode() + ". Giải trình: " + cleanReason
         ));
-        sseService.broadcast("borrow-update", java.util.Map.of("action", "UNLOCK", "userCode", target.getUserCode()));
+        sseService.broadcast("borrow-update", java.util.Map.of("action", "UNLOCK"));
     }
 }

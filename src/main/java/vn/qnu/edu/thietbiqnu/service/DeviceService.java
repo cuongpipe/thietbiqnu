@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.Category;
@@ -274,7 +275,7 @@ public class DeviceService {
     /**
      * Thiết bị bị mất được tìm lại: chuyển trạng thái từ Lost về Ready để tiếp tục cấp phát (BR-12).
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void findDeviceLost(String deviceId, String notes, String actorUserCode) {
         Device device = deviceRepository.findByIdForUpdate(deviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
@@ -292,26 +293,32 @@ public class DeviceService {
         deviceRepository.save(device);
 
         // Đã tìm lại nên gỡ khóa quyền mượn của người mượn (nếu bị khóa do báo mất).
-        // Chỉ tự động mở khóa nếu người dùng KHÔNG đang bị khóa do 3-Strike (penaltyCount < 3).
-        // Nếu penaltyCount >= 3, giữ nguyên borrowLocked = true và ghi rõ trong AuditLog.
+        // Chỉ tự động mở khóa nếu người dùng KHÔNG đang bị khóa do 3-Strike (penaltyCount < 3)
+        // VÀ không còn thiết bị Lost nào khác chưa giải quyết.
         StringBuilder auditDetails = new StringBuilder(
                 "Tìm lại thiết bị bị mất " + deviceId + " (Phòng " + device.getRoom().getRoomName()
                         + "), chuyển về Sẵn sàng (Ready). Ghi chú: " + cleanNotes
         );
         borrowTicketRepository.findFirstLostByDeviceId(deviceId)
                 .ifPresent(ticket -> {
-                    User borrower = ticket.getBorrower();
+                    User borrower = userRepository.findByIdForUpdate(ticket.getBorrower().getUserId())
+                            .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
                     if (borrower.isBorrowLocked()) {
-                        if (borrower.getPenaltyCount() < 3) {
-                            // Chưa chạm mốc 3-Strike → tự động mở khóa quyền mượn
+                        boolean hasOtherLost = borrowTicketRepository.existsOtherByBorrower_UserIdAndStatusInAndTicketIdNot(
+                                borrower.getUserId(), List.of("Lost"), ticket.getTicketId());
+                        if (borrower.getPenaltyCount() < 3 && !hasOtherLost) {
                             borrower.setBorrowLocked(false);
                             userRepository.save(borrower);
                             auditDetails.append(" Đã mở khóa quyền mượn của người mượn ");
                             auditDetails.append(borrower.getUserCode());
+                        } else if (borrower.getPenaltyCount() >= 3) {
+                            auditDetails.append(" Giữ nguyên khóa 3-Strike do còn đủ điểm phạt trả trễ (penaltyCount=");
+                            auditDetails.append(borrower.getPenaltyCount()).append(").");
                         } else {
-                            // Đã chạm mốc 3-Strike → giữ nguyên khóa, ghi chú trong AuditLog
-                            auditDetails.append(" Giữ nguyên khóa 3-Strike do còn đủ điểm phạt trả trễ (");
-                            auditDetails.append("penaltyCount=").append(borrower.getPenaltyCount()).append(").");
+                            auditDetails.append(" Giữ nguyên khóa quyền mượn của ");
+                            auditDetails.append(borrower.getUserCode());
+                            auditDetails.append(", còn thiết bị khác đang trạng thái Lost (penaltyCount=");
+                            auditDetails.append(borrower.getPenaltyCount()).append(").");
                         }
                     }
                 });

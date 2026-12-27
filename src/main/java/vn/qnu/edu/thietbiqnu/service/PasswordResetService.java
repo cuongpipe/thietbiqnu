@@ -15,14 +15,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
+import vn.qnu.edu.thietbiqnu.service.SseService;
 
 @Slf4j
 @Service
@@ -37,6 +43,7 @@ public class PasswordResetService {
     private final SessionRegistry sessionRegistry;
     private final AuditLogRepository auditLogRepository;
     private final PasswordResetRateLimiter rateLimiter;
+    private final SseService sseService;
     private final JavaMailSender mailSender; // may be null if not configured
     private final Clock clock;
     private final ConcurrentHashMap<String, Instant> lastSent = new ConcurrentHashMap<>();
@@ -55,6 +62,7 @@ public class PasswordResetService {
                                SessionRegistry sessionRegistry,
                                AuditLogRepository auditLogRepository,
                                PasswordResetRateLimiter rateLimiter,
+                               SseService sseService,
                                Clock clock,
                                JavaMailSender mailSender) {
         this.userRepository = userRepository;
@@ -63,6 +71,7 @@ public class PasswordResetService {
         this.sessionRegistry = sessionRegistry;
         this.auditLogRepository = auditLogRepository;
         this.rateLimiter = rateLimiter;
+        this.sseService = sseService;
         this.clock = clock;
         this.mailSender = mailSender;
     }
@@ -125,7 +134,7 @@ public class PasswordResetService {
         String link = baseUrl + "/reset-password?token=" + rawToken;
         if (mailSender == null || mailFrom == null || mailFrom.trim().isEmpty()) {
             // Chưa cấu hình SMTP: ghi log cảnh báo, không làm lỗi
-            log.warn("SMTP chưa cấu hình. Link đặt lại mật khẩu cho {}: {}", user.getUserCode(), link);
+            log.warn("SMTP chưa cấu hình: không thể gửi email đặt lại mật khẩu cho {}", user.getUserCode());
             return;
         }
         try {
@@ -181,24 +190,49 @@ public class PasswordResetService {
         // Xóa bộ đếm login attempt
         loginAttemptService.recordSuccess(user.getUserCode());
 
-        // Hủy các phiên đang đăng nhập
-        for (Object principal : sessionRegistry.getAllPrincipals()) {
-            if (principal instanceof org.springframework.security.core.userdetails.UserDetails) {
-                org.springframework.security.core.userdetails.UserDetails ud =
-                        (org.springframework.security.core.userdetails.UserDetails) principal;
-                if (ud.getUsername().equalsIgnoreCase(user.getUserCode())) {
-                    for (org.springframework.security.core.session.SessionInformation si :
-                            sessionRegistry.getAllSessions(principal, false)) {
-                        si.expireNow();
-                    }
-                }
+        // Hủy các phiên đang đăng nhập sau khi transaction commit (hỗ trợ OAuth2User / DefaultOidcUser)
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                expireActiveSessions(user);
+                sseService.closeConnectionsForUser(user.getUserCode(), user.getEmail());
             }
-        }
+        });
 
         // AuditLog
         auditLogRepository.save(new AuditLog(user, "DAT_LAI_MAT_KHAU",
                 "Đặt lại mật khẩu thành công qua email cho tài khoản " + user.getUserCode()));
         return true;
+    }
+
+    private void expireActiveSessions(User target) {
+        for (Object principal : sessionRegistry.getAllPrincipals()) {
+            if (!belongsToUser(principal, target)) {
+                continue;
+            }
+            for (SessionInformation session : sessionRegistry.getAllSessions(principal, false)) {
+                session.expireNow();
+            }
+        }
+    }
+
+    private boolean belongsToUser(Object principal, User target) {
+        if (principal instanceof UserDetails userDetails) {
+            return matchesAccount(userDetails.getUsername(), target);
+        }
+        if (principal instanceof OAuth2User oauth2User) {
+            Object userCode = oauth2User.getAttributes().get("userCode");
+            Object email = oauth2User.getAttributes().get("email");
+            return matchesAccount(userCode == null ? oauth2User.getName() : userCode.toString(), target)
+                    || (email != null && target.getEmail().equalsIgnoreCase(email.toString()));
+        }
+        return principal instanceof String username && matchesAccount(username, target);
+    }
+
+    private boolean matchesAccount(String username, User target) {
+        return username != null
+                && (target.getUserCode().equalsIgnoreCase(username)
+                        || target.getEmail().equalsIgnoreCase(username));
     }
 
     public static String sha256Hex(String input) {

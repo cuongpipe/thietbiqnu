@@ -18,10 +18,22 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
 
     boolean existsByBorrower_UserIdAndStatusIn(Integer userId, Collection<String> statuses);
 
+    @Query("SELECT COUNT(b) > 0 FROM BorrowTicket b JOIN b.device d WHERE b.borrower.userId = :userId AND b.status = 'Lost' AND b.ticketId <> :ticketId AND d.status = 'Lost' AND b.ticketId = (SELECT MAX(b2.ticketId) FROM BorrowTicket b2 WHERE b2.device.deviceId = d.deviceId AND b2.status = 'Lost')")
+    boolean existsOtherByBorrower_UserIdAndStatusInAndTicketIdNot(@Param("userId") Integer userId,
+                                                                  @Param("statuses") Collection<String> statuses,
+                                                                  @Param("ticketId") Integer ticketId);
+
+    @Query("SELECT b.device.deviceId FROM BorrowTicket b WHERE b.ticketId = :ticketId")
+    Optional<String> findDeviceIdByTicketId(@Param("ticketId") Integer ticketId);
+
     @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
             + "WHERE b.device.deviceId = :deviceId AND b.status IN :statuses")
     Optional<BorrowTicket> findOpenByDeviceId(@Param("deviceId") String deviceId,
                                               @Param("statuses") Collection<String> statuses);
+
+    @Query("SELECT b.ticketId FROM BorrowTicket b WHERE b.device.deviceId = :deviceId AND b.status IN :statuses")
+    Optional<Integer> findOpenTicketIdByDeviceId(@Param("deviceId") String deviceId,
+                                                 @Param("statuses") Collection<String> statuses);
 
     @Query("SELECT b FROM BorrowTicket b WHERE b.device.deviceId = :deviceId AND b.status = 'Lost' ORDER BY b.ticketId DESC LIMIT 1")
     Optional<BorrowTicket> findFirstLostByDeviceId(@Param("deviceId") String deviceId);
@@ -32,6 +44,9 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
     @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.device JOIN FETCH b.room "
             + "WHERE b.status = 'Borrowing' AND b.deadlineTime < :now")
     List<BorrowTicket> findOverdueCandidates(@Param("now") LocalDateTime now);
+
+    @Query("SELECT b.ticketId FROM BorrowTicket b WHERE b.status = 'Borrowing' AND b.deadlineTime < :now")
+    List<Integer> findOverdueCandidateIds(@Param("now") LocalDateTime now);
 
     @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
             + "WHERE b.status IN ('Borrowing', 'Overdue') ORDER BY b.borrowTime DESC")

@@ -27,6 +27,10 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Query("SELECT u FROM User u WHERE u.userCode = :userCode")
     Optional<User> findByUserCodeForUpdate(@Param("userCode") String userCode);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.userId = :userId")
+    Optional<User> findByIdForUpdate(@Param("userId") Integer userId);
+
     boolean existsByUserCode(String userCode);
     boolean existsByQrToken(String qrToken);
 

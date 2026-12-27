@@ -390,10 +390,20 @@
             document.getElementById('damageDeviceId').value = normalizedDeviceId;
             document.getElementById('damageDeviceLabel').textContent = `${normalizedDeviceId} - ${data.deviceName}`;
             document.getElementById('returnTicketBadge').textContent = `#TK-${data.ticketId}`;
-            document.getElementById('returnSummary').innerHTML =
-                `<strong>${normalizedDeviceId} - ${data.deviceName}</strong><br>` +
-                `Người mượn: ${data.borrowerName} (${borrowerQrCode})<br>` +
-                `Trạng thái phiếu: <strong>${data.ticketStatus}</strong>`;
+            const returnSummary = document.getElementById('returnSummary');
+            returnSummary.textContent = '';
+            const strongDevice = document.createElement('strong');
+            strongDevice.textContent = `${normalizedDeviceId} - ${data.deviceName}`;
+            returnSummary.appendChild(strongDevice);
+            returnSummary.appendChild(document.createElement('br'));
+            const borrowerLine = document.createTextNode(`Người mượn: ${data.borrowerName} (${borrowerQrCode})`);
+            returnSummary.appendChild(borrowerLine);
+            returnSummary.appendChild(document.createElement('br'));
+            const statusLabel = document.createTextNode('Trạng thái phiếu: ');
+            returnSummary.appendChild(statusLabel);
+            const strongStatus = document.createElement('strong');
+            strongStatus.textContent = data.ticketStatus;
+            returnSummary.appendChild(strongStatus);
             setFeedback(`Thiết bị ${normalizedDeviceId} đang mượn — sẵn sàng thu hồi hoặc ghi nhận hư hỏng.`, 'warning');
         }
     }

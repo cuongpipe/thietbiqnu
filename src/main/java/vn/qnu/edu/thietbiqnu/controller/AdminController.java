@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.qnu.edu.thietbiqnu.entity.Device;
@@ -58,8 +59,18 @@ public class AdminController {
 
     @PostMapping("/incidents/clean-images")
     public String cleanOldImages(RedirectAttributes redirectAttributes) {
-        imageRetentionService.cleanOldImages();
-        redirectAttributes.addFlashAttribute("successMessage", "Đã dọn ảnh sự cố cũ hơn 12 tháng.");
+        ImageRetentionService.CleanResult result = imageRetentionService.cleanOldImages();
+        StringBuilder msg = new StringBuilder("Đã dọn ").append(result.deleted()).append(" ảnh sự cố cũ hơn 12 tháng.");
+        if (result.notFound() > 0) {
+            msg.append(" (").append(result.notFound()).append(" file không còn tồn tại).");
+        }
+        if (result.errors() > 0) {
+            msg.append(" (").append(result.errors()).append(" lỗi khi xóa file: ")
+                    .append(String.join(", ", result.errorPaths())).append(").");
+            redirectAttributes.addFlashAttribute("warningMessage", msg.toString());
+        } else {
+            redirectAttributes.addFlashAttribute("successMessage", msg.toString());
+        }
         return "redirect:/admin/incidents";
     }
 
@@ -79,7 +90,7 @@ public class AdminController {
         model.addAttribute("selectedGroupType", groupType);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("isAdminView", true);
-        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc().stream().limit(20).toList());
+        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc(PageRequest.of(0, 20)).getContent());
         model.addAttribute("baseUrl", "/admin/devices");
         return "shared/devices";
     }
@@ -170,10 +181,10 @@ public class AdminController {
     @PostMapping("/devices/{deviceId}/dispose-lost")
     public String disposeLostDevice(Authentication authentication,
                                     @PathVariable("deviceId") String deviceId,
-                                    @RequestParam("reason") String reason,
+                                    @RequestParam("notes") String notes,
                                     RedirectAttributes redirectAttributes) {
         try {
-            deviceService.disposeLostDevice(deviceId, reason, authentication.getName());
+            deviceService.disposeLostDevice(deviceId, notes, authentication.getName());
             redirectAttributes.addFlashAttribute("successMessage",
                     "Đã xác nhận ngừng sử dụng thiết bị bị mất " + deviceId + " (Disposed).");
         } catch (IllegalArgumentException ex) {

@@ -50,6 +50,8 @@ public class AuthService {
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
+        user.setResetTokenHash(null);
+        user.setResetTokenExpiry(null);
         userRepository.save(user);
 
         auditLogRepository.save(new AuditLog(
