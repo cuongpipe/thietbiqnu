@@ -3,11 +3,13 @@ package vn.qnu.edu.thietbiqnu.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -120,7 +122,41 @@ class IncidentServiceReturnToPendingTests {
         ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
         verify(auditLogRepository).save(captor.capture());
         AuditLog log = captor.getValue();
-        assertThat(log.getAction()).isEqualTo("TRA_PHEU_VE_CHO_XU_LY");
+        assertThat(log.getAction()).isEqualTo("TRA_PHIEU_VE_CHO_XU_LY");
         assertThat(log.getDetails()).contains("KTV02").contains("Processing").contains("Pending");
+    }
+
+    @Test
+    void returnIncidentToPendingBroadcastDoesNotLeakPreviousTechnician() {
+        IncidentTicketRepository incidentRepo = mock(IncidentTicketRepository.class);
+        UserRepository userRepository = mock(UserRepository.class);
+        AuditLogRepository auditLogRepository = mock(AuditLogRepository.class);
+        SseService sseService = mock(SseService.class);
+
+        User technician = new User();
+        technician.setUserCode("KTV02");
+        IncidentTicket ticket = new IncidentTicket();
+        ticket.setIncidentId(4);
+        ticket.setStatus("Processing");
+        ticket.setTechnician(technician);
+        Device device = new Device();
+        device.setDeviceId("DEV-004");
+        ticket.setDevice(device);
+        when(incidentRepo.findByIdForUpdate(4)).thenReturn(Optional.of(ticket));
+        when(userRepository.findByUserCode("ADMIN01")).thenReturn(java.util.Optional.of(new User()));
+
+        IncidentService svc = new IncidentService(incidentRepo, mock(DeviceRepository.class),
+                mock(BorrowTicketRepository.class), userRepository, auditLogRepository,
+                mock(QrCodeService.class), sseService, mock(TelegramService.class),
+                java.time.Clock.systemUTC());
+        svc.returnIncidentToPending(4, "ADMIN01", "KTV đổi vai trò");
+
+        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(sseService).broadcast(eq("incident-update"), captor.capture());
+        Map<String, Object> payload = captor.getValue();
+        assertThat(payload).doesNotContainKey("previousTechnician");
+        assertThat(payload).containsEntry("incidentId", 4)
+                .containsEntry("deviceId", "DEV-004")
+                .containsEntry("status", "Pending");
     }
 }

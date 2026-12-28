@@ -47,12 +47,13 @@ class CustomUserDetailsServiceTests {
         Role role = new Role();
         role.setRoleName("USER");
         user.setRole(role);
-        when(userRepository.findByUserCode("QNU0123")).thenReturn(java.util.Optional.of(user));
+        when(userRepository.findByUserCode("QNÚ0123")).thenReturn(java.util.Optional.of(user));
 
         CustomUserDetailsService service = new CustomUserDetailsService(userRepository, loginAttemptService);
-        UserDetails details = service.loadUserByUsername("QNU0123");
+        UserDetails details = service.loadUserByUsername("QNÚ0123");
 
         assertThat(details.isAccountNonLocked()).isFalse();
+        org.mockito.Mockito.verify(loginAttemptService).isLocked("QNU0123");
     }
 
     @Test

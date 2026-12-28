@@ -31,7 +31,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByUserCode(userCode)
                 .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy tài khoản: " + userCode));
 
-        boolean accountLocked = user.isAdminLocked() || loginAttemptService.isLocked(userCode);
+        boolean accountLocked = user.isAdminLocked() || loginAttemptService.isLocked(user.getUserCode());
 
         return org.springframework.security.core.userdetails.User.withUsername(user.getUserCode())
                 .password(user.getPasswordHash())

@@ -143,17 +143,17 @@ public class SecurityConfig {
     @Bean
     public AuthenticationFailureHandler authenticationFailureHandler() {
         return (request, response, exception) -> {
-            String userCode = request.getParameter("username");
-            userCode = userCode == null ? null : userCode.trim();
-            boolean knownAccount = userCode != null
-                    && !userCode.isBlank()
-                    && userRepository.existsByUserCodeIgnoreCase(userCode);
-            if (knownAccount) {
-                loginAttemptService.recordFailure(userCode);
+            String rawUsername = request.getParameter("username");
+            String trimmed = rawUsername == null ? null : rawUsername.trim();
+            User user = trimmed != null && !trimmed.isBlank()
+                    ? userRepository.findByUserCode(trimmed).orElse(null)
+                    : null;
+            if (user != null) {
+                loginAttemptService.recordFailure(user.getUserCode());
             }
             // Khi tài khoản đang khóa do quá số lần sai, trả cùng thông báo với success handler
             // để không phân biệt mật khẩu đúng/sai (LỖI 1).
-            if (knownAccount && loginAttemptService.isLocked(userCode)) {
+            if (user != null && loginAttemptService.isLocked(user.getUserCode())) {
                 String error = loginAttemptService.isCapacitySaturated()
                         ? "capacitySaturated"
                         : "passwordLocked=15min";

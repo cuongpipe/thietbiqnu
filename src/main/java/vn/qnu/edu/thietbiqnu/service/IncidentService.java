@@ -428,7 +428,7 @@ public class IncidentService {
 
         auditLogRepository.save(new AuditLog(
                 admin,
-                "TRA_PHEU_VE_CHO_XU_LY",
+                "TRA_PHIEU_VE_CHO_XU_LY",
                 "Admin trả phiếu #INC-" + incidentId + " (" + deviceId + ") từ Processing về Pending. KTV trước đó: "
                         + previousTechnician + ". Lý do: " + cleanReason
         ));
@@ -436,8 +436,7 @@ public class IncidentService {
         sseService.broadcast("incident-update", Map.of(
                 "incidentId", incidentId,
                 "deviceId", deviceId,
-                "status", "Pending",
-                "previousTechnician", previousTechnician
+                "status", "Pending"
         ));
     }
 

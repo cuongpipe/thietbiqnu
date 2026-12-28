@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.GoogleOidcUserService;
@@ -30,8 +31,10 @@ class SecurityConfigLoginAttemptTests {
         UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
         LoginAttemptService loginAttemptService = org.mockito.Mockito.mock(LoginAttemptService.class);
         SecurityConfig securityConfig = securityConfig(userRepository, loginAttemptService);
-        when(userRepository.existsByUserCodeIgnoreCase("random-unknown-user")).thenReturn(false);
-        when(userRepository.existsByUserCodeIgnoreCase("locked-account")).thenReturn(true);
+        when(userRepository.findByUserCode("random-unknown-user")).thenReturn(java.util.Optional.empty());
+        User lockedUser = new User();
+        lockedUser.setUserCode("locked-account");
+        when(userRepository.findByUserCode("locked-account")).thenReturn(java.util.Optional.of(lockedUser));
         when(loginAttemptService.recordFailure("locked-account")).thenReturn(true);
 
         AuthenticationFailureHandler handler = securityConfig.authenticationFailureHandler();
@@ -52,12 +55,40 @@ class SecurityConfigLoginAttemptTests {
     }
 
     @Test
+    void failureHandlerRecordsFailureUnderCanonicalUserCodeForDiacriticVariant() throws Exception {
+        UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
+        LoginAttemptService loginAttemptService = new LoginAttemptService();
+        SecurityConfig securityConfig = securityConfig(userRepository, loginAttemptService);
+
+        User canonical = new User();
+        canonical.setUserCode("QNU0123");
+        when(userRepository.findByUserCode("QNU0123")).thenReturn(java.util.Optional.of(canonical));
+        when(userRepository.findByUserCode("QNÚ0123")).thenReturn(java.util.Optional.of(canonical));
+        when(userRepository.findByUserCode("QNú0123")).thenReturn(java.util.Optional.of(canonical));
+        when(userRepository.findByUserCode("Qnu0123")).thenReturn(java.util.Optional.of(canonical));
+
+        AuthenticationFailureHandler handler = securityConfig.authenticationFailureHandler();
+        String[] variants = {"QNU0123", "QNÚ0123", "QNú0123", "Qnu0123", "QNU0123 "};
+        for (String variant : variants) {
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            request.setParameter("username", variant);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            handler.onAuthenticationFailure(request, response, new BadCredentialsException("Invalid credentials"));
+        }
+
+        assertThat(loginAttemptService.failedCount("QNU0123")).isEqualTo(5);
+        assertThat(loginAttemptService.isLocked("QNU0123")).isTrue();
+    }
+
+    @Test
     void saturatedStoreBlocksSuccessAfterNewKnownAccountFailure() throws Exception {
         UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
         LoginAttemptService loginAttemptService = new LoginAttemptService();
         SecurityConfig securityConfig = securityConfig(userRepository, loginAttemptService);
         String newAccount = "new-known-account";
-        when(userRepository.existsByUserCodeIgnoreCase(newAccount)).thenReturn(true);
+        User knownUser = new User();
+        knownUser.setUserCode(newAccount);
+        when(userRepository.findByUserCode(newAccount)).thenReturn(java.util.Optional.of(knownUser));
 
         int account = 0;
         while (!loginAttemptService.isCapacitySaturated() && account < 20_000) {
@@ -97,7 +128,9 @@ class SecurityConfigLoginAttemptTests {
         LoginAttemptService loginAttemptService = org.mockito.Mockito.mock(LoginAttemptService.class);
         SecurityConfig securityConfig = securityConfig(userRepository, loginAttemptService);
 
-        when(userRepository.existsByUserCodeIgnoreCase("QNU0123")).thenReturn(true);
+        User user = new User();
+        user.setUserCode("QNU0123");
+        when(userRepository.findByUserCode("QNU0123")).thenReturn(java.util.Optional.of(user));
 
         AuthenticationFailureHandler handler = securityConfig.authenticationFailureHandler();
         for (int i = 0; i < LoginAttemptService.MAX_FAILED_ATTEMPTS; i++) {
