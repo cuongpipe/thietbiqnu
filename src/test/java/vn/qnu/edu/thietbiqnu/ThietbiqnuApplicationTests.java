@@ -875,8 +875,6 @@ class ThietbiqnuApplicationTests {
         }
         assertThat(loginAttemptService.recordFailure(code)).isTrue();
         assertThat(loginAttemptService.isLocked(code)).isTrue();
-        assertThat(loginAttemptService.remainingLockMinutes(code)).isEqualTo(15);
-
         // Lần thứ 6 vẫn bị khóa
         assertThat(loginAttemptService.recordFailure(code)).isTrue();
         assertThat(loginAttemptService.isLocked(code)).isTrue();

@@ -40,6 +40,17 @@ import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 @Transactional
 class ImageRetentionServiceIntegrationTests {
 
+    @DynamicPropertySource
+    static void useIsolatedTestDatabase(DynamicPropertyRegistry registry) {
+        String url = System.getProperty("qnu.test.db.url");
+        if (url == null || !url.matches("jdbc:mysql://localhost:3306/qnu_test_[A-Za-z0-9_]+(?:\\?.*)?")) {
+            throw new IllegalStateException("qnu.test.db.url must point to a local qnu_test_* database.");
+        }
+        registry.add("spring.datasource.url", () -> url);
+        registry.add("spring.datasource.username", () -> System.getProperty("qnu.test.db.username", "root"));
+        registry.add("spring.datasource.password", () -> System.getProperty("qnu.test.db.password", "root"));
+    }
+
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 

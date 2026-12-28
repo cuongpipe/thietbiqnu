@@ -98,20 +98,6 @@ public class LoginAttemptService {
     }
 
     /**
-     * Lấy thời gian còn lại (phút) của khung khóa, hoặc 0 nếu chưa bị khóa.
-     */
-    public synchronized long remainingLockMinutes(String userCode) {
-        LocalDateTime now = LocalDateTime.now(clock);
-        AttemptInfo current = getCurrentAttempt(normalize(userCode), now);
-        if (current == null || current.lockedUntil() == null) {
-            return 0;
-        }
-        long seconds = java.time.temporal.ChronoUnit.SECONDS.between(now, current.lockedUntil());
-        long minutes = (seconds + 59) / 60; // ceil
-        return minutes > 0 ? minutes : 0;
-    }
-
-    /**
      * Lấy số lần đăng nhập sai hiện tại của tài khoản.
      */
     public synchronized int failedCount(String userCode) {
