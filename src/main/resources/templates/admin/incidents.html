@@ -10,20 +10,14 @@
         <hgroup>
             <h1 class="page-header-title">Phiếu sự cố thiết bị</h1>
             <p class="page-header-desc">Tra cứu mô tả báo hỏng, lý do Admin yêu cầu kiểm tra lại và kết luận xử lý của Kỹ thuật viên.</p>
-        </hgroup>
-        <span class="badge-clean mono-data" th:text="${#lists.size(incidents)} + ' phiếu'">0 phiếu</span>
-    <form th:action="@{/admin/incidents/clean-images}" method="post" class="d-inline ms-2"
-          onsubmit="return confirm('Dọn ảnh minh chứng cũ hơn 12 tháng? Hành động này không thể hoàn tác.');">
-        <button type="submit" class="btn btn-sm btn-outline-clean">Dọn ảnh cũ (>12 tháng)</button>
-    </form>
-    </div>
+</hgroup>
+            <span class="badge-clean mono-data" th:text="${#lists.size(incidents)} + ' phiếu'">0 phiếu</span>
+        </div>
 
     <div th:if="${successMessage}" role="status" class="alert alert-success py-2 px-3 mb-3"
          style="font-size: 13.5px;" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" role="alert" class="alert alert-danger py-2 px-3 mb-3"
          style="font-size: 13.5px;" th:text="${errorMessage}"></div>
-    <div th:if="${warningMessage}" role="alert" class="alert alert-warning py-2 px-3 mb-3"
-         style="font-size: 13.5px;" th:text="${warningMessage}"></div>
 
     <section class="clean-card p-4">
         <p th:if="${#lists.isEmpty(incidents)}" class="clean-muted mb-0">Chưa có phiếu sự cố nào được ghi nhận.</p>

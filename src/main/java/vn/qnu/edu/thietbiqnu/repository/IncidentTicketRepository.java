@@ -1,6 +1,5 @@
 package vn.qnu.edu.thietbiqnu.repository;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import jakarta.persistence.LockModeType;
@@ -66,19 +65,4 @@ public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, 
     boolean existsOtherPendingOrProcessingByDeviceId(@Param("incidentId") Integer incidentId, @Param("deviceId") String deviceId);
 
     long countByStatus(String status);
-
-    /**
-     * Lấy danh sách phiếu sự cố đã xử lý xong (Resolved/Cancelled) và có ảnh cần dọn,
-     * whose reference time is older than cutoff (12 months).
-     */
-    @Query("SELECT i FROM IncidentTicket i "
-            + "JOIN FETCH i.device d "
-            + "JOIN FETCH d.room "
-            + "JOIN FETCH d.category "
-            + "JOIN FETCH i.reporter "
-            + "LEFT JOIN FETCH i.technician "
-            + "WHERE i.status IN ('Resolved', 'Cancelled') "
-            + "AND (i.resolvedTime < :cutoff OR (i.resolvedTime IS NULL AND i.reportTime < :cutoff)) "
-            + "AND (i.imagePath IS NOT NULL OR i.resolvedImagePath IS NOT NULL)")
-    List<IncidentTicket> findOldResolvedOrCancelledWithImages(@Param("cutoff") LocalDateTime cutoff);
 }
