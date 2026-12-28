@@ -100,6 +100,31 @@ class LoginAttemptServiceTests {
     }
 
     @Test
+    void lockExpiresThenCounterResetsSoOneMoreFailureDoesNotRelockImmediately() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+        LoginAttemptService service = new LoginAttemptService(clock);
+
+        // 5 lần sai -> khóa 15 phút
+        for (int i = 0; i < LoginAttemptService.MAX_FAILED_ATTEMPTS; i++) {
+            service.recordFailure("reset-user");
+        }
+        assertThat(service.isLocked("reset-user")).isTrue();
+
+        // Đợi khóa hết hạn (15 phút) nhưng chưa đến TTL (30 phút)
+        clock.advance(Duration.ofMinutes(15));
+
+        // Không còn bị khóa
+        assertThat(service.isLocked("reset-user")).isFalse();
+        // Bộ đếm đã reset về 0
+        assertThat(service.failedCount("reset-user")).isZero();
+
+        // Sai 1 lần sau khi khóa hết hạn -> chỉ đếm 1, KHÔNG khóa lại ngay
+        service.recordFailure("reset-user");
+        assertThat(service.failedCount("reset-user")).isEqualTo(1);
+        assertThat(service.isLocked("reset-user")).isFalse();
+    }
+
+    @Test
     void concurrentFailuresAreCountedWithoutLostUpdates() throws Exception {
         LoginAttemptService service = new LoginAttemptService(Clock.systemUTC());
         int attempts = 64;

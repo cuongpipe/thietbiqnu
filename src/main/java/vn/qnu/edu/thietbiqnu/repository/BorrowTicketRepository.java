@@ -94,4 +94,6 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
             + "AND (b.status = 'Overdue' OR (b.notes IS NOT NULL AND LOWER(b.notes) LIKE '%trễ%')) "
             + "ORDER BY b.borrowTime DESC")
     List<BorrowTicket> findLateTicketsByBorrowerIds(@Param("userIds") Collection<Integer> userIds);
+
+    boolean existsByDevice_Category_CategoryIdAndStatusIn(Integer categoryId, java.util.Collection<String> statuses);
 }

@@ -11,7 +11,9 @@ import vn.qnu.edu.thietbiqnu.entity.Room;
 import vn.qnu.edu.thietbiqnu.entity.ShiftConfig;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
+import vn.qnu.edu.thietbiqnu.repository.BorrowTicketRepository;
 import vn.qnu.edu.thietbiqnu.repository.CategoryRepository;
+import vn.qnu.edu.thietbiqnu.repository.DeviceRepository;
 import vn.qnu.edu.thietbiqnu.repository.RoomRepository;
 import vn.qnu.edu.thietbiqnu.repository.ShiftConfigRepository;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
@@ -26,6 +28,8 @@ public class ConfigService {
     private final RoomRepository roomRepository;
     private final CategoryRepository categoryRepository;
     private final ShiftConfigRepository shiftConfigRepository;
+    private final DeviceRepository deviceRepository;
+    private final BorrowTicketRepository borrowTicketRepository;
     private final UserRepository userRepository;
     private final AuditLogRepository auditLogRepository;
 
@@ -73,6 +77,8 @@ public class ConfigService {
 
     /**
      * Thêm mới hoặc cập nhật loại thiết bị kèm phân nhóm FIXED / ROTATING (UC13).
+     * Từ chối đổi groupType nếu loại đó còn thiết bị InUse hoặc còn phiếu Borrowing/Overdue.
+     * Đổi tên vẫn được phép.
      */
     @Transactional
     public void saveCategory(Integer categoryId, String categoryName, String groupType, String adminCode) {
@@ -86,8 +92,24 @@ public class ConfigService {
 
         Category category = categoryId == null ? new Category() : categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy loại thiết bị."));
+        String oldGroupType = category.getGroupType();
+        String newGroupType = groupType.toUpperCase();
+
+        // Nếu đổi groupType, phải chắc chắn không còn thiết bị InUse và không còn phiếu mượn mở
+        if (categoryId != null && !oldGroupType.equalsIgnoreCase(newGroupType)) {
+            if (deviceRepository.existsByCategory_CategoryIdAndStatus(categoryId, "InUse")) {
+                throw new IllegalArgumentException(
+                        "Không thể đổi nhóm quản lý của \"" + cleanName + "\": còn thiết bị đang trạng thái Sử dụng (InUse).");
+            }
+            if (borrowTicketRepository.existsByDevice_Category_CategoryIdAndStatusIn(
+                    categoryId, java.util.List.of("Borrowing", "Overdue"))) {
+                throw new IllegalArgumentException(
+                        "Không thể đổi nhóm quản lý của \"" + cleanName + "\": còn phiếu mượn hoặc quá hạn chưa đóng.");
+            }
+        }
+
         category.setCategoryName(cleanName);
-        category.setGroupType(groupType.toUpperCase());
+        category.setGroupType(newGroupType);
         categoryRepository.save(category);
 
         User admin = userRepository.findByUserCode(adminCode).orElse(null);

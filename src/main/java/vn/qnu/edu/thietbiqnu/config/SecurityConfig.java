@@ -144,11 +144,21 @@ public class SecurityConfig {
     public AuthenticationFailureHandler authenticationFailureHandler() {
         return (request, response, exception) -> {
             String userCode = request.getParameter("username");
+            userCode = userCode == null ? null : userCode.trim();
             boolean knownAccount = userCode != null
                     && !userCode.isBlank()
                     && userRepository.existsByUserCodeIgnoreCase(userCode);
             if (knownAccount) {
                 loginAttemptService.recordFailure(userCode);
+            }
+            // Khi tài khoản đang khóa do quá số lần sai, trả cùng thông báo với success handler
+            // để không phân biệt mật khẩu đúng/sai (LỖI 1).
+            if (knownAccount && loginAttemptService.isLocked(userCode)) {
+                String error = loginAttemptService.isCapacitySaturated()
+                        ? "capacitySaturated"
+                        : "passwordLocked=15min";
+                response.sendRedirect("/login?error&" + error);
+                return;
             }
             if (exception instanceof OAuth2AuthenticationException) {
                 response.sendRedirect("/login?googleError");

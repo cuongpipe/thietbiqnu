@@ -59,7 +59,14 @@ public class LoginAttemptService {
             newCount = current.failedCount() + 1;
             lockedUntil = current.lockedUntil();
         } else {
-            newCount = (current == null ? 0 : current.failedCount()) + 1;
+            // Nếu khóa trước đó đã hết hạn (lockedUntil trong quá khứ), reset bộ đếm về 0
+            int baseCount = 0;
+            if (current != null && current.lockedUntil() != null && !now.isBefore(current.lockedUntil())) {
+                baseCount = 0;
+            } else {
+                baseCount = current == null ? 0 : current.failedCount();
+            }
+            newCount = baseCount + 1;
             lockedUntil = newCount >= MAX_FAILED_ATTEMPTS ? now.plusMinutes(LOCK_DURATION_MINUTES) : null;
         }
 
@@ -122,6 +129,12 @@ public class LoginAttemptService {
         if (current != null && isExpired(current, now)) {
             attempts.remove(code);
             return null;
+        }
+        // Nếu khóa trước đó đã hết hạn (lockedUntil trong quá khứ), reset bộ đếm về 0
+        if (current != null && current.lockedUntil() != null && !now.isBefore(current.lockedUntil())) {
+            AttemptInfo reset = new AttemptInfo(0, null, current.lastAttemptAt());
+            attempts.put(code, reset);
+            return reset;
         }
         return current;
     }

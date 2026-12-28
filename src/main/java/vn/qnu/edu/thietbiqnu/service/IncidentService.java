@@ -392,6 +392,55 @@ public class IncidentService {
         ));
     }
 
+    /**
+     * Admin trả phiếu sự cố đang Processing về Pending (xóa kỹ thuật viên gán) khi kỹ thuật viên bị khóa
+     * hoặc đổi vai trò, làm phiếu kẹt. Bắt buộc nhập lý do, ghi AuditLog và phát SSE (UC10).
+     */
+    @Transactional
+    public void returnIncidentToPending(Integer incidentId, String adminCode, String reason) {
+        String cleanReason = reason == null ? "" : reason.trim();
+        if (cleanReason.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập lý do trả phiếu về Chờ xử lý.");
+        }
+        if (cleanReason.length() > 500) {
+            throw new IllegalArgumentException("Lý do không được vượt quá 500 ký tự.");
+        }
+
+        IncidentTicket ticket = incidentTicketRepository.findByIdForUpdate(incidentId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sự cố #INC-" + incidentId));
+        if (!"Processing".equalsIgnoreCase(ticket.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Chỉ có thể trả phiếu sự cố ở trạng thái Đang xử lý (Processing) về Chờ xử lý (Pending).");
+        }
+
+        User admin = userRepository.findByUserCode(adminCode)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản Admin."));
+
+        String previousTechnician = ticket.getTechnician() != null
+                ? ticket.getTechnician().getUserCode()
+                : "chưa có";
+        String deviceId = ticket.getDevice().getDeviceId();
+
+        ticket.setStatus("Pending");
+        ticket.setTechnician(null);
+        ticket.setAdminReviewNote(cleanReason);
+        incidentTicketRepository.save(ticket);
+
+        auditLogRepository.save(new AuditLog(
+                admin,
+                "TRA_PHEU_VE_CHO_XU_LY",
+                "Admin trả phiếu #INC-" + incidentId + " (" + deviceId + ") từ Processing về Pending. KTV trước đó: "
+                        + previousTechnician + ". Lý do: " + cleanReason
+        ));
+
+        sseService.broadcast("incident-update", Map.of(
+                "incidentId", incidentId,
+                "deviceId", deviceId,
+                "status", "Pending",
+                "previousTechnician", previousTechnician
+        ));
+    }
+
     private String validateDescription(String description) {
         String clean = description == null ? "" : description.trim();
         if (clean.length() < 10) {

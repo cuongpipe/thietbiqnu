@@ -38,4 +38,6 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
     List<Device> findByIdsWithDetails(@Param("deviceIds") List<String> deviceIds);
 
     long countByCategory_GroupTypeAndStatusNot(String groupType, String status);
+
+    boolean existsByCategory_CategoryIdAndStatus(Integer categoryId, String status);
 }

@@ -103,6 +103,14 @@
                         Yêu cầu sửa lại
                     </button>
                 </div>
+                <div th:if="${inc.status == 'Processing'}"
+                     class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-sm btn-warning"
+                            th:attr="data-id=${inc.incidentId},data-name=${inc.device.deviceName}"
+                            onclick="openReturnToPendingDialog(this)">
+                        Trả về Chờ xử lý (Admin)
+                    </button>
+                </div>
             </article>
         </div>
     </section>
@@ -156,9 +164,40 @@
     </form>
 </dialog>
 
-<div th:replace="~{fragments/layout :: scripts}"></div>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
     <div th:replace="~{fragments/layout :: footer}"></div>
+<dialog id="returnToPendingDialog" closedby="any" class="native-dialog">
+    <form id="returnToPendingForm" method="post" class="m-0">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input type="hidden" name="returnTo" value="/admin/incidents">
+        <div class="native-dialog-header">
+            <h2 class="clean-title fs-6 mb-0">Trả phiếu sự cố về Chờ xử lý</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('returnToPendingDialog').close()" aria-label="Đóng"></button>
+        </div>
+        <div class="native-dialog-body">
+            <p class="clean-muted mb-3" style="font-size: 13.5px;">
+                Phiếu <strong id="returnToPendingTargetLabel"></strong> sẽ được trả về trạng thái <strong>Chờ xử lý</strong>
+                và kỹ thuật viên hiện tại sẽ bị gỡ bỏ.
+            </p>
+            <label class="form-label fw-semibold" style="font-size: 13.5px;">Lý do trả về</label>
+            <textarea name="reason" class="form-control" rows="3" maxlength="500"
+                      placeholder="Ví dụ: Kỹ thuật viên bị khóa tài khoản, không thể tiếp tục xử lý..." required></textarea>
+        </div>
+        <div class="native-dialog-footer">
+            <button type="button" class="btn btn-outline-clean btn-sm px-3" onclick="document.getElementById('returnToPendingDialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-warning btn-sm px-4">Xác nhận trả về</button>
+        </div>
+    </form>
+</dialog>
 <script>
+    function openReturnToPendingDialog(button) {
+        document.getElementById('returnToPendingTargetLabel').textContent =
+            '#INC-' + button.dataset.id + ' - ' + button.dataset.name;
+        document.getElementById('returnToPendingForm').action =
+            '/admin/incidents/' + encodeURIComponent(button.dataset.id) + '/return-to-pending';
+        document.getElementById('returnToPendingDialog').showModal();
+    }
+
     function openDisposeDialog(button) {
         document.getElementById('disposeTargetLabel').textContent =
             button.dataset.name + ' (' + button.dataset.id + ')';

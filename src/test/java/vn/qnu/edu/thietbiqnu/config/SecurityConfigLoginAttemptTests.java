@@ -75,7 +75,7 @@ class SecurityConfigLoginAttemptTests {
         AuthenticationFailureHandler failureHandler = securityConfig.authenticationFailureHandler();
         failureHandler.onAuthenticationFailure(
                 failedRequest, failedResponse, new BadCredentialsException("Invalid credentials"));
-        assertThat(failedResponse.getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(failedResponse.getRedirectedUrl()).isEqualTo("/login?error&capacitySaturated");
 
         MockHttpServletRequest successfulRequest = new MockHttpServletRequest();
         MockHttpServletResponse successfulResponse = new MockHttpServletResponse();
@@ -89,6 +89,26 @@ class SecurityConfigLoginAttemptTests {
         assertThat(successfulResponse.getRedirectedUrl()).isEqualTo("/login?error&capacitySaturated");
         assertThat(loginAttemptService.isLocked("locked-user-0")).isTrue();
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void usernameWithLeadingSpaceIsTrimmedBeforeRecordingFailure() throws Exception {
+        UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
+        LoginAttemptService loginAttemptService = org.mockito.Mockito.mock(LoginAttemptService.class);
+        SecurityConfig securityConfig = securityConfig(userRepository, loginAttemptService);
+
+        when(userRepository.existsByUserCodeIgnoreCase("QNU0123")).thenReturn(true);
+
+        AuthenticationFailureHandler handler = securityConfig.authenticationFailureHandler();
+        for (int i = 0; i < LoginAttemptService.MAX_FAILED_ATTEMPTS; i++) {
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            request.setParameter("username", " QNU0123");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            handler.onAuthenticationFailure(request, response, new BadCredentialsException("Invalid credentials"));
+        }
+
+        verify(loginAttemptService, org.mockito.Mockito.times(LoginAttemptService.MAX_FAILED_ATTEMPTS))
+                .recordFailure("QNU0123");
     }
 
     private SecurityConfig securityConfig(UserRepository userRepository,
