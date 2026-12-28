@@ -21,6 +21,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,7 @@ import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 import vn.qnu.edu.thietbiqnu.service.PasswordResetService;
 
 @SpringBootTest
-@Transactional
+@TestPropertySource(properties = "app.mail.from=test@qnu.edu.vn")
 class PasswordResetTests {
 
     @Autowired
@@ -96,6 +97,7 @@ class PasswordResetTests {
 
     // 3. vượt giới hạn tần suất
     @Test
+    @Transactional
     void rateLimit_exceeded() {
         for (int i = 0; i < 3; i++) {
             passwordResetService.requestReset("4651050099");
@@ -108,10 +110,17 @@ class PasswordResetTests {
     @Test
     void forgotPassword_cooldown60s_oneEmail() {
         String email = "canhdinh@qnu.edu.vn"; // QNU0123
-        passwordResetService.requestReset(email);
-        passwordResetService.requestReset(email); // ngay lập tức, trong cooldown
-        passwordResetService.requestReset(email); // lại nữa
-        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+        try {
+            passwordResetService.requestReset(email);
+            passwordResetService.requestReset(email); // ngay lập tức, trong cooldown
+            passwordResetService.requestReset(email); // lại nữa
+            verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+        } finally {
+            User cleanup = userRepository.findByUserCode("QNU0123").orElseThrow();
+            cleanup.setResetTokenHash(null);
+            cleanup.setResetTokenExpiry(null);
+            userRepository.save(cleanup);
+        }
     }
 
     // 4. mật khẩu mới < 6 ký tự
@@ -128,6 +137,7 @@ class PasswordResetTests {
 
     // 5. token hợp lệ
     @Test
+    @Transactional
     void resetPassword_validToken() {
         User u = userRepository.findByUserCode("4651050032").orElseThrow();
         String raw = "validtoken123";
@@ -144,6 +154,7 @@ class PasswordResetTests {
 
     // 6. token hết hạn
     @Test
+    @Transactional
     void resetPassword_expiredToken() {
         User u = userRepository.findByUserCode("4651050099").orElseThrow();
         String raw = "expiredtoken";
@@ -158,6 +169,7 @@ class PasswordResetTests {
 
     // 7. token dùng lại lần hai
     @Test
+    @Transactional
     void resetPassword_tokenReuse() {
         User u = userRepository.findByUserCode("QNU0123").orElseThrow();
         String raw = "reusetoken";
