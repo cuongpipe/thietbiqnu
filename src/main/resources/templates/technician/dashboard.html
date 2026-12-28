@@ -267,11 +267,10 @@
     }
 
     async function refreshTechnicianSilently() {
-        if (document.querySelector('dialog[open]')) {
+        if (refreshing || document.querySelector('dialog[open]')) {
             return;
         }
-        const formSnapshot = captureIncidentFormState();
-        const fileSnapshot = captureIncidentFileState();
+        refreshing = true;
         try {
             // Dừng stream camera trước khi thay đổi DOM để không để trôi track (camera led vẫn sáng)
             resolutionStreams.forEach((stream) => {
@@ -287,6 +286,9 @@
             const current = document.getElementById('techDashboardContent');
             const next = doc.getElementById('techDashboardContent');
             if (current && next) {
+                // Chụp trạng thái mới nhất ngay trước khi thay innerHTML, tránh bị ghi đè bởi dữ liệu cũ
+                const formSnapshot = captureIncidentFormState();
+                const fileSnapshot = captureIncidentFileState();
                 current.innerHTML = next.innerHTML;
                 bindPhotoButtons();
                 restoreIncidentFormState(formSnapshot);
@@ -294,10 +296,13 @@
             }
         } catch (e) {
             // Bỏ qua lỗi mạng tạm thời
+        } finally {
+            refreshing = false;
         }
     }
 
     const sse = new EventSource('/sse/events');
+    let refreshing = false;
     sse.addEventListener('incident-update', refreshTechnicianSilently);
     sse.addEventListener('device-update', refreshTechnicianSilently);
 

@@ -328,6 +328,10 @@ public class BorrowService {
         BorrowTicket ticket = borrowTicketRepository.findByIdForUpdate(ticketId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu mượn #" + ticketId));
 
+        // Khóa người mượn trước khi sửa đổi: thứ tự khóa device → ticket → user
+        User borrower = userRepository.findByIdForUpdate(ticket.getBorrower().getUserId())
+                .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
+
         boolean isLate = "Overdue".equalsIgnoreCase(ticket.getStatus()) || now.isAfter(ticket.getDeadlineTime());
         long lateMinutes = isLate ? Math.max(1, ChronoUnit.MINUTES.between(ticket.getDeadlineTime(), now)) : 0;
 
@@ -341,8 +345,6 @@ public class BorrowService {
         device.setStatus("Ready");
         deviceRepository.save(device);
 
-        User borrower = userRepository.findByIdForUpdate(ticket.getBorrower().getUserId())
-                .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
         if (isLate) {
             borrower.incrementPenalty();
             userRepository.save(borrower);
@@ -510,6 +512,11 @@ public class BorrowService {
         String cleanReason = reason == null ? "" : reason.trim();
         if (cleanReason.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng nhập ghi chú xác nhận giải trình hợp lý.");
+        }
+
+        // Chặn mở khóa nếu người mượn còn thiết bị Lost chưa giải quyết
+        if (borrowTicketRepository.existsUnresolvedLostByBorrowerUserId(target.getUserId())) {
+            throw new IllegalArgumentException("Không thể mở khóa vì " + target.getUserCode() + " còn thiết bị bị mất (Lost) chưa được tìm lại hoặc thanh lý.");
         }
 
         target.resetPenalty();

@@ -287,7 +287,7 @@
                     <tbody>
                     <tr th:each="l : ${lostHistory}">
                         <td class="small mono-data" th:text="${#temporals.format(l.timestamp, 'HH:mm dd/MM/yyyy')}"></td>
-                        <td class="small" th:text="${l.user != null ? l.user.userCode : '-'}"></td>
+                        <td class="small" th:text="${l.userCode != null ? l.userCode : (l.user != null ? l.user.userCode : '-')}"></td>
                         <td class="small" th:text="${l.action}"></td>
                         <td class="small clean-muted" th:text="${l.details}"></td>
                     </tr>

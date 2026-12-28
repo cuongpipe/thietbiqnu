@@ -2,11 +2,13 @@ package vn.qnu.edu.thietbiqnu.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
+import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
 import vn.qnu.edu.thietbiqnu.entity.Category;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
@@ -289,6 +291,15 @@ public class DeviceService {
             throw new IllegalArgumentException("Vui lòng nhập ghi chú khi thiết bị được tìm lại.");
         }
 
+        // Lấy phiếu Lost mới nhất và khóa người mượn TRƯỚC khi thay đổi thiết bị
+        // (thứ tự khóa: device → user, tránh deadlock với các tác nghiệp khóa device → ticket → user)
+        Optional<BorrowTicket> lostTicket = borrowTicketRepository.findFirstLostByDeviceId(deviceId);
+        User borrower = null;
+        if (lostTicket.isPresent()) {
+            borrower = userRepository.findByIdForUpdate(lostTicket.get().getBorrower().getUserId())
+                    .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
+        }
+
         device.setStatus("Ready");
         deviceRepository.save(device);
 
@@ -299,29 +310,25 @@ public class DeviceService {
                 "Tìm lại thiết bị bị mất " + deviceId + " (Phòng " + device.getRoom().getRoomName()
                         + "), chuyển về Sẵn sàng (Ready). Ghi chú: " + cleanNotes
         );
-        borrowTicketRepository.findFirstLostByDeviceId(deviceId)
-                .ifPresent(ticket -> {
-                    User borrower = userRepository.findByIdForUpdate(ticket.getBorrower().getUserId())
-                            .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
-                    if (borrower.isBorrowLocked()) {
-                        boolean hasOtherLost = borrowTicketRepository.existsOtherByBorrower_UserIdAndStatusInAndTicketIdNot(
-                                borrower.getUserId(), List.of("Lost"), ticket.getTicketId());
-                        if (borrower.getPenaltyCount() < 3 && !hasOtherLost) {
-                            borrower.setBorrowLocked(false);
-                            userRepository.save(borrower);
-                            auditDetails.append(" Đã mở khóa quyền mượn của người mượn ");
-                            auditDetails.append(borrower.getUserCode());
-                        } else if (borrower.getPenaltyCount() >= 3) {
-                            auditDetails.append(" Giữ nguyên khóa 3-Strike do còn đủ điểm phạt trả trễ (penaltyCount=");
-                            auditDetails.append(borrower.getPenaltyCount()).append(").");
-                        } else {
-                            auditDetails.append(" Giữ nguyên khóa quyền mượn của ");
-                            auditDetails.append(borrower.getUserCode());
-                            auditDetails.append(", còn thiết bị khác đang trạng thái Lost (penaltyCount=");
-                            auditDetails.append(borrower.getPenaltyCount()).append(").");
-                        }
-                    }
-                });
+        if (lostTicket.isPresent() && borrower != null) {
+            var ticket = lostTicket.get();
+            if (borrower.isBorrowLocked()) {
+                boolean hasOtherLost = borrowTicketRepository.existsOtherByBorrower_UserIdAndStatusInAndTicketIdNot(
+                        borrower.getUserId(), List.of("Lost"), ticket.getTicketId());
+                if (borrower.getPenaltyCount() < 3 && !hasOtherLost) {
+                    borrower.setBorrowLocked(false);
+                    userRepository.save(borrower);
+                    auditDetails.append(" Đã mở khóa quyền mượn của người mượn ");
+                    auditDetails.append(borrower.getUserCode());
+                } else if (borrower.getPenaltyCount() >= 3) {
+                    auditDetails.append(" Giữ nguyên khóa 3-Strike do còn đủ điểm phạt trả trễ (penaltyCount=");
+                    auditDetails.append(borrower.getPenaltyCount()).append(").");
+                } else {
+                    auditDetails.append(" Giữ nguyên khóa quyền mượn của ");
+                    auditDetails.append(borrower.getUserCode());
+                }
+            }
+        }
 
         User actor = userRepository.findByUserCode(actorUserCode).orElse(null);
         auditLogRepository.save(new AuditLog(

@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -22,6 +21,7 @@ import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
+import vn.qnu.edu.thietbiqnu.repository.BorrowTicketRepository;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.BorrowService;
 import vn.qnu.edu.thietbiqnu.service.ConfigService;
@@ -46,8 +46,20 @@ public class UserPortalController {
     private final IncidentService incidentService;
     private final GroqAiService groqAiService;
     private final AuditLogRepository auditLogRepository;
+    private final BorrowTicketRepository borrowTicketRepository;
 
     public record AiChatRequest(String question) {
+    }
+
+    /**
+     * Entry hiển thị lịch sử báo mất của USER, ánh xạ từ BorrowTicket để tránh sai lệch do AuditLog.user là tác vụ thực hiện (storekeeper/admin), không phải borrower.
+     */
+    public record LostHistoryEntry(
+            java.time.LocalDateTime timestamp,
+            String userCode,
+            String action,
+            String details
+    ) {
     }
 
     /**
@@ -86,9 +98,16 @@ public class UserPortalController {
         model.addAttribute("borrowHistory", borrowHistory);
         model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowHistory));
         model.addAttribute("queryCode", queryCode);
-        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc(PageRequest.of(0, 20)).getContent().stream()
-                .filter(l -> l.getUser() != null && l.getUser().getUserId().equals(currentUser.getUserId()))
-                .toList());
+        var lostTickets = borrowTicketRepository.findLostTicketsByBorrower(currentUser.getUserId(), org.springframework.data.domain.PageRequest.of(0, 20)).stream()
+                .map(t -> new LostHistoryEntry(
+                        t.getReturnTime() != null ? t.getReturnTime() : t.getBorrowTime(),
+                        t.getBorrower().getUserCode(),
+                        "BAO_MAT_THIET_BI",
+                        "Thiết bị " + t.getDevice().getDeviceId() + " (Phòng " + t.getRoom().getRoomName()
+                                + ") - " + (t.getNotes() != null ? t.getNotes() : "")
+                ))
+                .toList();
+        model.addAttribute("lostHistory", lostTickets);
 
         if (queryCode != null && !queryCode.isBlank()) {
             try {
@@ -120,9 +139,16 @@ public class UserPortalController {
         model.addAttribute("selectedGroupType", groupType);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("isAdminView", false);
-        model.addAttribute("lostHistory", auditLogRepository.findLostRelatedOrderByTimestampDesc(PageRequest.of(0, 20)).getContent().stream()
-                .filter(l -> l.getUser() != null && l.getUser().getUserId().equals(currentUser.getUserId()))
-                .toList());
+        var lostTickets = borrowTicketRepository.findLostTicketsByBorrower(currentUser.getUserId(), org.springframework.data.domain.PageRequest.of(0, 20)).stream()
+                .map(t -> new LostHistoryEntry(
+                        t.getReturnTime() != null ? t.getReturnTime() : t.getBorrowTime(),
+                        t.getBorrower().getUserCode(),
+                        "BAO_MAT_THIET_BI",
+                        "Thiết bị " + t.getDevice().getDeviceId() + " (Phòng " + t.getRoom().getRoomName()
+                                + ") - " + (t.getNotes() != null ? t.getNotes() : "")
+                ))
+                .toList();
+        model.addAttribute("lostHistory", lostTickets);
         model.addAttribute("baseUrl", "/user/devices");
         return "shared/devices";
     }

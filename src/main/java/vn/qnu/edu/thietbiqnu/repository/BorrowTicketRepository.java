@@ -23,6 +23,12 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
                                                                   @Param("statuses") Collection<String> statuses,
                                                                   @Param("ticketId") Integer ticketId);
 
+    @Query("SELECT COUNT(b) > 0 FROM BorrowTicket b JOIN b.device d WHERE b.borrower.userId = :userId AND b.status = 'Lost' AND d.status = 'Lost' AND b.ticketId = (SELECT MAX(b2.ticketId) FROM BorrowTicket b2 WHERE b2.device.deviceId = d.deviceId AND b2.status = 'Lost')")
+    boolean existsUnresolvedLostByBorrowerUserId(@Param("userId") Integer userId);
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room WHERE b.borrower.userId = :userId AND b.status = 'Lost' ORDER BY COALESCE(b.returnTime, b.borrowTime) DESC, b.ticketId DESC")
+    List<BorrowTicket> findLostTicketsByBorrower(@Param("userId") Integer userId, org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT b.device.deviceId FROM BorrowTicket b WHERE b.ticketId = :ticketId")
     Optional<String> findDeviceIdByTicketId(@Param("ticketId") Integer ticketId);
 

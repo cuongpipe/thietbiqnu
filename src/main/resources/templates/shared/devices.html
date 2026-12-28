@@ -151,7 +151,7 @@
             <tbody>
                 <tr th:each="l : ${lostHistory}">
                     <td th:text="${l.timestamp}"></td>
-                    <td th:text="${l.user != null ? l.user.userCode : '-'}"></td>
+                    <td th:text="${l.userCode != null ? l.userCode : '-'}"></td>
                     <td th:text="${l.action}"></td>
                     <td th:text="${l.details}"></td>
                 </tr>

@@ -164,6 +164,10 @@ public class IncidentService {
         BorrowTicket borrowTicket = borrowTicketRepository.findByIdForUpdate(ticketId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu mượn #" + ticketId));
 
+        // Khóa người mượn trước khi sửa đổi: thứ tự khóa device → ticket → user
+        User borrower = userRepository.findByIdForUpdate(borrowTicket.getBorrower().getUserId())
+                .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
+
         SavedImage savedImg = validateAndSavePhoto(photo);
         User storekeeper = userRepository.findByUserCode(storekeeperCode)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản Cán bộ quản lý thiết bị."));
@@ -179,8 +183,6 @@ public class IncidentService {
                 : "Ghi nhận hư hỏng khi thu hồi.");
         borrowTicketRepository.save(borrowTicket);
 
-        User borrower = userRepository.findByIdForUpdate(borrowTicket.getBorrower().getUserId())
-                .orElseThrow(() -> new IllegalStateException("Không tìm thấy người mượn."));
         if (isLate) {
             borrower.incrementPenalty();
             userRepository.save(borrower);

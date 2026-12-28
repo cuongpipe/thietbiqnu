@@ -55,4 +55,8 @@ public class AuditLog {
             this.timestamp = LocalDateTime.now();
         }
     }
+
+    public String getUserCode() {
+        return user != null ? user.getUserCode() : null;
+    }
 }

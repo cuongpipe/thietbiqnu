@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.persistence.EntityManager;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -26,7 +27,9 @@ import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,10 +38,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
 import vn.qnu.edu.thietbiqnu.entity.Category;
@@ -48,6 +55,7 @@ import vn.qnu.edu.thietbiqnu.entity.Room;
 import vn.qnu.edu.thietbiqnu.entity.ShiftConfig;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
+import vn.qnu.edu.thietbiqnu.controller.UserPortalController;
 import vn.qnu.edu.thietbiqnu.repository.BorrowTicketRepository;
 import vn.qnu.edu.thietbiqnu.repository.CategoryRepository;
 import vn.qnu.edu.thietbiqnu.repository.DeviceRepository;
@@ -110,6 +118,12 @@ class ThietbiqnuApplicationTests {
 
     @Autowired
     private GroqAiService groqAiService;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private MockMvc mockMvc;
 
@@ -985,5 +999,363 @@ class ThietbiqnuApplicationTests {
         mockMvc.perform(get("/user/dashboard").with(user("TEST_GOOGLE_MCP").roles("USER")))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/change-password?firstLogin"));
+    }
+
+    @Test
+    void unlock3StrikeBlockedWhenUnresolvedLostExists() {
+        // Người dùng đã bị khóa 3-Strike
+        User lockedUser = new User();
+        lockedUser.setUserCode("TEST_LOCK_WITH_LOST");
+        lockedUser.setFullName("Người Có Thiết Bị Mất");
+        lockedUser.setEmail("test_lock_with_lost@st.qnu.edu.vn");
+        lockedUser.setUserType("Student");
+        lockedUser.setRole(roleRepository.findByRoleName("USER").orElseThrow());
+        lockedUser.setPasswordHash(passwordEncoder.encode("QNU@TEST_LOCK_WITH_LOST"));
+        lockedUser.setPenaltyCount(3);
+        lockedUser.setBorrowLocked(true);
+        userRepository.save(lockedUser);
+
+        // Thiết bị ở trạng thái Lost chưa giải quyết
+        Category category = categoryRepository.findAll().get(0);
+        Room room = roomRepository.findAll().get(0);
+        Device lostDevice = new Device();
+        lostDevice.setDeviceId("DEV-UNLOCK-BLOCKED");
+        lostDevice.setDeviceName("Thiết bị làm chặn mở khóa");
+        lostDevice.setStatus("Lost");
+        lostDevice.setCategory(category);
+        lostDevice.setRoom(room);
+        deviceRepository.save(lostDevice);
+
+        // Phiếu mượn Lost chưa giải quyết
+        BorrowTicket lostTicket = new BorrowTicket();
+        lostTicket.setDevice(lostDevice);
+        lostTicket.setBorrower(lockedUser);
+        lostTicket.setStatus("Lost");
+        lostTicket.setBorrowTime(LocalDateTime.now().minusDays(1));
+        lostTicket.setDeadlineTime(LocalDateTime.now().minusDays(1));
+        lostTicket.setReturnTime(LocalDateTime.now());
+        lostTicket.setNotes("Báo mất chưa giải quyết");
+        lostTicket.setRoom(room);
+        ShiftConfig activeShift = shiftConfigRepository.findAll().stream()
+                .filter(s -> s.isWithinShift(LocalTime.now()))
+                .findFirst()
+                .orElse(shiftConfigRepository.findAll().get(0));
+        lostTicket.setShift(activeShift);
+        borrowTicketRepository.save(lostTicket);
+
+        // Mở khóa phải bị chặn
+        assertThatThrownBy(() -> borrowService.unlock3StrikeAccount(
+                lockedUser.getUserId(), "Giải trình", "KHO01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Không thể mở khóa");
+
+        // Vẫn giữ nguyên trạng thái khóa
+        User stillLocked = userRepository.findByUserCode("TEST_LOCK_WITH_LOST").orElseThrow();
+        assertThat(stillLocked.isBorrowLocked()).isTrue();
+        assertThat(stillLocked.getPenaltyCount()).isEqualTo(3);
+    }
+
+    @Test
+    void unlock3StrikeSucceedsWhenNoUnresolvedLost() {
+        // Người dùng đã bị khóa 3-Strike nhưng không còn thiết bị Lost nào
+        User lockedUser = new User();
+        lockedUser.setUserCode("TEST_LOCK_NO_LOST");
+        lockedUser.setFullName("Người Không Còn Thiết Bị Mất");
+        lockedUser.setEmail("test_lock_no_lost@st.qnu.edu.vn");
+        lockedUser.setUserType("Student");
+        lockedUser.setRole(roleRepository.findByRoleName("USER").orElseThrow());
+        lockedUser.setPasswordHash(passwordEncoder.encode("QNU@TEST_LOCK_NO_LOST"));
+        lockedUser.setPenaltyCount(3);
+        lockedUser.setBorrowLocked(true);
+        userRepository.save(lockedUser);
+
+        borrowService.unlock3StrikeAccount(lockedUser.getUserId(), "Đã giải trình tại phòng trực", "KHO01");
+
+        User unlocked = userRepository.findByUserCode("TEST_LOCK_NO_LOST").orElseThrow();
+        assertThat(unlocked.isBorrowLocked()).isFalse();
+        assertThat(unlocked.getPenaltyCount()).isZero();
+    }
+
+    @Test
+    void unlock3StrikeStillRejectsAdminLocked() {
+        User adminLockedUser = new User();
+        adminLockedUser.setUserCode("TEST_LOCK_ADMIN_LOCKED");
+        adminLockedUser.setFullName("Người Bị Khóa Hành Chính");
+        adminLockedUser.setEmail("test_lock_admin_locked@st.qnu.edu.vn");
+        adminLockedUser.setUserType("Student");
+        adminLockedUser.setRole(roleRepository.findByRoleName("USER").orElseThrow());
+        adminLockedUser.setPasswordHash(passwordEncoder.encode("QNU@TEST_LOCK_ADMIN_LOCKED"));
+        adminLockedUser.setAdminLocked(true);
+        userRepository.save(adminLockedUser);
+
+        assertThatThrownBy(() -> borrowService.unlock3StrikeAccount(
+                adminLockedUser.getUserId(), "Thử mở khóa hành chính", "KHO01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("khóa hành chính");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void userLostHistoryFilteredByBorrowerId() throws Exception {
+        assertThat(TestTransaction.isActive()).isFalse();
+        LostHistoryFixture fixture = new LostHistoryFixture(UUID.randomUUID().toString().replace("-", ""));
+        try {
+            createLostHistoryFixture(fixture);
+
+            MvcResult dashboardA = mockMvc.perform(get("/user/dashboard")
+                            .with(user(fixture.userACode).roles("USER")))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertUserLostHistory(dashboardA, fixture.deviceAId, fixture.roomAName, fixture.userACode);
+            assertUserDoesNotSeeOtherBorrower(dashboardA, fixture.deviceBId);
+
+            MvcResult userDevicesA = mockMvc.perform(get("/user/devices")
+                            .with(user(fixture.userACode).roles("USER")))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertUserLostHistory(userDevicesA, fixture.deviceAId, fixture.roomAName, fixture.userACode);
+            assertUserDoesNotSeeOtherBorrower(userDevicesA, fixture.deviceBId);
+
+            MvcResult dashboardB = mockMvc.perform(get("/user/dashboard")
+                            .with(user(fixture.userBCode).roles("USER")))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertUserLostHistory(dashboardB, fixture.deviceBId, fixture.roomBName, fixture.userBCode);
+
+            MvcResult adminDevices = mockMvc.perform(get("/admin/devices")
+                            .with(user(fixture.adminCode).roles("ADMIN")))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertAuditLogTemplate(adminDevices, fixture);
+
+            MvcResult storekeeperDevices = mockMvc.perform(get("/storekeeper/devices")
+                            .with(user(fixture.storekeeperCode).roles("STOREKEEPER")))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertAuditLogTemplate(storekeeperDevices, fixture);
+        } finally {
+            cleanupLostHistoryFixture(fixture);
+        }
+    }
+
+    private void createLostHistoryFixture(LostHistoryFixture fixture) {
+        try {
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                Room roomA = new Room(fixture.roomAName, "Ponytail", "Test");
+                persistAndTrack(roomA, fixture.roomIds);
+
+                Room roomB = new Room(fixture.roomBName, "Ponytail", "Test");
+                persistAndTrack(roomB, fixture.roomIds);
+
+                Category category = new Category(fixture.categoryName, "ROTATING");
+                persistAndTrack(category, fixture.categoryIds);
+
+                User userA = createLostHistoryUser(fixture, "A", "USER");
+                User userB = createLostHistoryUser(fixture, "B", "USER");
+                User admin = createLostHistoryUser(fixture, "ADMIN", "ADMIN");
+                User storekeeper = createLostHistoryUser(fixture, "STOREKEEPER", "STOREKEEPER");
+
+                createLostHistoryDeviceAndTicket(fixture, fixture.deviceAId, userA, roomA, roomB, category);
+                createLostHistoryDeviceAndTicket(fixture, fixture.deviceBId, userB, roomB, roomB, category);
+
+                AuditLog actorLog = new AuditLog(
+                        storekeeper, "BAO_MAT_THIET_BI", fixture.auditMarker + " actor audit entry");
+                persistAndTrack(actorLog, fixture.auditLogIds);
+
+                AuditLog nullActorLog = new AuditLog(
+                        null, "TIM_LAI_THIET_BI_MAT", fixture.auditMarker + " null actor audit entry");
+                persistAndTrack(nullActorLog, fixture.auditLogIds);
+
+                entityManager.flush();
+            });
+        } catch (RuntimeException ex) {
+            fixture.clearTrackedIds();
+            throw ex;
+        }
+    }
+
+    private User createLostHistoryUser(LostHistoryFixture fixture, String suffix, String roleName) {
+        String userCode = fixture.userCode(suffix);
+        User user = new User();
+        user.setUserCode(userCode);
+        user.setFullName(userCode);
+        user.setEmail(fixture.email(suffix));
+        user.setUserType("Student");
+        user.setRole(roleRepository.findByRoleName(roleName).orElseThrow());
+        user.setPasswordHash(passwordEncoder.encode("QNU@" + userCode));
+        persistAndTrack(user, fixture.userIds);
+        if ("A".equals(suffix)) {
+            fixture.userACode = userCode;
+        } else if ("B".equals(suffix)) {
+            fixture.userBCode = userCode;
+        } else if ("ADMIN".equals(suffix)) {
+            fixture.adminCode = userCode;
+        } else {
+            fixture.storekeeperCode = userCode;
+        }
+        return user;
+    }
+
+    private void createLostHistoryDeviceAndTicket(LostHistoryFixture fixture, String deviceId, User borrower,
+                                                   Room ticketRoom, Room currentDeviceRoom, Category category) {
+        if (deviceRepository.existsById(deviceId)) {
+            throw new IllegalStateException("Generated test device ID already exists.");
+        }
+
+        Device device = new Device();
+        device.setDeviceId(deviceId);
+        device.setDeviceName(deviceId);
+        device.setStatus("InUse");
+        device.setCategory(category);
+        device.setRoom(ticketRoom);
+        entityManager.persist(device);
+        entityManager.flush();
+        fixture.deviceIds.add(deviceId);
+
+        BorrowTicket ticket = new BorrowTicket();
+        ticket.setDevice(device);
+        ticket.setBorrower(borrower);
+        ticket.setStatus("Borrowing");
+        ticket.setBorrowTime(LocalDateTime.now().minusHours(2));
+        ticket.setDeadlineTime(LocalDateTime.now().minusHours(2));
+        ticket.setRoom(ticketRoom);
+        ticket.setShift(shiftConfigRepository.findAll().get(0));
+        persistAndTrack(ticket, fixture.ticketIds);
+
+        ticket.setStatus("Lost");
+        ticket.setReturnTime(LocalDateTime.now());
+        ticket.setNotes("Lost history regression fixture");
+        entityManager.flush();
+
+        device.setStatus("Lost");
+        device.setRoom(currentDeviceRoom);
+        entityManager.flush();
+    }
+
+    private void persistAndTrack(Room room, List<Integer> ids) {
+        entityManager.persist(room);
+        entityManager.flush();
+        ids.add(room.getRoomId());
+    }
+
+    private void persistAndTrack(Category category, List<Integer> ids) {
+        entityManager.persist(category);
+        entityManager.flush();
+        ids.add(category.getCategoryId());
+    }
+
+    private void persistAndTrack(User user, List<Integer> ids) {
+        entityManager.persist(user);
+        entityManager.flush();
+        ids.add(user.getUserId());
+    }
+
+    private void persistAndTrack(BorrowTicket ticket, List<Integer> ids) {
+        entityManager.persist(ticket);
+        entityManager.flush();
+        ids.add(ticket.getTicketId());
+    }
+
+    private void persistAndTrack(AuditLog log, List<Integer> ids) {
+        entityManager.persist(log);
+        entityManager.flush();
+        ids.add(log.getLogId());
+    }
+
+    private void assertUserLostHistory(MvcResult result, String deviceId, String roomName, String userCode) {
+        @SuppressWarnings("unchecked")
+        List<UserPortalController.LostHistoryEntry> history =
+                (List<UserPortalController.LostHistoryEntry>) result.getModelAndView().getModel().get("lostHistory");
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0).userCode()).isEqualTo(userCode);
+        assertThat(history.get(0).details()).contains(deviceId, roomName);
+        assertThat(result.getResponse().getContentAsString())
+                .contains("Thiết bị " + deviceId + " (Phòng " + roomName + ")");
+    }
+
+    private void assertUserDoesNotSeeOtherBorrower(MvcResult result, String otherBorrowerDeviceId) {
+        @SuppressWarnings("unchecked")
+        List<UserPortalController.LostHistoryEntry> history =
+                (List<UserPortalController.LostHistoryEntry>) result.getModelAndView().getModel().get("lostHistory");
+        assertThat(history).noneMatch(entry -> entry.details().contains(otherBorrowerDeviceId));
+    }
+
+    private void assertAuditLogTemplate(MvcResult result, LostHistoryFixture fixture) throws Exception {
+        String html = result.getResponse().getContentAsString();
+        assertThat(html)
+                .contains(fixture.storekeeperCode)
+                .contains(fixture.auditMarker + " actor audit entry")
+                .contains(fixture.auditMarker + " null actor audit entry")
+                .contains("<td>-</td>");
+    }
+
+    private void cleanupLostHistoryFixture(LostHistoryFixture fixture) {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            fixture.auditLogIds.forEach(id -> auditLogRepository.findById(id).ifPresent(auditLogRepository::delete));
+            fixture.ticketIds.forEach(id -> borrowTicketRepository.findById(id).ifPresent(borrowTicketRepository::delete));
+            fixture.deviceIds.forEach(id -> deviceRepository.findById(id).ifPresent(deviceRepository::delete));
+            fixture.userIds.forEach(id -> userRepository.findById(id).ifPresent(userRepository::delete));
+            fixture.categoryIds.forEach(id -> categoryRepository.findById(id).ifPresent(categoryRepository::delete));
+            fixture.roomIds.forEach(id -> roomRepository.findById(id).ifPresent(roomRepository::delete));
+            entityManager.flush();
+        });
+    }
+
+    private static final class LostHistoryFixture {
+        private final String token;
+        private final String roomAName;
+        private final String roomBName;
+        private final String categoryName;
+        private final String deviceAId;
+        private final String deviceBId;
+        private final String auditMarker;
+        private final List<Integer> roomIds = new ArrayList<>();
+        private final List<Integer> categoryIds = new ArrayList<>();
+        private final List<Integer> userIds = new ArrayList<>();
+        private final List<String> deviceIds = new ArrayList<>();
+        private final List<Integer> ticketIds = new ArrayList<>();
+        private final List<Integer> auditLogIds = new ArrayList<>();
+        private String userACode;
+        private String userBCode;
+        private String adminCode;
+        private String storekeeperCode;
+
+        private LostHistoryFixture(String token) {
+            if (token.length() != 32) {
+                throw new IllegalArgumentException("Fixture token must be a UUID without separators.");
+            }
+            this.token = token;
+            this.roomAName = withinColumn("PTL-A-" + token, 50);
+            this.roomBName = withinColumn("PTL-B-" + token, 50);
+            this.categoryName = withinColumn("PTL-C-" + token, 100);
+            this.deviceAId = withinColumn("PTL-DA-" + token, 50);
+            this.deviceBId = withinColumn("PTL-DB-" + token, 50);
+            this.auditMarker = "PTL-" + token;
+        }
+
+        private String userCode(String suffix) {
+            return withinColumn("PTL-" + suffix + "-" + token, 50);
+        }
+
+        private String email(String suffix) {
+            return withinColumn(
+                    "ptl-" + suffix.toLowerCase(java.util.Locale.ROOT) + "-" + token + "@example.test", 100);
+        }
+
+        private String withinColumn(String value, int maxLength) {
+            if (value.length() > maxLength) {
+                throw new IllegalArgumentException("Generated test fixture value exceeds its database column.");
+            }
+            return value;
+        }
+
+        private void clearTrackedIds() {
+            roomIds.clear();
+            categoryIds.clear();
+            userIds.clear();
+            deviceIds.clear();
+            ticketIds.clear();
+            auditLogIds.clear();
+        }
     }
 }
