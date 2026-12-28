@@ -15,9 +15,6 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
     @Query("SELECT d FROM Device d JOIN FETCH d.category JOIN FETCH d.room ORDER BY d.createdAt DESC")
     List<Device> findAllWithDetails();
 
-    @Query("SELECT d FROM Device d JOIN FETCH d.category JOIN FETCH d.room WHERE d.deviceId = :deviceId")
-    Optional<Device> findByIdWithDetails(@Param("deviceId") String deviceId);
-
     /**
      * Khóa ghi bi quan (FOR UPDATE) chống tranh chấp cấp phát đồng thời cùng 1 thiết bị (BR-11).
      * Dùng native SQL chuẩn FOR UPDATE để tương thích cả MySQL 8.4 LTS và MariaDB.

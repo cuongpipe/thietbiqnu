@@ -53,11 +53,11 @@
                     <section class="incident-description-box" aria-label="Mô tả báo hỏng">
                         <h3 class="incident-section-label">Mô tả người báo</h3>
                         <p class="incident-description" th:text="${inc.description}">Mô tả tình trạng hư hỏng</p>
-                        <a th:if="${inc.imagePath != null}" class="btn btn-sm btn-outline-clean" th:href="@{${inc.imagePath}}" target="_blank" rel="noopener">
+                        <a th:if="${inc.imagePath != null}" class="btn btn-sm btn-outline-clean" th:href="@{/incident-images/{id}/original(id=${inc.incidentId})}" target="_blank" rel="noopener">
                             Xem ảnh hiện trường
                         </a>
                         <span th:if="${inc.imagePath == null}" class="small clean-muted">Đã dọn ảnh (quá 12 tháng)</span>
-                        <a th:if="${inc.resolvedImagePath != null}" class="btn btn-sm btn-outline-clean mt-1" th:href="@{${inc.resolvedImagePath}}" target="_blank" rel="noopener">
+                        <a th:if="${inc.resolvedImagePath != null}" class="btn btn-sm btn-outline-clean mt-1" th:href="@{/incident-images/{id}/resolved(id=${inc.incidentId})}" target="_blank" rel="noopener">
                             Xem ảnh sau sửa
                         </a>
                     </section>

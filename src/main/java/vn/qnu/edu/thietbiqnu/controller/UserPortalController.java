@@ -20,7 +20,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
 import vn.qnu.edu.thietbiqnu.entity.User;
-import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
 import vn.qnu.edu.thietbiqnu.repository.BorrowTicketRepository;
 import vn.qnu.edu.thietbiqnu.service.AuthService;
 import vn.qnu.edu.thietbiqnu.service.BorrowService;
@@ -45,7 +44,6 @@ public class UserPortalController {
     private final QrCodeService qrCodeService;
     private final IncidentService incidentService;
     private final GroqAiService groqAiService;
-    private final AuditLogRepository auditLogRepository;
     private final BorrowTicketRepository borrowTicketRepository;
 
     public record AiChatRequest(String question) {
@@ -98,16 +96,7 @@ public class UserPortalController {
         model.addAttribute("borrowHistory", borrowHistory);
         model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowHistory));
         model.addAttribute("queryCode", queryCode);
-        var lostTickets = borrowTicketRepository.findLostTicketsByBorrower(currentUser.getUserId(), org.springframework.data.domain.PageRequest.of(0, 20)).stream()
-                .map(t -> new LostHistoryEntry(
-                        t.getReturnTime() != null ? t.getReturnTime() : t.getBorrowTime(),
-                        t.getBorrower().getUserCode(),
-                        "BAO_MAT_THIET_BI",
-                        "Thiết bị " + t.getDevice().getDeviceId() + " (Phòng " + t.getRoom().getRoomName()
-                                + ") - " + (t.getNotes() != null ? t.getNotes() : "")
-                ))
-                .toList();
-        model.addAttribute("lostHistory", lostTickets);
+        model.addAttribute("lostHistory", findLostHistory(currentUser));
 
         if (queryCode != null && !queryCode.isBlank()) {
             try {
@@ -139,18 +128,23 @@ public class UserPortalController {
         model.addAttribute("selectedGroupType", groupType);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("isAdminView", false);
-        var lostTickets = borrowTicketRepository.findLostTicketsByBorrower(currentUser.getUserId(), org.springframework.data.domain.PageRequest.of(0, 20)).stream()
-                .map(t -> new LostHistoryEntry(
-                        t.getReturnTime() != null ? t.getReturnTime() : t.getBorrowTime(),
-                        t.getBorrower().getUserCode(),
-                        "BAO_MAT_THIET_BI",
-                        "Thiết bị " + t.getDevice().getDeviceId() + " (Phòng " + t.getRoom().getRoomName()
-                                + ") - " + (t.getNotes() != null ? t.getNotes() : "")
-                ))
-                .toList();
-        model.addAttribute("lostHistory", lostTickets);
+        model.addAttribute("lostHistory", findLostHistory(currentUser));
         model.addAttribute("baseUrl", "/user/devices");
         return "shared/devices";
+    }
+
+    private List<LostHistoryEntry> findLostHistory(User user) {
+        return borrowTicketRepository.findLostTicketsByBorrower(
+                        user.getUserId(), org.springframework.data.domain.PageRequest.of(0, 20))
+                .stream()
+                .map(ticket -> new LostHistoryEntry(
+                        ticket.getReturnTime() != null ? ticket.getReturnTime() : ticket.getBorrowTime(),
+                        ticket.getBorrower().getUserCode(),
+                        "BAO_MAT_THIET_BI",
+                        "Thiết bị " + ticket.getDevice().getDeviceId() + " (Phòng " + ticket.getRoom().getRoomName()
+                                + ") - " + (ticket.getNotes() != null ? ticket.getNotes() : "")
+                ))
+                .toList();
     }
 
     /**
@@ -200,12 +194,15 @@ public class UserPortalController {
 
     /**
      * API hỏi đáp Trợ lý AI Chatbot tra cứu thiết bị và gợi ý phòng trống trong ca (UC03, NFR-01.3).
+     * Giới hạn câu hỏi 500 ký tự và 5 yêu cầu/phút mỗi tài khoản (backend, không phụ thuộc trình duyệt).
      */
     @PostMapping("/api/ai-chat")
     @ResponseBody
-    public ResponseEntity<?> askAi(@RequestBody AiChatRequest request) {
+    public ResponseEntity<?> askAi(Authentication authentication,
+                                   @RequestBody AiChatRequest request) {
         try {
-            String answer = groqAiService.askAssistant(request != null ? request.question() : "");
+            String userCode = authentication != null ? authentication.getName() : null;
+            String answer = groqAiService.askAssistant(request != null ? request.question() : "", userCode);
             return ResponseEntity.ok(Map.of("answer", answer));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
@@ -219,10 +216,7 @@ public class UserPortalController {
     public String myIncidents(Authentication authentication, Model model) {
         User currentUser = authService.getByUserCode(authentication.getName());
         model.addAttribute("currentUser", currentUser);
-        var incidents = incidentService.findAllIncidents().stream()
-                .filter(i -> i.getReporter() != null && i.getReporter().getUserId().equals(currentUser.getUserId()))
-                .toList();
-        model.addAttribute("incidents", incidents);
+        model.addAttribute("incidents", incidentService.findIncidentsReportedBy(currentUser.getUserId()));
         return "user/incidents";
     }
 

@@ -256,16 +256,6 @@
     const borrowConfirmForm = document.getElementById('borrowConfirmForm');
     const damageModalEl = document.getElementById('damageReturnModal');
 
-    function normalizeScannedCode(raw) {
-        let code = (raw || '').trim();
-        if (code.includes('/')) {
-            code = code.substring(code.lastIndexOf('/') + 1);
-        }
-        const qIdx = code.indexOf('?');
-        if (qIdx > 0) code = code.substring(0, qIdx);
-        return code.trim();
-    }
-
     function formatQrUserCode(scannedCode, apiUserCode) {
         const cleanScanned = (scannedCode || '').trim().toUpperCase();
         if (cleanScanned.startsWith('USR-')) {
@@ -565,14 +555,18 @@
         }
     });
 
+    let storekeeperRefreshVersion = 0;
+
     async function refreshStorekeeperPanelSilently() {
+        const requestVersion = ++storekeeperRefreshVersion;
         if (document.querySelector('dialog[open]')) {
             return;
         }
         try {
             const resp = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            if (!resp.ok) return;
+            if (!resp.ok || requestVersion !== storekeeperRefreshVersion) return;
             const html = await resp.text();
+            if (requestVersion !== storekeeperRefreshVersion || document.querySelector('dialog[open]')) return;
             const doc = new DOMParser().parseFromString(html, 'text/html');
             const currentStats = document.getElementById('storekeeperStats');
             const nextStats = doc.getElementById('storekeeperStats');

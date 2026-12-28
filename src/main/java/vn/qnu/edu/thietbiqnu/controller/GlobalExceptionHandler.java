@@ -39,126 +39,100 @@ public class GlobalExceptionHandler {
         return "/user/dashboard";
     }
 
+    private ModelAndView errorView(HttpServletRequest request, HttpServletResponse response,
+                                   HttpStatus status, String viewName, String errorMessage) {
+        response.setStatus(status.value());
+        ModelAndView modelAndView = new ModelAndView(viewName);
+        modelAndView.addObject("backUrl", backUrl(request));
+        modelAndView.addObject("status", status.value());
+        if (errorMessage != null) {
+            modelAndView.addObject("errorMessage", errorMessage);
+        }
+        return modelAndView;
+    }
+
     @ExceptionHandler({
             MaxUploadSizeExceededException.class,
             MultipartException.class
     })
     public ModelAndView handleMaxUploadSizeExceeded(HttpServletRequest request,
                                                     HttpServletResponse response) {
-        response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-        ModelAndView mv = new ModelAndView("error/upload-too-large");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("maxUploadSize", "10 MB");
-        mv.addObject("status", HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-        mv.addObject("errorMessage", "Kích thước ảnh vượt quá giới hạn tối đa 10 MB.");
-        return mv;
+        ModelAndView modelAndView = errorView(
+                request, response, HttpStatus.valueOf(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE),
+                "error/upload-too-large", "Kích thước ảnh vượt quá giới hạn tối đa 10 MB.");
+        modelAndView.addObject("maxUploadSize", "10 MB");
+        return modelAndView;
     }
 
     @ExceptionHandler(NoHandlerFoundException.class)
     public ModelAndView handleNoHandlerFound(HttpServletRequest request,
                                              HttpServletResponse response) {
-        response.setStatus(HttpStatus.NOT_FOUND.value());
-        ModelAndView mv = new ModelAndView("error/404");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.NOT_FOUND.value());
-        mv.addObject("errorMessage", "Trang bạn đang truy cập không tồn tại trong hệ thống.");
-        return mv;
+        return errorView(request, response, HttpStatus.NOT_FOUND, "error/404",
+                "Trang bạn đang truy cập không tồn tại trong hệ thống.");
     }
 
     @ExceptionHandler(NoSuchElementException.class)
     public ModelAndView handleNoSuchElement(HttpServletRequest request,
                                             HttpServletResponse response,
                                             NoSuchElementException ex) {
-        response.setStatus(HttpStatus.NOT_FOUND.value());
-        ModelAndView mv = new ModelAndView("error/404");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.NOT_FOUND.value());
-        mv.addObject("errorMessage", "Không tìm thấy đối tượng yêu cầu.");
-        return mv;
+        return errorView(request, response, HttpStatus.NOT_FOUND, "error/404",
+                "Không tìm thấy đối tượng yêu cầu.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ModelAndView handleDataIntegrityViolation(HttpServletRequest request,
                                                      HttpServletResponse response,
                                                      DataIntegrityViolationException ex) {
-        response.setStatus(HttpStatus.BAD_REQUEST.value());
-        ModelAndView mv = new ModelAndView("error/400");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.BAD_REQUEST.value());
-        mv.addObject("errorMessage", "Dữ liệu không hợp lệ hoặc bị trùng lặp. Vui lòng kiểm tra lại.");
-        return mv;
+        return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
+                "Dữ liệu không hợp lệ hoặc bị trùng lặp. Vui lòng kiểm tra lại.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ModelAndView handleValidation(HttpServletRequest request,
                                          HttpServletResponse response,
                                          MethodArgumentNotValidException ex) {
-        response.setStatus(HttpStatus.BAD_REQUEST.value());
-        ModelAndView mv = new ModelAndView("error/400");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.BAD_REQUEST.value());
-        mv.addObject("errorMessage", "Dữ liệu nhập không hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.");
-        return mv;
+        return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
+                "Dữ liệu nhập không hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.");
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ModelAndView handleMissingParam(HttpServletRequest request,
                                            HttpServletResponse response,
                                            MissingServletRequestParameterException ex) {
-        response.setStatus(HttpStatus.BAD_REQUEST.value());
-        ModelAndView mv = new ModelAndView("error/400");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.BAD_REQUEST.value());
-        mv.addObject("errorMessage", "Thiếu tham số bắt buộc. Vui lòng kiểm tra lại yêu cầu.");
-        return mv;
+        return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
+                "Thiếu tham số bắt buộc. Vui lòng kiểm tra lại yêu cầu.");
     }
 
     @ExceptionHandler(TypeMismatchException.class)
     public ModelAndView handleTypeMismatch(HttpServletRequest request,
                                            HttpServletResponse response,
                                            TypeMismatchException ex) {
-        response.setStatus(HttpStatus.BAD_REQUEST.value());
-        ModelAndView mv = new ModelAndView("error/400");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.BAD_REQUEST.value());
-        mv.addObject("errorMessage", "Tham số yêu cầu không đúng định dạng. Vui lòng kiểm tra lại.");
-        return mv;
+        return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
+                "Tham số yêu cầu không đúng định dạng. Vui lòng kiểm tra lại.");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ModelAndView handleNotReadable(HttpServletRequest request,
                                           HttpServletResponse response,
                                           HttpMessageNotReadableException ex) {
-        response.setStatus(HttpStatus.BAD_REQUEST.value());
-        ModelAndView mv = new ModelAndView("error/400");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.BAD_REQUEST.value());
-        mv.addObject("errorMessage", "Dữ liệu yêu cầu không hợp lệ hoặc bị hỏng.");
-        return mv;
+        return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
+                "Dữ liệu yêu cầu không hợp lệ hoặc bị hỏng.");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ModelAndView handleIllegalArgument(HttpServletRequest request,
                                               HttpServletResponse response,
                                               IllegalArgumentException ex) {
-        response.setStatus(HttpStatus.BAD_REQUEST.value());
-        ModelAndView mv = new ModelAndView("error/400");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.BAD_REQUEST.value());
-        mv.addObject("errorMessage", "Dữ liệu hoặc tham số không hợp lệ. Vui lòng kiểm tra lại.");
-        return mv;
+        return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
+                "Dữ liệu hoặc tham số không hợp lệ. Vui lòng kiểm tra lại.");
     }
 
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
     public ModelAndView handleNoResourceFound(HttpServletRequest request,
                                               HttpServletResponse response,
                                               org.springframework.web.servlet.resource.NoResourceFoundException ex) {
-        response.setStatus(HttpStatus.NOT_FOUND.value());
-        ModelAndView mv = new ModelAndView("error/404");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.NOT_FOUND.value());
-        mv.addObject("errorMessage", "Trang bạn đang truy cập không tồn tại trong hệ thống.");
-        return mv;
+        return errorView(request, response, HttpStatus.NOT_FOUND, "error/404",
+                "Trang bạn đang truy cập không tồn tại trong hệ thống.");
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -175,11 +149,7 @@ public class GlobalExceptionHandler {
     public ModelAndView handleGeneric(HttpServletRequest request,
                                       HttpServletResponse response,
                                       Exception ex) {
-        response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
-        ModelAndView mv = new ModelAndView("error/500");
-        mv.addObject("backUrl", backUrl(request));
-        mv.addObject("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        mv.addObject("errorMessage", "Hệ thống đang gặp sự cố không mong muốn. Vui lòng thử lại sau hoặc liên hệ Ban quản lý.");
-        return mv;
+        return errorView(request, response, HttpStatus.INTERNAL_SERVER_ERROR, "error/500",
+                "Hệ thống đang gặp sự cố không mong muốn. Vui lòng thử lại sau hoặc liên hệ Ban quản lý.");
     }
 }

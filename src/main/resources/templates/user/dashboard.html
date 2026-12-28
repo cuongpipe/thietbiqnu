@@ -78,7 +78,7 @@
                                     class="btn btn-sm btn-danger"
                                     th:if="${scannedDevice.category.groupType == 'FIXED' and scannedDevice.status == 'Ready'}"
                                     th:attr="data-device-id=${scannedDevice.deviceId}"
-                                    onclick="jumpToReportIncident(this.dataset.deviceId)">
+                                    data-report-incident="true">
                                 Báo hỏng thiết bị này
                             </button>
                             <span class="small clean-muted align-self-center"
@@ -354,6 +354,16 @@
         }, 300);
     }
 
+    const lookupResultBox = document.getElementById('lookupResultBox');
+    lookupResultBox?.addEventListener('click', (event) => {
+        const button = event.target instanceof Element
+            ? event.target.closest('button[data-report-incident]')
+            : null;
+        if (button && lookupResultBox.contains(button)) {
+            jumpToReportIncident(button.dataset.deviceId);
+        }
+    });
+
     // Tự động điền sẵn mã vào form báo hỏng nếu người dùng vào bằng form thủ công ?q=...
     const initialCode = document.getElementById('deviceCodeInput')?.value?.trim();
     if (initialCode && document.getElementById('lookupSuccessCard')) {
@@ -375,20 +385,10 @@
     const incidentQrWrapper = document.getElementById('incidentQrWrapper');
     const incidentDeviceInput = document.getElementById('incidentDeviceId');
 
-    function normalizeScannedCode(raw) {
-        let code = (raw || '').trim();
-        if (code.includes('/')) {
-            code = code.substring(code.lastIndexOf('/') + 1);
-        }
-        const qIdx = code.indexOf('?');
-        if (qIdx > 0) code = code.substring(0, qIdx);
-        return code.trim();
-    }
-
     async function lookupDeviceByApi(rawCode) {
         const cleanCode = normalizeScannedCode(rawCode);
         deviceCodeInput.value = cleanCode;
-        const resultBox = document.getElementById('lookupResultBox');
+        const resultBox = lookupResultBox;
         resultBox.classList.remove('d-none');
 
         try {
@@ -425,14 +425,17 @@
                     <div class="small clean-muted mt-1">Thông số: ${escapeHtml(data.specifications)}</div>
                     <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-2">
                         ${canReport
-                            ? `<button type="button" class="btn btn-sm btn-danger"
-                                       onclick="jumpToReportIncident('${escapeHtml(data.deviceId)}')">
+                            ? `<button type="button" class="btn btn-sm btn-danger" data-report-incident="true">
                                    Báo hỏng thiết bị này
                                </button>`
                             : `<span class="small clean-muted">(Chỉ báo hỏng tại chỗ cho thiết bị cố định đang Ready)</span>`
                         }
                     </div>
                 </div>`;
+            const reportButton = resultBox.querySelector('button[data-report-incident]');
+            if (reportButton) {
+                reportButton.dataset.deviceId = data.deviceId;
+            }
         } catch (err) {
             resultBox.innerHTML = '<div class="alert alert-danger border py-2 mb-0">Lỗi kết nối khi tra cứu thiết bị.</div>';
         }
@@ -628,12 +631,6 @@
         aiChatMessages.scrollTop = aiChatMessages.scrollHeight;
     }
 
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text || '';
-        return div.innerHTML;
-    }
-
     aiChatForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const question = aiQuestionInput.value.trim();
@@ -667,11 +664,15 @@
         }
     });
 
+    let userDashboardRefreshVersion = 0;
+
     async function refreshUserDashboardSilently() {
+        const requestVersion = ++userDashboardRefreshVersion;
         try {
             const resp = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            if (!resp.ok) return;
+            if (!resp.ok || requestVersion !== userDashboardRefreshVersion) return;
             const html = await resp.text();
+            if (requestVersion !== userDashboardRefreshVersion) return;
             const doc = new DOMParser().parseFromString(html, 'text/html');
             ['tabDeviceList', 'tabBorrowHistory', 'fixedDeviceHints'].forEach(id => {
                 const current = document.getElementById(id);

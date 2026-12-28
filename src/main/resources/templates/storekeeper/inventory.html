@@ -134,12 +134,6 @@
         return code.trim().toUpperCase();
     }
 
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text || '';
-        return div.innerHTML;
-    }
-
     function renderScannedTags() {
         const container = document.getElementById('scannedTags');
         document.getElementById('scannedCount').textContent = scannedCodes.size;
@@ -158,22 +152,30 @@
         });
     }
 
-    let reconcileRunning = false;
-    let reconcileQueued = false;
+    let reconcileVersion = 0;
+    let reconcileController = null;
 
     async function reconcileNow() {
+        const requestVersion = ++reconcileVersion;
         const roomId = roomSelect.value;
         document.getElementById('saveRoomId').value = roomId;
         document.getElementById('saveAuditBtn').disabled = !roomId;
+        if (reconcileController) {
+            reconcileController.abort();
+            reconcileController = null;
+        }
         if (!roomId) {
             document.getElementById('ledgerSummary').textContent = 'Chọn phòng học để bắt đầu đối soát.';
+            document.getElementById('matchedCount').textContent = '0';
+            document.getElementById('missingCount').textContent = '0';
+            document.getElementById('wrongRoomCount').textContent = '0';
+            document.getElementById('reconcileTableBody').innerHTML =
+                '<tr><td colspan="4" class="text-center clean-muted py-4">Chưa có dữ liệu đối soát.</td></tr>';
             return;
         }
-        if (reconcileRunning) {
-            reconcileQueued = true;
-            return;
-        }
-        reconcileRunning = true;
+
+        const controller = new AbortController();
+        reconcileController = controller;
         try {
             const resp = await fetch('/storekeeper/inventory/reconcile', {
                 method: 'POST',
@@ -181,12 +183,15 @@
                     'Content-Type': 'application/json',
                     [csrfHeader]: csrfToken
                 },
+                signal: controller.signal,
                 body: JSON.stringify({
                     roomId: Number(roomId),
                     codes: Array.from(scannedCodes)
                 })
             });
+            if (requestVersion !== reconcileVersion || roomSelect.value !== roomId) return;
             const data = await resp.json();
+            if (requestVersion !== reconcileVersion || roomSelect.value !== roomId) return;
             if (!resp.ok) {
                 document.getElementById('ledgerSummary').textContent = data.error || 'Lỗi đối soát.';
                 return;
@@ -226,11 +231,16 @@
             tbody.innerHTML = rows.length > 0
                 ? rows.join('')
                 : '<tr><td colspan="4" class="text-center clean-muted py-3">Phòng này chưa có thiết bị nào trong sổ cái.</td></tr>';
+        } catch (error) {
+            if (error.name !== 'AbortError'
+                    && requestVersion === reconcileVersion
+                    && roomSelect.value === roomId) {
+                document.getElementById('ledgerSummary').textContent =
+                    'Không thể đối soát do lỗi kết nối. Vui lòng thử lại.';
+            }
         } finally {
-            reconcileRunning = false;
-            if (reconcileQueued) {
-                reconcileQueued = false;
-                reconcileNow();
+            if (reconcileController === controller) {
+                reconcileController = null;
             }
         }
     }

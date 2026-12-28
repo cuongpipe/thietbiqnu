@@ -7,12 +7,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.Category;
 import vn.qnu.edu.thietbiqnu.entity.Device;
 import vn.qnu.edu.thietbiqnu.entity.IncidentTicket;
-import vn.qnu.edu.thietbiqnu.entity.Role;
 import vn.qnu.edu.thietbiqnu.entity.Room;
 import vn.qnu.edu.thietbiqnu.entity.User;
 
@@ -198,17 +200,17 @@ class RepositoryQueryTests {
 
         LocalDateTime now = LocalDateTime.now();
 
-        List<AuditLog> byKw = auditLogRepository.searchWithFilters("BAO_HONG", null, null);
-        assertThat(byKw).anyMatch(a -> "BAO_HONG".equals(a.getAction()));
+        Page<AuditLog> byKw = auditLogRepository.searchWithFilters("BAO_HONG", null, null, Pageable.unpaged());
+        assertThat(byKw.getContent()).anyMatch(a -> "BAO_HONG".equals(a.getAction()));
 
-        List<AuditLog> byDate = auditLogRepository.searchWithFilters(null, now.minusDays(1), now.plusDays(1));
-        assertThat(byDate).extracting(AuditLog::getAction).contains("BAO_HONG", "CAP_PHAT", "THU_HOI");
+        Page<AuditLog> byDate = auditLogRepository.searchWithFilters(null, now.minusDays(1), now.plusDays(1), Pageable.unpaged());
+        assertThat(byDate.getContent()).extracting(AuditLog::getAction).contains("BAO_HONG", "CAP_PHAT", "THU_HOI");
 
-        List<AuditLog> byKwAndDate = auditLogRepository.searchWithFilters("CAP_PHAT", now.minusDays(1), now.plusDays(1));
-        assertThat(byKwAndDate).anyMatch(a -> "CAP_PHAT".equals(a.getAction()));
+        Page<AuditLog> byKwAndDate = auditLogRepository.searchWithFilters("CAP_PHAT", now.minusDays(1), now.plusDays(1), Pageable.unpaged());
+        assertThat(byKwAndDate.getContent()).anyMatch(a -> "CAP_PHAT".equals(a.getAction()));
 
         // null kw and null dates (khóa lỗi LocalDate/LocalDateTime trước đó)
-        List<AuditLog> all = auditLogRepository.searchWithFilters(null, null, null);
-        assertThat(all).extracting(AuditLog::getAction).contains("BAO_HONG", "CAP_PHAT", "THU_HOI");
+        Page<AuditLog> all = auditLogRepository.searchWithFilters(null, null, null, Pageable.unpaged());
+        assertThat(all.getContent()).extracting(AuditLog::getAction).contains("BAO_HONG", "CAP_PHAT", "THU_HOI");
     }
 }

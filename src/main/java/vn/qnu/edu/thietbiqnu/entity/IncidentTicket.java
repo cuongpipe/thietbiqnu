@@ -41,7 +41,7 @@ public class IncidentTicket {
     @Column(name = "Description", length = 500, nullable = false)
     private String description;
 
-    @Column(name = "ImagePath", length = 255, nullable = false)
+    @Column(name = "ImagePath", length = 500, nullable = true)
     private String imagePath;
 
     @Column(name = "ReportTime", nullable = false)

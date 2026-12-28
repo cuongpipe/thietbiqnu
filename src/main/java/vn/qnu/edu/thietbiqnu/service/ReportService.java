@@ -18,6 +18,8 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
@@ -67,7 +69,7 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public DashboardReportStats getSummaryStats(Integer roomId, LocalDate fromDate, LocalDate toDate) {
-        return getSummaryStats(getDevicesByRoom(roomId), getBorrowTicketHistory(roomId, fromDate, toDate));
+        return getSummaryStats(getDevicesByRoom(roomId), getBorrowTicketHistoryExport(roomId, fromDate, toDate));
     }
 
     public DashboardReportStats getSummaryStats(List<Device> filteredDevices, List<BorrowTicket> borrows) {
@@ -100,12 +102,17 @@ public class ReportService {
     }
 
     @Transactional(readOnly = true)
-    public List<BorrowTicket> getBorrowTicketHistory(Integer roomId, LocalDate fromDate, LocalDate toDate) {
-        return borrowTicketRepository.findAllWithDetailsForReport().stream()
-                .filter(b -> roomId == null || b.getRoom().getRoomId().equals(roomId))
-                .filter(b -> fromDate == null || !b.getBorrowTime().toLocalDate().isBefore(fromDate))
-                .filter(b -> toDate == null || !b.getBorrowTime().toLocalDate().isAfter(toDate))
-                .toList();
+    public Page<BorrowTicket> getBorrowTicketHistory(Integer roomId, LocalDate fromDate, LocalDate toDate, int page, int size) {
+        LocalDateTime fromTime = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        return borrowTicketRepository.findAllWithDetailsForReport(roomId, fromTime, toTime, PageRequest.of(page, size));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BorrowTicket> getBorrowTicketHistoryExport(Integer roomId, LocalDate fromDate, LocalDate toDate) {
+        LocalDateTime fromTime = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        return borrowTicketRepository.findAllWithDetailsForReportExport(roomId, fromTime, toTime);
     }
 
     @Transactional(readOnly = true)
@@ -135,11 +142,11 @@ public class ReportService {
     }
 
     @Transactional(readOnly = true)
-    public List<AuditLog> searchAuditLogs(String keyword, LocalDate fromDate, LocalDate toDate) {
+    public Page<AuditLog> searchAuditLogs(String keyword, LocalDate fromDate, LocalDate toDate, int page, int size) {
         String kw = keyword == null ? "" : keyword.trim().toLowerCase();
         LocalDateTime fromDt = fromDate != null ? fromDate.atStartOfDay() : null;
         LocalDateTime toDt = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
-        return auditLogRepository.searchWithFilters(kw, fromDt, toDt);
+        return auditLogRepository.searchWithFilters(kw, fromDt, toDt, PageRequest.of(page, size));
     }
 
     /**
@@ -147,7 +154,7 @@ public class ReportService {
      */
     @Transactional(readOnly = true)
     public byte[] exportBorrowExcel(Integer roomId, LocalDate fromDate, LocalDate toDate) {
-        List<BorrowTicket> tickets = getBorrowTicketHistory(roomId, fromDate, toDate);
+        List<BorrowTicket> tickets = getBorrowTicketHistoryExport(roomId, fromDate, toDate);
         if (tickets.isEmpty()) {
             throw new IllegalArgumentException("Không có dữ liệu mượn - trả phù hợp để xuất báo cáo Excel.");
         }
@@ -199,9 +206,7 @@ public class ReportService {
      */
     @Transactional(readOnly = true)
     public byte[] exportIncidentDisposePdf(Integer roomId) {
-        List<IncidentTicket> incidents = incidentTicketRepository.findAllWithDetails().stream()
-                .filter(i -> roomId == null || i.getDevice().getRoom().getRoomId().equals(roomId))
-                .toList();
+        List<IncidentTicket> incidents = incidentTicketRepository.findAllWithDetailsByRoom(roomId);
         List<Device> maintenanceList = getDevicesByStatusAndRoom("Maintenance", roomId);
         List<Device> disposedList = getDevicesByStatusAndRoom("Disposed", roomId);
 

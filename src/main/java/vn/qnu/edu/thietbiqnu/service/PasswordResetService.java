@@ -7,18 +7,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Base64;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +23,6 @@ import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.User;
 import vn.qnu.edu.thietbiqnu.repository.AuditLogRepository;
 import vn.qnu.edu.thietbiqnu.repository.UserRepository;
-import vn.qnu.edu.thietbiqnu.service.SseService;
 
 @Slf4j
 @Service
@@ -40,7 +34,7 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
-    private final SessionRegistry sessionRegistry;
+    private final SessionRevocationService sessionRevocationService;
     private final AuditLogRepository auditLogRepository;
     private final PasswordResetRateLimiter rateLimiter;
     private final SseService sseService;
@@ -55,20 +49,19 @@ public class PasswordResetService {
     @Value("${app.base.url:http://localhost:8080}")
     private String baseUrl;
 
-    @Autowired(required = false)
     public PasswordResetService(UserRepository userRepository,
                                PasswordEncoder passwordEncoder,
                                LoginAttemptService loginAttemptService,
-                               SessionRegistry sessionRegistry,
+                               SessionRevocationService sessionRevocationService,
                                AuditLogRepository auditLogRepository,
                                PasswordResetRateLimiter rateLimiter,
                                SseService sseService,
                                Clock clock,
-                               JavaMailSender mailSender) {
+                               @Nullable JavaMailSender mailSender) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
-        this.sessionRegistry = sessionRegistry;
+        this.sessionRevocationService = sessionRevocationService;
         this.auditLogRepository = auditLogRepository;
         this.rateLimiter = rateLimiter;
         this.sseService = sseService;
@@ -126,8 +119,14 @@ public class PasswordResetService {
         user.setResetTokenExpiry(LocalDateTime.now(clock).plusMinutes(EXPIRY_MINUTES));
         userRepository.save(user);
 
-        // Gửi email ngoài transaction chính: bắt ngoại lệ
-        sendResetEmail(user, rawToken);
+        // Gui email chi sau khi transaction luu token commit thanh cong.
+        // Neu transaction rollback, afterCommit khong duoc goi, khong gui email.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                sendResetEmail(user, rawToken);
+            }
+        });
     }
 
     private void sendResetEmail(User user, String rawToken) {
@@ -173,7 +172,7 @@ public class PasswordResetService {
         if (newPassword == null || newPassword.length() < 6) return false;
 
         String hash = sha256Hex(token.trim());
-        Optional<User> userOpt = userRepository.findByResetTokenHash(hash);
+        Optional<User> userOpt = userRepository.findByResetTokenHashForUpdate(hash);
         if (userOpt.isEmpty()) return false;
         User user = userOpt.get();
         if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().isBefore(LocalDateTime.now(clock))) {
@@ -194,7 +193,7 @@ public class PasswordResetService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                expireActiveSessions(user);
+                sessionRevocationService.expireActiveSessions(user);
                 sseService.closeConnectionsForUser(user.getUserCode(), user.getEmail());
             }
         });
@@ -203,36 +202,6 @@ public class PasswordResetService {
         auditLogRepository.save(new AuditLog(user, "DAT_LAI_MAT_KHAU",
                 "Đặt lại mật khẩu thành công qua email cho tài khoản " + user.getUserCode()));
         return true;
-    }
-
-    private void expireActiveSessions(User target) {
-        for (Object principal : sessionRegistry.getAllPrincipals()) {
-            if (!belongsToUser(principal, target)) {
-                continue;
-            }
-            for (SessionInformation session : sessionRegistry.getAllSessions(principal, false)) {
-                session.expireNow();
-            }
-        }
-    }
-
-    private boolean belongsToUser(Object principal, User target) {
-        if (principal instanceof UserDetails userDetails) {
-            return matchesAccount(userDetails.getUsername(), target);
-        }
-        if (principal instanceof OAuth2User oauth2User) {
-            Object userCode = oauth2User.getAttributes().get("userCode");
-            Object email = oauth2User.getAttributes().get("email");
-            return matchesAccount(userCode == null ? oauth2User.getName() : userCode.toString(), target)
-                    || (email != null && target.getEmail().equalsIgnoreCase(email.toString()));
-        }
-        return principal instanceof String username && matchesAccount(username, target);
-    }
-
-    private boolean matchesAccount(String username, User target) {
-        return username != null
-                && (target.getUserCode().equalsIgnoreCase(username)
-                        || target.getEmail().equalsIgnoreCase(username));
     }
 
     public static String sha256Hex(String input) {

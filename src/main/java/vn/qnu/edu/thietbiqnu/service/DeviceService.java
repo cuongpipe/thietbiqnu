@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
 import vn.qnu.edu.thietbiqnu.entity.Category;
@@ -70,15 +72,6 @@ public class DeviceService {
     @Transactional(readOnly = true)
     public List<Device> findAllDevices(Integer roomId, String groupType, String status) {
         return deviceRepository.findAllWithDetails(roomId, groupType, status);
-    }
-
-    /**
-     * Lấy thông tin chi tiết một thiết bị theo mã định danh.
-     */
-    @Transactional(readOnly = true)
-    public Device getDeviceById(String deviceId) {
-        return deviceRepository.findByIdWithDetails(deviceId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị: " + deviceId));
     }
 
     /**
@@ -266,12 +259,13 @@ public class DeviceService {
                 "Admin từ chối ngừng sử dụng thiết bị " + deviceId + ", chuyển về UnderInspection. Lý do: " + cleanReason
         ));
         sseService.broadcast("incident-update", Map.of("deviceId", deviceId, "status", "Pending"));
-        telegramService.sendReinspectionAlert(
-                reopened,
-                admin == null ? adminUserCode : admin.getFullName(),
-                adminUserCode,
-                cleanReason
-        );
+        String adminName = admin == null ? adminUserCode : admin.getFullName();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                telegramService.sendReinspectionAlert(reopened, adminName, adminUserCode, cleanReason);
+            }
+        });
     }
 
     /**

@@ -1,12 +1,10 @@
 package vn.qnu.edu.thietbiqnu.config;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication.LockedException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -65,7 +63,8 @@ public class SecurityConfig {
                 .requestMatchers("/login", "/oauth2/**", "/login/oauth2/**",
                         "/css/**", "/js/**", "/images/**", "/error/**",
                         "/forgot-password", "/reset-password").permitAll()
-                .requestMatchers("/change-password", "/uploads/**").authenticated()
+                .requestMatchers("/change-password").authenticated()
+                .requestMatchers("/incident-images/**").hasAnyRole("ADMIN", "TECHNICIAN", "USER")
                 .requestMatchers("/sse/**").hasAnyRole("ADMIN", "STOREKEEPER", "TECHNICIAN", "USER")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/storekeeper/**").hasRole("STOREKEEPER")
@@ -121,7 +120,10 @@ public class SecurityConfig {
                 if (session != null) {
                     session.invalidate();
                 }
-                response.sendRedirect("/login?error&passwordLocked=15min");
+                String error = loginAttemptService.isCapacitySaturated()
+                        ? "capacitySaturated"
+                        : "passwordLocked=15min";
+                response.sendRedirect("/login?error&" + error);
                 return;
             }
             loginAttemptService.recordSuccess(userCode);
@@ -136,19 +138,20 @@ public class SecurityConfig {
     }
 
     /**
-     * Phân biệt lỗi khóa hành chính (IsAdminLocked) với lỗi sai thông tin đăng nhập (UC15).
+     * Ghi nhận đăng nhập thất bại và dùng phản hồi chung để tránh tiết lộ tài khoản tồn tại.
      */
     @Bean
     public AuthenticationFailureHandler authenticationFailureHandler() {
         return (request, response, exception) -> {
             String userCode = request.getParameter("username");
-            boolean locked = loginAttemptService.recordFailure(userCode);
-            if (exception instanceof LockedException) {
-                response.sendRedirect("/login?locked");
-            } else if (exception instanceof OAuth2AuthenticationException) {
+            boolean knownAccount = userCode != null
+                    && !userCode.isBlank()
+                    && userRepository.existsByUserCodeIgnoreCase(userCode);
+            if (knownAccount) {
+                loginAttemptService.recordFailure(userCode);
+            }
+            if (exception instanceof OAuth2AuthenticationException) {
                 response.sendRedirect("/login?googleError");
-            } else if (locked) {
-                response.sendRedirect("/login?error&passwordLocked=15min");
             } else {
                 response.sendRedirect("/login?error");
             }

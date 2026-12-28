@@ -119,13 +119,6 @@ public class QrCodeService {
     public static final String QR_TOKEN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     /**
-     * Chuẩn hóa mã người dùng khi quét QR tài khoản: trả về UserCode (tương thích ngược).
-     */
-    public String extractUserCode(String rawInput) {
-        return parseUserQr(rawInput).userCode();
-    }
-
-    /**
      * Kết xuất tệp PDF lưới tem mã QR định danh thiết bị khổ A4 chuẩn font tiếng Việt (UC09, BR-13).
      */
     public byte[] exportDeviceQrPdf(List<Device> devices) {

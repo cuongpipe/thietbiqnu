@@ -61,7 +61,7 @@
                             <div class="incident-section-label">Mô tả sự cố hiện trường</div>
                             <p class="incident-description" th:text="${inc.description}"></p>
                             <button type="button" class="btn btn-outline-clean btn-sm view-photo-btn"
-                                    th:data-photo="${inc.imagePath}"
+                                    th:data-photo="@{/incident-images/{id}/original(id=${inc.incidentId})}"
                                     th:data-title="${'#INC-' + inc.incidentId + ' - ' + inc.device.deviceName}">
                                 Xem ảnh minh chứng
                             </button>

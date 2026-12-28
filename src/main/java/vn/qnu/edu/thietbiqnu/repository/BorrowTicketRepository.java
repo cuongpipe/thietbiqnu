@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,7 +20,7 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
 
     boolean existsByBorrower_UserIdAndStatusIn(Integer userId, Collection<String> statuses);
 
-    @Query("SELECT COUNT(b) > 0 FROM BorrowTicket b JOIN b.device d WHERE b.borrower.userId = :userId AND b.status = 'Lost' AND b.ticketId <> :ticketId AND d.status = 'Lost' AND b.ticketId = (SELECT MAX(b2.ticketId) FROM BorrowTicket b2 WHERE b2.device.deviceId = d.deviceId AND b2.status = 'Lost')")
+    @Query("SELECT COUNT(b) > 0 FROM BorrowTicket b JOIN b.device d WHERE b.borrower.userId = :userId AND b.status IN :statuses AND b.ticketId <> :ticketId AND d.status IN :statuses AND b.ticketId = (SELECT MAX(b2.ticketId) FROM BorrowTicket b2 WHERE b2.device.deviceId = d.deviceId AND b2.status IN :statuses)")
     boolean existsOtherByBorrower_UserIdAndStatusInAndTicketIdNot(@Param("userId") Integer userId,
                                                                   @Param("statuses") Collection<String> statuses,
                                                                   @Param("ticketId") Integer ticketId);
@@ -47,10 +49,6 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
     @Query(value = "SELECT * FROM BorrowTickets WHERE TicketId = :ticketId FOR UPDATE", nativeQuery = true)
     Optional<BorrowTicket> findByIdForUpdate(@Param("ticketId") Integer ticketId);
 
-    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.device JOIN FETCH b.room "
-            + "WHERE b.status = 'Borrowing' AND b.deadlineTime < :now")
-    List<BorrowTicket> findOverdueCandidates(@Param("now") LocalDateTime now);
-
     @Query("SELECT b.ticketId FROM BorrowTicket b WHERE b.status = 'Borrowing' AND b.deadlineTime < :now")
     List<Integer> findOverdueCandidateIds(@Param("now") LocalDateTime now);
 
@@ -63,8 +61,23 @@ public interface BorrowTicketRepository extends JpaRepository<BorrowTicket, Inte
     List<BorrowTicket> findByBorrowerIdWithDetails(@Param("userId") Integer userId);
 
     @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "WHERE (:roomId IS NULL OR b.room.roomId = :roomId) "
+            + "AND (:fromTime IS NULL OR b.borrowTime >= :fromTime) "
+            + "AND (:toTime IS NULL OR b.borrowTime <= :toTime) "
             + "ORDER BY b.borrowTime DESC")
-    List<BorrowTicket> findAllWithDetailsForReport();
+    Page<BorrowTicket> findAllWithDetailsForReport(@Param("roomId") Integer roomId,
+                                                   @Param("fromTime") LocalDateTime fromTime,
+                                                   @Param("toTime") LocalDateTime toTime,
+                                                   Pageable pageable);
+
+    @Query("SELECT b FROM BorrowTicket b JOIN FETCH b.borrower JOIN FETCH b.device JOIN FETCH b.room JOIN FETCH b.shift "
+            + "WHERE (:roomId IS NULL OR b.room.roomId = :roomId) "
+            + "AND (:fromTime IS NULL OR b.borrowTime >= :fromTime) "
+            + "AND (:toTime IS NULL OR b.borrowTime <= :toTime) "
+            + "ORDER BY b.borrowTime DESC")
+    List<BorrowTicket> findAllWithDetailsForReportExport(@Param("roomId") Integer roomId,
+                                                         @Param("fromTime") LocalDateTime fromTime,
+                                                         @Param("toTime") LocalDateTime toTime);
 
     long countByStatus(String status);
 

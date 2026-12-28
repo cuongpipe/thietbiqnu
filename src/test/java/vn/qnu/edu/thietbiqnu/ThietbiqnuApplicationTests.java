@@ -227,7 +227,7 @@ class ThietbiqnuApplicationTests {
 
         mockMvc.perform(formLogin("/login").user("TEST_LOCK_01").password("QNU@TEST_LOCK_01"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?locked"));
+                .andExpect(redirectedUrl("/login?error"));
 
         mockMvc.perform(get("/admin/dashboard").with(user("TEST_SV_01").roles("USER")))
                 .andExpect(status().isForbidden());
@@ -1262,7 +1262,7 @@ class ThietbiqnuApplicationTests {
         ids.add(log.getLogId());
     }
 
-    private void assertUserLostHistory(MvcResult result, String deviceId, String roomName, String userCode) {
+    private void assertUserLostHistory(MvcResult result, String deviceId, String roomName, String userCode) throws Exception {
         @SuppressWarnings("unchecked")
         List<UserPortalController.LostHistoryEntry> history =
                 (List<UserPortalController.LostHistoryEntry>) result.getModelAndView().getModel().get("lostHistory");

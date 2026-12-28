@@ -9,13 +9,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
@@ -38,13 +40,17 @@ public class GroqAiService {
             "Trợ lý AI hiện đang bận, vui lòng thử lại sau hoặc tra cứu thủ công";
     private static final int MAX_HTTP_TIMEOUT_MS = 4500;
     private static final int CONNECT_TIMEOUT_MS = 1500;
+    private static final int MAX_QUESTION_LENGTH = 500;
+    private static final int AI_RATE_LIMIT_PER_MINUTE = 5;
 
     private final RoomRepository roomRepository;
     private final DeviceRepository deviceRepository;
     private final BorrowTicketRepository borrowTicketRepository;
     private final ShiftConfigRepository shiftConfigRepository;
     private final Clock clock;
+    private final TransactionTemplate readTransaction;
     private final RestClient restClient;
+    private final ConcurrentHashMap<String, List<LocalDateTime>> aiRequestTimes = new ConcurrentHashMap<>();
 
     @Value("${app.groq.api-key:}")
     private String apiKey;
@@ -57,12 +63,15 @@ public class GroqAiService {
                          BorrowTicketRepository borrowTicketRepository,
                          ShiftConfigRepository shiftConfigRepository,
                          Clock clock,
+                         PlatformTransactionManager transactionManager,
                          @Value("${app.groq.timeout-ms:5000}") int timeoutMs) {
         this.roomRepository = roomRepository;
         this.deviceRepository = deviceRepository;
         this.borrowTicketRepository = borrowTicketRepository;
         this.shiftConfigRepository = shiftConfigRepository;
         this.clock = clock;
+        this.readTransaction = new TransactionTemplate(transactionManager);
+        this.readTransaction.setReadOnly(true);
 
         int boundedTimeoutMs = Math.max(1, Math.min(timeoutMs, MAX_HTTP_TIMEOUT_MS));
         int connectTimeoutMs = Math.min(CONNECT_TIMEOUT_MS, boundedTimeoutMs);
@@ -79,19 +88,29 @@ public class GroqAiService {
     /**
      * Truy vấn dữ liệu thực tế từ CSDL (ẩn thông tin người mượn theo BR-14) và gọi Groq Cloud API giải đáp ngôn ngữ tự nhiên (UC03).
      */
-    @Transactional(readOnly = true)
-    public String askAssistant(String question) {
+    public String askAssistant(String question, String userCode) {
         String cleanQuestion = question == null ? "" : question.trim();
         if (cleanQuestion.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng nhập câu hỏi cho Trợ lý AI.");
         }
 
-        if (apiKey == null || apiKey.isBlank()) {
-            log.warn("Chưa cấu hình GROQ_API_KEY, bỏ qua gọi Groq Cloud API.");
-            return "Trợ lý AI chưa được cấu hình khóa API (GROQ_API_KEY). Bạn có thể tra cứu trực tiếp danh sách thiết bị và phòng học ở mục Tra cứu.";
+        if (cleanQuestion.length() > MAX_QUESTION_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Câu hỏi quá dài (" + cleanQuestion.length() + " ky tu). Gioi han toi da la "
+                            + MAX_QUESTION_LENGTH + " ky tu.");
         }
 
-        String context = buildRealtimeDatabaseContext();
+        if (!checkAiRateLimit(userCode)) {
+            throw new IllegalArgumentException(
+                    "Da vuot gioi han 5 yeu cau/phuong cho Tro ly AI. Vui long thu lai sau mot phut.");
+        }
+
+        if (apiKey == null || apiKey.isBlank()) {
+            log.warn("Chua cau hinh GROQ_API_KEY, bo qua goi Groq Cloud API.");
+            return "Tro ly AI chua duoc cau hinh khoa API (GROQ_API_KEY). Ban co the tra truc tiep danh sach thiet bi va phong hoc o muc Tra cuu.";
+        }
+
+        String context = readTransaction.execute(status -> buildRealtimeDatabaseContext());
         String systemPrompt = "Bạn là Trợ lý AI Quản lý Thiết bị Phòng học Trường Đại học Quy Nhơn (QNU). "
                 + "Chỉ trả lời ngắn gọn, chính xác bằng tiếng Việt dựa trên nội quy và dữ liệu thực tế dưới đây. "
                 + "Tuyệt đối không bịa thêm thiết bị hay phòng học ngoài dữ liệu cung cấp.\n\n"
@@ -130,6 +149,32 @@ public class GroqAiService {
             log.error("Lỗi kết nối hoặc quá thời gian chờ Groq Cloud API: {}", ex.getMessage());
             return BUSY_MESSAGE;
         }
+    }
+
+    /**
+     * Kiểm tra giới hạn 5 yêu cầu/phút mỗi tài khoản. Trả về false nếu vượt giới hạn.
+     * Không gọi Groq API khi vượt giới hạn.
+     */
+    private boolean checkAiRateLimit(String userCode) {
+        String key = userCode == null ? "anonymous" : userCode.trim();
+        LocalDateTime now = LocalDateTime.now(clock);
+        aiRequestTimes.merge(key,
+                new java.util.ArrayList<>(List.of(now)),
+                (existing, added) -> {
+                    List<LocalDateTime> merged = new java.util.ArrayList<>(existing);
+                    merged.addAll(added);
+                    LocalDateTime cutoff = now.minusMinutes(1);
+                    merged.removeIf(t -> t.isBefore(cutoff) || t.isEqual(cutoff));
+                    return merged;
+                });
+        List<LocalDateTime> times = aiRequestTimes.get(key);
+        if (times == null) {
+            return true;
+        }
+        long countInLastMinute = times.stream()
+                .filter(t -> !t.isBefore(now.minusMinutes(1)))
+                .count();
+        return countInLastMinute <= AI_RATE_LIMIT_PER_MINUTE;
     }
 
     /**

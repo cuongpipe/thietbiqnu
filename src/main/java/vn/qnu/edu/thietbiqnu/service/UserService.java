@@ -1,9 +1,7 @@
 package vn.qnu.edu.thietbiqnu.service;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -19,10 +17,6 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,11 +37,19 @@ import vn.qnu.edu.thietbiqnu.repository.UserRepository;
 @RequiredArgsConstructor
 public class UserService {
 
+    private static final int USER_CODE_MAX = 50;
+    private static final int FULL_NAME_MAX = 100;
+    private static final int EMAIL_MAX = 100;
+    private static final int USER_TYPE_MAX = 20;
+    private static final java.util.regex.Pattern EMAIL_PATTERN = java.util.regex.Pattern.compile(
+            "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
+    );
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final AuditLogRepository auditLogRepository;
     private final PasswordEncoder passwordEncoder;
-    private final SessionRegistry sessionRegistry;
+    private final SessionRevocationService sessionRevocationService;
     private final SseService sseService;
 
     /**
@@ -85,9 +87,7 @@ public class UserService {
         String cleanCode = userCode == null ? "" : userCode.trim();
         String cleanName = fullName == null ? "" : fullName.trim();
         String cleanEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-        if (cleanCode.isEmpty() || cleanName.isEmpty() || cleanEmail.isEmpty()) {
-            throw new IllegalArgumentException("Mã tài khoản, Họ tên và Email không được để trống.");
-        }
+        validateUserFields(cleanCode, cleanName, cleanEmail, userType);
         if (userRepository.existsByUserCodeIgnoreCase(cleanCode)) {
             throw new IllegalArgumentException("Mã tài khoản '" + cleanCode + "' đã tồn tại.");
         }
@@ -133,6 +133,7 @@ public class UserService {
         User target = getById(userId);
         String cleanName = fullName == null ? "" : fullName.trim();
         String cleanEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        validateUserFields(target.getUserCode(), cleanName, cleanEmail, userType);
         if (cleanName.isEmpty() || cleanEmail.isEmpty()) {
             throw new IllegalArgumentException("Họ tên và Email không được để trống.");
         }
@@ -177,7 +178,7 @@ public class UserService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    expireActiveSessions(target);
+                    sessionRevocationService.expireActiveSessions(target);
                     sseService.closeConnectionsForUser(target.getUserCode(), target.getEmail());
                 }
             });
@@ -207,7 +208,7 @@ public class UserService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    expireActiveSessions(target);
+                    sessionRevocationService.expireActiveSessions(target);
                     sseService.closeConnectionsForUser(target.getUserCode(), target.getEmail());
                 }
             });
@@ -219,36 +220,6 @@ public class UserService {
                 ? "Tạm khóa hành chính tài khoản " + target.getUserCode()
                 : "Mở khóa hành chính tài khoản " + target.getUserCode();
         auditLogRepository.save(new AuditLog(admin, action, desc));
-    }
-
-    private void expireActiveSessions(User target) {
-        for (Object principal : sessionRegistry.getAllPrincipals()) {
-            if (!belongsToUser(principal, target)) {
-                continue;
-            }
-            for (SessionInformation session : sessionRegistry.getAllSessions(principal, false)) {
-                session.expireNow();
-            }
-        }
-    }
-
-    private boolean belongsToUser(Object principal, User target) {
-        if (principal instanceof UserDetails userDetails) {
-            return matchesAccount(userDetails.getUsername(), target);
-        }
-        if (principal instanceof OAuth2User oauth2User) {
-            Object userCode = oauth2User.getAttributes().get("userCode");
-            Object email = oauth2User.getAttributes().get("email");
-            return matchesAccount(userCode == null ? oauth2User.getName() : userCode.toString(), target)
-                    || (email != null && target.getEmail().equalsIgnoreCase(email.toString()));
-        }
-        return principal instanceof String username && matchesAccount(username, target);
-    }
-
-    private boolean matchesAccount(String username, User target) {
-        return username != null
-                && (target.getUserCode().equalsIgnoreCase(username)
-                        || target.getEmail().equalsIgnoreCase(username));
     }
 
     /**
@@ -320,6 +291,12 @@ public class UserService {
             String userType = normalizeUserType(cols[3].trim());
 
             if (rowNum == 1 && "usercode".equalsIgnoreCase(code)) {
+                continue;
+            }
+            try {
+                validateUserFields(code, fullName, email, userType);
+            } catch (IllegalArgumentException ex) {
+                errors.add("Dòng " + rowNum + ": " + ex.getMessage());
                 continue;
             }
             if (code.isEmpty() || fullName.isEmpty() || email.isEmpty() || userType == null) {
@@ -421,21 +398,7 @@ public class UserService {
     }
 
     private List<String[]> readCsvRows(MultipartFile file) throws IOException {
-        List<String[]> rows = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                String cleaned = line.replace("\uFEFF", "").trim();
-                if (cleaned.isEmpty()) {
-                    continue;
-                }
-                String delimiter = cleaned.contains(";") && !cleaned.contains(",") ? ";" : ",";
-                String[] parts = cleaned.split(delimiter, -1);
-                rows.add(parts);
-            }
-        }
-        return rows;
+        return CsvImportParser.parse(file);
     }
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -476,5 +439,33 @@ public class UserService {
             return "Lecturer";
         }
         return null;
+    }
+
+    private void validateUserFields(String userCode, String fullName, String email, String userType) {
+        if (userCode == null || userCode.trim().isEmpty()) {
+            throw new IllegalArgumentException("Mã tài khoản không được để trống.");
+        }
+        if (userCode.trim().length() > USER_CODE_MAX) {
+            throw new IllegalArgumentException("Mã tài khoản không được vượt quá " + USER_CODE_MAX + " ký tự.");
+        }
+        if (fullName == null || fullName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Họ tên không được để trống.");
+        }
+        if (fullName.trim().length() > FULL_NAME_MAX) {
+            throw new IllegalArgumentException("Họ tên không được vượt quá " + FULL_NAME_MAX + " ký tự.");
+        }
+        if (email == null || email.trim().isEmpty()) {
+            throw new IllegalArgumentException("Email không được để trống.");
+        }
+        String cleanEmail = email.trim().toLowerCase(Locale.ROOT);
+        if (cleanEmail.length() > EMAIL_MAX) {
+            throw new IllegalArgumentException("Email không được vượt quá " + EMAIL_MAX + " ký tự.");
+        }
+        if (!EMAIL_PATTERN.matcher(cleanEmail).matches()) {
+            throw new IllegalArgumentException("Email không đúng định dạng.");
+        }
+        if (userType != null && !userType.trim().isEmpty() && userType.trim().length() > USER_TYPE_MAX) {
+            throw new IllegalArgumentException("UserType không được vượt quá " + USER_TYPE_MAX + " ký tự.");
+        }
     }
 }

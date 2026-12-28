@@ -16,11 +16,18 @@ import java.util.Set;
 import java.util.UUID;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.util.Iterator;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
@@ -37,10 +44,12 @@ import vn.qnu.edu.thietbiqnu.repository.UserRepository;
  * Dịch vụ tiếp nhận báo hỏng tại chỗ (UC02), ghi nhận hư hỏng lúc thu hồi (UC06) và xử lý sự cố (UC10).
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class IncidentService {
 
     private static final List<String> OPEN_TICKET_STATUSES = List.of("Borrowing", "Overdue");
+    static final long MAX_IMAGE_PIXELS = 25_000_000L;
     private static final Set<String> ALLOWED_IMAGE_EXTS = Set.of(".jpg", ".jpeg", ".png", ".gif");
     private static final Set<String> ALLOWED_IMAGE_MIMES = Set.of("image/jpeg", "image/png", "image/gif");
 
@@ -60,12 +69,17 @@ public class IncidentService {
     public record TechnicianStats(long pendingCount, long resolvedCount, long maintenanceCount) {
     }
 
-    private record SavedImage(String webPath, Path diskPath) {
+    record SavedImage(String webPath, Path diskPath) {
     }
 
     @Transactional(readOnly = true)
     public List<IncidentTicket> findAllIncidents() {
         return incidentTicketRepository.findAllWithDetails();
+    }
+
+    @Transactional(readOnly = true)
+    public List<IncidentTicket> findIncidentsReportedBy(Integer reporterId) {
+        return incidentTicketRepository.findByReporterId(reporterId, PageRequest.of(0, 20));
     }
 
     @Transactional(readOnly = true)
@@ -135,7 +149,7 @@ public class IncidentService {
                 "deviceId", deviceId,
                 "status", "Pending"
         ));
-        telegramService.sendIncidentAlert(saved, savedImg.diskPath(), "Báo hỏng tại chỗ");
+        sendIncidentAlertAfterCommit(saved, savedImg.diskPath(), "Báo hỏng tại chỗ");
         return saved;
     }
 
@@ -213,8 +227,17 @@ public class IncidentService {
                 "deviceId", deviceId,
                 "status", "Pending"
         ));
-        telegramService.sendIncidentAlert(savedIncident, savedImg.diskPath(), "Ghi nhận hư hỏng lúc thu hồi");
+        sendIncidentAlertAfterCommit(savedIncident, savedImg.diskPath(), "Ghi nhận hư hỏng lúc thu hồi");
         return savedIncident;
+    }
+
+    private void sendIncidentAlertAfterCommit(IncidentTicket ticket, Path imagePath, String sourceLabel) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                telegramService.sendIncidentAlert(ticket, imagePath, sourceLabel);
+            }
+        });
     }
 
     /**
@@ -407,6 +430,31 @@ public class IncidentService {
 
         try {
             byte[] bytes = photo.getBytes();
+
+            // Kiem tra kich thước anh qua ImageReader metadata truoc khi decode toan bo de tranh OutOfMemoryError
+            try (ImageInputStream iis = ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(bytes))) {
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+                if (readers.hasNext()) {
+                    ImageReader reader = readers.next();
+                    try {
+                        reader.setInput(iis, true, true);
+                        int width = reader.getWidth(0);
+                        int height = reader.getHeight(0);
+                        if (width > 0 && height > 0) {
+                            long totalPixels = (long) width * (long) height;
+                            if (totalPixels > MAX_IMAGE_PIXELS) {
+                                throw new IllegalArgumentException(
+                                        "Kích thước ảnh quá lớn (" + width + "x" + height
+                                                + ", " + totalPixels + " pixel). Giới hạn cho phép là "
+                                                + MAX_IMAGE_PIXELS + " pixel.");
+                            }
+                        }
+                    } finally {
+                        reader.dispose();
+                    }
+                }
+            }
+
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
             boolean isValidImage = image != null && image.getWidth() > 0 && image.getHeight() > 0;
 
@@ -419,6 +467,21 @@ public class IncidentService {
             String savedFilename = UUID.randomUUID() + ext;
             Path target = uploadPath.resolve(savedFilename);
             Files.write(target, bytes);
+
+            // Dang ky xoa file neu transaction rollback (bao ca loi xay ra truoc khi luu IncidentTicket).
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == TransactionSynchronization.STATUS_ROLLED_BACK) {
+                        try {
+                            Files.deleteIfExists(target);
+                        } catch (IOException ex) {
+                            log.warn("Khong the xoa file anh khi rollback: {}", target, ex);
+                        }
+                    }
+                }
+            });
+
             return new SavedImage("/uploads/" + savedFilename, target);
         } catch (IOException e) {
             throw new IllegalStateException("Không thể đọc hoặc lưu tệp ảnh minh chứng.", e);

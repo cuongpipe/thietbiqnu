@@ -24,6 +24,10 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByResetTokenHash(String resetTokenHash);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.resetTokenHash = :resetTokenHash")
+    Optional<User> findByResetTokenHashForUpdate(@Param("resetTokenHash") String resetTokenHash);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.userCode = :userCode")
     Optional<User> findByUserCodeForUpdate(@Param("userCode") String userCode);
 
@@ -31,7 +35,6 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Query("SELECT u FROM User u WHERE u.userId = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") Integer userId);
 
-    boolean existsByUserCode(String userCode);
     boolean existsByQrToken(String qrToken);
 
     @Query("SELECT u FROM User u WHERE LOWER(u.userCode) IN :codes")
@@ -42,13 +45,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     boolean existsByUserCodeIgnoreCase(String userCode);
 
-    boolean existsByEmail(String email);
-
     boolean existsByEmailIgnoreCase(String email);
-
-    List<User> findAllByOrderByCreatedAtDesc();
-
-    List<User> findByBorrowLockedTrueOrPenaltyCountGreaterThanOrderByBorrowLockedDescPenaltyCountDesc(int penaltyCount);
 
     long countByBorrowLockedTrue();
 

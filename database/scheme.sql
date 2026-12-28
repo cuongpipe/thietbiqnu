@@ -95,7 +95,8 @@ CREATE TABLE IF NOT EXISTS `BorrowTickets` (
     CONSTRAINT `FK_BorrowTickets_Users` FOREIGN KEY (`BorrowerId`) REFERENCES `Users` (`UserId`),
     CONSTRAINT `FK_BorrowTickets_Devices` FOREIGN KEY (`DeviceId`) REFERENCES `Devices` (`DeviceId`),
     CONSTRAINT `FK_BorrowTickets_Rooms` FOREIGN KEY (`RoomId`) REFERENCES `Rooms` (`RoomId`),
-    CONSTRAINT `FK_BorrowTickets_ShiftConfigs` FOREIGN KEY (`ShiftId`) REFERENCES `ShiftConfigs` (`ShiftId`)
+    CONSTRAINT `FK_BorrowTickets_ShiftConfigs` FOREIGN KEY (`ShiftId`) REFERENCES `ShiftConfigs` (`ShiftId`),
+    INDEX `idx_borrow_tickets_status_deadline` (`Status`, `DeadlineTime`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 8. Bảng IncidentTickets (Phiếu báo hỏng tại chỗ và ghi nhận hư hỏng lúc thu hồi)

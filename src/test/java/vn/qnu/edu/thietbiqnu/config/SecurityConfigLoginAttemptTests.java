@@ -1,0 +1,125 @@
+package vn.qnu.edu.thietbiqnu.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import vn.qnu.edu.thietbiqnu.repository.UserRepository;
+import vn.qnu.edu.thietbiqnu.service.AuthService;
+import vn.qnu.edu.thietbiqnu.service.GoogleOidcUserService;
+import vn.qnu.edu.thietbiqnu.service.LoginAttemptService;
+
+class SecurityConfigLoginAttemptTests {
+
+    @Test
+    void unknownAndLockedAccountsReceiveTheSameGenericFailureResponse() throws Exception {
+        UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
+        LoginAttemptService loginAttemptService = org.mockito.Mockito.mock(LoginAttemptService.class);
+        SecurityConfig securityConfig = securityConfig(userRepository, loginAttemptService);
+        when(userRepository.existsByUserCodeIgnoreCase("random-unknown-user")).thenReturn(false);
+        when(userRepository.existsByUserCodeIgnoreCase("locked-account")).thenReturn(true);
+        when(loginAttemptService.recordFailure("locked-account")).thenReturn(true);
+
+        AuthenticationFailureHandler handler = securityConfig.authenticationFailureHandler();
+        MockHttpServletResponse unknownResponse = failedLogin(
+                handler, "random-unknown-user", new BadCredentialsException("Invalid credentials"));
+        MockHttpServletResponse fifthFailureResponse = failedLogin(
+                handler, "locked-account", new BadCredentialsException("Invalid credentials"));
+        MockHttpServletResponse lockedResponse = failedLogin(
+                handler, "locked-account", new LockedException("Account is locked"));
+
+        assertThat(unknownResponse.getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(fifthFailureResponse.getRedirectedUrl()).isEqualTo(unknownResponse.getRedirectedUrl());
+        assertThat(lockedResponse.getRedirectedUrl()).isEqualTo(unknownResponse.getRedirectedUrl());
+        assertThat(loginErrorNotice()).contains("th:if=\"${param.error}\"")
+                .contains("Mã tài khoản hoặc mật khẩu không chính xác.");
+        verify(loginAttemptService, org.mockito.Mockito.never()).recordFailure("random-unknown-user");
+        verify(loginAttemptService, org.mockito.Mockito.times(2)).recordFailure("locked-account");
+    }
+
+    @Test
+    void saturatedStoreBlocksSuccessAfterNewKnownAccountFailure() throws Exception {
+        UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
+        LoginAttemptService loginAttemptService = new LoginAttemptService();
+        SecurityConfig securityConfig = securityConfig(userRepository, loginAttemptService);
+        String newAccount = "new-known-account";
+        when(userRepository.existsByUserCodeIgnoreCase(newAccount)).thenReturn(true);
+
+        int account = 0;
+        while (!loginAttemptService.isCapacitySaturated() && account < 20_000) {
+            String userCode = "locked-user-" + account;
+            for (int failure = 0; failure < LoginAttemptService.MAX_FAILED_ATTEMPTS; failure++) {
+                loginAttemptService.recordFailure(userCode);
+            }
+            account++;
+        }
+
+        assertThat(loginAttemptService.isCapacitySaturated()).isTrue();
+        MockHttpServletRequest failedRequest = new MockHttpServletRequest();
+        failedRequest.setParameter("username", newAccount);
+        MockHttpServletResponse failedResponse = new MockHttpServletResponse();
+        AuthenticationFailureHandler failureHandler = securityConfig.authenticationFailureHandler();
+        failureHandler.onAuthenticationFailure(
+                failedRequest, failedResponse, new BadCredentialsException("Invalid credentials"));
+        assertThat(failedResponse.getRedirectedUrl()).isEqualTo("/login?error");
+
+        MockHttpServletRequest successfulRequest = new MockHttpServletRequest();
+        MockHttpServletResponse successfulResponse = new MockHttpServletResponse();
+        AuthenticationSuccessHandler successHandler = securityConfig.authenticationSuccessHandler();
+        successHandler.onAuthenticationSuccess(
+                successfulRequest,
+                successfulResponse,
+                new UsernamePasswordAuthenticationToken(
+                        newAccount, "password", List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+
+        assertThat(successfulResponse.getRedirectedUrl()).isEqualTo("/login?error&capacitySaturated");
+        assertThat(loginAttemptService.isLocked("locked-user-0")).isTrue();
+        SecurityContextHolder.clearContext();
+    }
+
+    private SecurityConfig securityConfig(UserRepository userRepository,
+                                          LoginAttemptService loginAttemptService) {
+        StaticListableBeanFactory beanFactory = new StaticListableBeanFactory();
+        ObjectProvider<ClientRegistrationRepository> clientRegistrations =
+                beanFactory.getBeanProvider(ClientRegistrationRepository.class);
+        ObjectProvider<AuthService> authServices = beanFactory.getBeanProvider(AuthService.class);
+        return new SecurityConfig(
+                userRepository,
+                clientRegistrations,
+                org.mockito.Mockito.mock(GoogleOidcUserService.class),
+                loginAttemptService,
+                authServices);
+    }
+
+    private MockHttpServletResponse failedLogin(AuthenticationFailureHandler handler,
+                                                String username,
+                                                org.springframework.security.core.AuthenticationException failure)
+            throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter("username", username);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        handler.onAuthenticationFailure(request, response, failure);
+        return response;
+    }
+
+    private String loginErrorNotice() throws Exception {
+        try (var stream = getClass().getClassLoader().getResourceAsStream("templates/auth/login.html")) {
+            assertThat(stream).isNotNull();
+            return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+}
