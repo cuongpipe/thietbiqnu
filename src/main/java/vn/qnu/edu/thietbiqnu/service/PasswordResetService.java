@@ -42,7 +42,7 @@ public class PasswordResetService {
     @Value("${app.mail.from:}")
     private String mailFrom;
 
-    @Value("${app.base.url:http://localhost:8080}")
+    @Value("${app.base.url:http://localhost:80}")
     private String baseUrl;
 
     public PasswordResetService(UserRepository userRepository,

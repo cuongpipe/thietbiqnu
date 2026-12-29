@@ -443,6 +443,8 @@ body.sidebar-collapsed {
   margin-bottom: 26px;
   padding: 0 0 20px;
   border-bottom: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  width: 100%;
 }
 
 .page-header hgroup,
@@ -1134,6 +1136,7 @@ dialog.native-dialog::backdrop {
     border-right: 0;
     border-bottom: 1px solid rgb(255 255 255 / 12%);
     box-shadow: 0 5px 20px rgb(16 45 56 / 10%);
+    z-index: 1030;
   }
 
   .brand-link {

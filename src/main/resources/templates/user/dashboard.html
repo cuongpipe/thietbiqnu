@@ -102,10 +102,11 @@
                 <div class="mt-2">
                     <div class="mono-data fw-semibold small" th:text="${accountQrCode}"></div>
                     <div class="small clean-muted" th:text="${currentUser.fullName}"></div>
-                    <form th:action="@{/user/qr/reset}" method="post" class="mt-2 d-inline">
+                    <form th:action="@{/user/qr/reset}" method="post" class="mt-2 d-inline"
+                          onsubmit="return confirm('Cấp lại mã QR mới? Mã cũ sẽ không dùng được nữa.')">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                         <button type="submit"
-                                class="btn btn-outline-clean btn-sm"
-                                onsubmit="return confirm('Cấp lại mã QR mới? Mã cũ sẽ không dùng được nữa.')">
+                                class="btn btn-outline-clean btn-sm">
                             Cấp lại mã QR
                         </button>
                     </form>

@@ -433,7 +433,6 @@ public class UserService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                sessionRevocationService.expireActiveSessions(user);
                 sseService.closeConnectionsForUser(user.getUserCode(), user.getEmail());
             }
         });
