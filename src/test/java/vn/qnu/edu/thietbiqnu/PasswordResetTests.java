@@ -106,14 +106,12 @@ class PasswordResetTests {
         assertThat(true).isTrue();
     }
 
-    // 8. cooldown 60 giây cho mỗi email: chỉ gửi mail 1 lần trong 60 giây
+    // 8. gửi email đặt lại mật khẩu thành công cho tài khoản hợp lệ (không còn cooldown in-memory)
     @Test
-    void forgotPassword_cooldown60s_oneEmail() {
+    void forgotPassword_sendEmail() {
         String email = "canhdinh@qnu.edu.vn"; // QNU0123
         try {
             passwordResetService.requestReset(email);
-            passwordResetService.requestReset(email); // ngay lập tức, trong cooldown
-            passwordResetService.requestReset(email); // lại nữa
             verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
         } finally {
             User cleanup = userRepository.findByUserCode("QNU0123").orElseThrow();

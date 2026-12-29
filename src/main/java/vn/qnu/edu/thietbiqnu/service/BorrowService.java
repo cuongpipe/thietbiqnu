@@ -188,17 +188,21 @@ public class BorrowService {
         boolean hasOpen = borrowTicketRepository.existsByBorrower_UserIdAndStatusIn(
                 user.getUserId(), OPEN_TICKET_STATUSES);
 
-        String message = "Đủ điều kiện mượn thiết bị.";
-        boolean eligible = true;
-        if (user.isAdminLocked()) {
-            eligible = false;
+        int blockCode = userBorrowBlockCode(user, hasOpen);
+        String message;
+        boolean eligible;
+        if (blockCode == 0) {
+            message = "Đủ điều kiện mượn thiết bị.";
+            eligible = true;
+        } else if (blockCode == 1) {
             message = "Tài khoản đang bị tạm khóa hành chính bởi Ban quản lý.";
-        } else if (user.isBorrowLocked()) {
             eligible = false;
+        } else if (blockCode == 2) {
             message = "Tài khoản đang bị khóa quyền mượn do vi phạm 3-Strike (3/3).";
-        } else if (hasOpen) {
             eligible = false;
+        } else {
             message = "Tài khoản đang giữ 01 phiếu mượn chưa hoàn trả.";
+            eligible = false;
         }
 
         return new UserScanInfo(
@@ -212,6 +216,22 @@ public class BorrowService {
                 eligible,
                 message
         );
+    }
+
+    /**
+     * Mã chặn mượn: 0 = đủ điều kiện, 1 = khóa hành chính, 2 = khóa 3-Strike, 3 = đang giữ phiếu mượn.
+     */
+    private static int userBorrowBlockCode(User user, boolean hasOpenTicket) {
+        if (user.isAdminLocked()) {
+            return 1;
+        }
+        if (user.isBorrowLocked()) {
+            return 2;
+        }
+        if (hasOpenTicket) {
+            return 3;
+        }
+        return 0;
     }
 
     /**
@@ -256,13 +276,16 @@ public class BorrowService {
 
         User borrower = userRepository.findByUserCodeForUpdate(userCode)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản người mượn: " + userCode));
-        if (borrower.isAdminLocked()) {
+        boolean hasOpenTicket = borrowTicketRepository.existsByBorrower_UserIdAndStatusIn(
+                borrower.getUserId(), OPEN_TICKET_STATUSES);
+        int blockCode = userBorrowBlockCode(borrower, hasOpenTicket);
+        if (blockCode == 1) {
             throw new IllegalArgumentException("Tài khoản " + userCode + " đang bị tạm khóa hành chính.");
         }
-        if (borrower.isBorrowLocked()) {
+        if (blockCode == 2) {
             throw new IllegalArgumentException("Tài khoản " + userCode + " đang bị khóa quyền mượn do vi phạm 3-Strike.");
         }
-        if (borrowTicketRepository.existsByBorrower_UserIdAndStatusIn(borrower.getUserId(), OPEN_TICKET_STATUSES)) {
+        if (blockCode == 3) {
             throw new IllegalArgumentException("Tài khoản " + userCode + " đang giữ thiết bị khác chưa hoàn trả.");
         }
 
