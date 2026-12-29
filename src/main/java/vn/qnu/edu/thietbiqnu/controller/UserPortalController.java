@@ -88,7 +88,10 @@ public class UserPortalController {
 
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("accountQrCode", accountQrCode);
-        model.addAttribute("accountQrBase64", qrCodeService.generateQrBase64(accountQrCode, 220));
+        model.addAttribute("accountQrBase64",
+                (accountQrCode == null || accountQrCode.isBlank())
+                        ? null
+                        : qrCodeService.generateQrBase64(accountQrCode, 220));
         model.addAttribute("rooms", configService.findAllRooms());
         model.addAttribute("selectedRoomId", roomId);
         model.addAttribute("devices", deviceService.findActiveDevicesForLookup(roomId));

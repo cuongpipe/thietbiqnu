@@ -61,61 +61,9 @@ public class QrCodeService {
         return trimmed.trim();
     }
 
-    public record UserQr(String userCode, String qrToken) {
-    }
-
     /**
-     * Chuẩn hóa mã người dùng khi quét QR tài khoản: bắt buộc có tiền tố USR-.
-     * Hỗ trợ định dạng mới USR-<UserCode>-<QrToken> và cũ USR-<UserCode>.
+     * Ký tự hợp lệ dùng để sinh mã qrToken ngẫu nhiên.
      */
-    public UserQr parseUserQr(String rawInput) {
-        if (rawInput == null || rawInput.isBlank()) {
-            throw new IllegalArgumentException("Mã QR tài khoản không được để trống.");
-        }
-        String trimmed = rawInput.trim();
-        if (trimmed.contains("/")) {
-            int lastSlash = trimmed.lastIndexOf('/');
-            if (lastSlash >= 0 && lastSlash < trimmed.length() - 1) {
-                trimmed = trimmed.substring(lastSlash + 1);
-            }
-        }
-        int queryIdx = trimmed.indexOf('?');
-        if (queryIdx > 0) {
-            trimmed = trimmed.substring(0, queryIdx);
-        }
-        trimmed = trimmed.trim();
-        if (!trimmed.toUpperCase().startsWith("USR-")) {
-            throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ (bắt buộc định dạng USR-<Mã SV/GV>-<Token>).");
-        }
-        String rest = trimmed.substring(4).trim();
-        if (rest.isEmpty()) {
-            throw new IllegalArgumentException("Mã QR tài khoản không hợp lệ.");
-        }
-        int dashIdx = rest.lastIndexOf('-');
-        if (dashIdx > 0 && dashIdx < rest.length() - 1) {
-            String possibleToken = rest.substring(dashIdx + 1).trim();
-            if (isQrToken(possibleToken)) {
-                String userCode = rest.substring(0, dashIdx).trim();
-                if (!userCode.isEmpty()) {
-                    return new UserQr(userCode, possibleToken);
-                }
-            }
-        }
-        return new UserQr(rest, null);
-    }
-
-    private static boolean isQrToken(String value) {
-        if (value == null || value.length() != 8) {
-            return false;
-        }
-        for (int i = 0; i < value.length(); i++) {
-            if (QR_TOKEN_CHARS.indexOf(value.charAt(i)) < 0) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     public static final String QR_TOKEN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     /**

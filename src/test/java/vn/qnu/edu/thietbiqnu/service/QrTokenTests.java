@@ -65,91 +65,62 @@ class QrTokenTests {
     }
 
     @Test
-    void parseUserQr_NewFormat_returnsUserCodeAndToken() {
-        QrCodeService.UserQr qr = qrCodeService.parseUserQr("USR-4651050032-AB23CD45");
-        assertThat(qr.userCode()).isEqualTo("4651050032");
-        assertThat(qr.qrToken()).isEqualTo("AB23CD45");
-    }
-
-    @Test
-    void parseUserQr_OldFormatWithoutToken_returnsNullToken() {
-        QrCodeService.UserQr qr = qrCodeService.parseUserQr("USR-4651050032");
-        assertThat(qr.userCode()).isEqualTo("4651050032");
-        assertThat(qr.qrToken()).isNull();
-    }
-
-    @Test
-    void parseUserQr_BlankInput_throws() {
-        assertThatThrownBy(() -> qrCodeService.parseUserQr(""))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> qrCodeService.parseUserQr("   "))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void parseUserQr_InvalidPrefix_throws() {
-        assertThatThrownBy(() -> qrCodeService.parseUserQr("XYZ-4651050032-AB12CD34"))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void parseUserQr_UrlWithPath_extractsLastSegment() {
-        QrCodeService.UserQr qr = qrCodeService.parseUserQr("https://qnu.edu.vn/qr/USR-4651050032-AB23CD45");
-        assertThat(qr.userCode()).isEqualTo("4651050032");
-        assertThat(qr.qrToken()).isEqualTo("AB23CD45");
-    }
-
-    @Test
-    void accountQrContent_NewFormat_includesToken() {
-        User u = makeUser("TEST-QR-U1", "ZX98Y7W6");
-        assertThat(u.getAccountQrContent()).isEqualTo("USR-TEST-QR-U1-ZX98Y7W6");
-    }
-
-    @Test
-    void accountQrContent_NullToken_legacyFormat() {
-        User u = makeUser("TEST-QR-U2", null);
-        assertThat(u.getAccountQrContent()).isEqualTo("USR-TEST-QR-U2");
-    }
-
-    @Test
-    void generateQrToken_EightChars_alphanumeric() {
+    void generateQrToken_TwelveChars_alphanumeric() {
         String token = UserService.generateQrToken();
-        assertThat(token).hasSize(8);
-        assertThat(token).matches("^[A-HJ-NP-Z2-9]{8}$");
+        assertThat(token).hasSize(12);
+        assertThat(token).matches("^[A-HJ-NP-Z2-9]{12}$");
     }
 
     @Test
-    void inspectUserForCounter_CorrectToken_succeeds() {
-        User u = makeUser("TEST-QR-U3", "MN45PQ67");
-        BorrowService.UserScanInfo info = borrowService.inspectUserForCounter("USR-TEST-QR-U3-MN45PQ67");
+    void accountQrContent_ReturnsQrTokenOnly() {
+        User u = makeUser("TEST-QR-U1", "ZX98Y7W6AB12");
+        assertThat(u.getAccountQrContent()).isEqualTo("ZX98Y7W6AB12");
+    }
+
+    @Test
+    void accountQrContent_NullToken_ReturnsNull() {
+        User u = makeUser("TEST-QR-U2", null);
+        assertThat(u.getAccountQrContent()).isNull();
+    }
+
+    @Test
+    void inspectUserForCounter_ValidQrToken_succeeds() {
+        User u = makeUser("TEST-QR-U3", "MN45PQ67RS89");
+        BorrowService.UserScanInfo info = borrowService.inspectUserForCounter("MN45PQ67RS89");
         assertThat(info.userCode()).isEqualTo("TEST-QR-U3");
+        assertThat(info.eligible()).isTrue();
     }
 
     @Test
-    void inspectUserForCounter_WrongToken_throws() {
-        User u = makeUser("TEST-QR-U4", "RS89TU23");
-        assertThatThrownBy(() -> borrowService.inspectUserForCounter("USR-TEST-QR-U4-XY99ZZ88"))
+    void inspectUserForCounter_UnknownQrToken_throws() {
+        assertThatThrownBy(() -> borrowService.inspectUserForCounter("UNKNOWNTOKEN12"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .message().contains("không hợp lệ");
+                .message().contains("Vui lòng quét lại mã QR người dùng");
     }
 
     @Test
-    void inspectUserForCounter_MissingTokenOnTokenizedUser_throws() {
-        User u = makeUser("TEST-QR-U5", "VW45XY67");
-        assertThatThrownBy(() -> borrowService.inspectUserForCounter("USR-TEST-QR-U5"))
+    void inspectUserForCounter_BlankQrToken_throws() {
+        assertThatThrownBy(() -> borrowService.inspectUserForCounter(""))
                 .isInstanceOf(IllegalArgumentException.class)
-                .message().contains("thiếu mã token");
+                .message().contains("Vui lòng quét lại mã QR người dùng");
+        assertThatThrownBy(() -> borrowService.inspectUserForCounter("   "))
+                .isInstanceOf(IllegalArgumentException.class)
+                .message().contains("Vui lòng quét lại mã QR người dùng");
     }
 
     @Test
-    void inspectUserForCounter_TokenizedFormat_OnNullTokenUser_succeeds() {
-        User u = makeUser("TEST-QR-U6", null);
-        BorrowService.UserScanInfo info = borrowService.inspectUserForCounter("USR-TEST-QR-U6");
-        assertThat(info.userCode()).isEqualTo("TEST-QR-U6");
+    void inspectUserForCounter_LockedUser_notEligible() {
+        User u = makeUser("TEST-QR-U4", "TU23VW45XY67");
+        u.setBorrowLocked(true);
+        userRepository.save(u);
+        BorrowService.UserScanInfo info = borrowService.inspectUserForCounter("TU23VW45XY67");
+        assertThat(info.userCode()).isEqualTo("TEST-QR-U4");
+        assertThat(info.eligible()).isFalse();
+        assertThat(info.message()).contains("3-Strike");
     }
 
     @Test
-    void borrowDeviceAt_WrongToken_throws() {
+    void borrowDeviceAt_EmptyUserCode_throws() {
         ShiftConfig shift = new ShiftConfig();
         shift.setShiftName("Ca 24/7 test");
         shift.setStartTime(LocalTime.MIDNIGHT);
@@ -168,12 +139,12 @@ class QrTokenTests {
         device.setStatus("Ready");
         deviceRepository.save(device);
 
-        makeUser("TEST-QR-BORROW", "ZA23BC45");
+        makeUser("TEST-QR-BORROW", "ZA23BC45DE67");
 
         assertThatThrownBy(() -> borrowService.borrowDeviceAt(
-                "DEV-QR-TOKEN-TEST", "USR-TEST-QR-BORROW-XY99ZZ88", "KHO01",
+                "DEV-QR-TOKEN-TEST", "", "KHO01",
                 LocalDateTime.now()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("không hợp lệ");
+                .hasMessageContaining("Vui lòng quét lại mã QR người dùng");
     }
 }

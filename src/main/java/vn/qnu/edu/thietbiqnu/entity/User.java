@@ -99,9 +99,6 @@ public class User {
     }
 
     public String getAccountQrContent() {
-        if (qrToken == null || qrToken.isBlank()) {
-            return "USR-" + userCode;
-        }
-        return "USR-" + userCode + "-" + qrToken;
+        return qrToken;
     }
 }

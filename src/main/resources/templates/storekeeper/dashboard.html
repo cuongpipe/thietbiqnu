@@ -61,7 +61,7 @@
                     </label>
                     <div class="input-group input-group-sm">
                         <input type="text" id="counterManualCode" class="form-control mono-data"
-                               placeholder="VD: DEV-MIC-01 hoặc USR-4651050032-AB12CD34">
+                               placeholder="VD: mã QR người dùng hoặc DEV-MIC-01">
                         <button type="button" id="submitCounterManualBtn" class="btn btn-outline-clean">Xác nhận mã</button>
                     </div>
                 </div>
@@ -76,20 +76,20 @@
 
                 <!-- Luồng 1: Cấp phát 2 bước -->
                 <div id="borrowFlowBox">
-                    <div id="stepDeviceBox" class="step-box mb-2">
+                    <div id="stepUserBox" class="step-box mb-2">
                         <div class="d-flex justify-content-between align-items-center">
-                            <span class="small fw-semibold">Bước 1: Quét QR Thiết bị luân chuyển</span>
+                            <span class="small fw-semibold">Bước 1: Quét/nhập mã QR người dùng</span>
+                            <span id="stepUserBadge" class="badge-clean">Chờ quét</span>
+                        </div>
+                        <div id="stepUserInfo" class="small clean-muted mt-1">Chưa nhận diện người dùng.</div>
+                    </div>
+
+                    <div id="stepDeviceBox" class="step-box mb-3 d-none">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small fw-semibold">Bước 2: Quét/nhập mã thiết bị</span>
                             <span id="stepDeviceBadge" class="badge-clean">Chờ quét</span>
                         </div>
                         <div id="stepDeviceInfo" class="small clean-muted mt-1">Chưa nhận diện thiết bị.</div>
-                    </div>
-
-                    <div id="stepUserBox" class="step-box mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="small fw-semibold">Bước 2: Quét QR Tài khoản (USR-...)</span>
-                            <span id="stepUserBadge" class="badge-clean">Chờ quét</span>
-                        </div>
-                        <div id="stepUserInfo" class="small clean-muted mt-1">Chưa nhận diện người mượn.</div>
                     </div>
 
                     <form id="borrowConfirmForm" th:action="@{/storekeeper/borrow}" method="post" class="d-flex gap-2">
@@ -248,6 +248,7 @@
     let counterCamRunning = false;
     let selectedDevice = null;
     let selectedUser = null;
+    let scanStep = 'user';
     let lastCounterScanCode = '';
     let lastCounterScanAt = 0;
 
@@ -255,18 +256,6 @@
     const confirmBorrowBtn = document.getElementById('confirmBorrowBtn');
     const borrowConfirmForm = document.getElementById('borrowConfirmForm');
     const damageModalEl = document.getElementById('damageReturnModal');
-
-    function formatQrUserCode(scannedCode, apiUserCode) {
-        const cleanScanned = (scannedCode || '').trim().toUpperCase();
-        if (cleanScanned.startsWith('USR-')) {
-            return cleanScanned;
-        }
-        const rawApiCode = (apiUserCode || cleanScanned).trim();
-        if (!rawApiCode) return '';
-        return rawApiCode.toUpperCase().startsWith('USR-')
-            ? rawApiCode.toUpperCase()
-            : 'USR-' + rawApiCode;
-    }
 
     document.querySelectorAll('[data-close-dialog]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -286,18 +275,20 @@
     }
 
     function resetCounterFlow() {
+        scanStep = 'user';
         selectedDevice = null;
         selectedUser = null;
         document.getElementById('borrowDeviceId').value = '';
         document.getElementById('borrowUserCode').value = '';
-        document.getElementById('stepDeviceBox').classList.remove('is-ready');
         document.getElementById('stepUserBox').classList.remove('is-ready');
+        document.getElementById('stepDeviceBox').classList.remove('is-ready');
+        document.getElementById('stepDeviceBox').classList.add('d-none');
+        document.getElementById('stepUserBadge').textContent = 'Chờ quét';
+        document.getElementById('stepUserBadge').className = 'badge-clean';
+        document.getElementById('stepUserInfo').textContent = 'Chưa nhận diện người dùng.';
         document.getElementById('stepDeviceBadge').textContent = 'Chờ quét';
         document.getElementById('stepDeviceBadge').className = 'badge-clean';
         document.getElementById('stepDeviceInfo').textContent = 'Chưa nhận diện thiết bị.';
-        document.getElementById('stepUserBadge').textContent = 'Chờ quét';
-        document.getElementById('stepUserBadge').className = 'badge-clean';
-        document.getElementById('stepUserInfo').textContent = 'Chưa nhận diện người mượn.';
         document.getElementById('borrowFlowBox').classList.remove('d-none');
         document.getElementById('returnFlowBox').classList.add('d-none');
         updateBorrowButtonState();
@@ -310,51 +301,44 @@
     });
 
     async function handleScannedCode(rawCode, fromCamera = false) {
-        const code = normalizeScannedCode(rawCode);
+        const code = (rawCode || '').trim();
         if (!code) return;
 
         if (fromCamera) {
             const now = Date.now();
-            if (code.toUpperCase() === lastCounterScanCode && now - lastCounterScanAt < 2000) {
+            if (code === lastCounterScanCode && now - lastCounterScanAt < 2000) {
                 return;
             }
-            lastCounterScanCode = code.toUpperCase();
+            lastCounterScanCode = code;
             lastCounterScanAt = now;
         }
 
-        if (code.toUpperCase().startsWith('USR-')) {
+        if (scanStep === 'user') {
             const resp = await fetch('/storekeeper/api/scan-user?code=' + encodeURIComponent(code));
             const data = await resp.json();
             if (!resp.ok) {
-                setFeedback(data.error || 'Không nhận diện được tài khoản.', 'danger');
+                setFeedback(data.error || 'Vui lòng quét lại mã QR người dùng', 'danger');
                 return;
             }
-            const qrUserCode = formatQrUserCode(code, data.userCode);
-            selectedUser = { ...data, qrUserCode };
-            document.getElementById('borrowUserCode').value = qrUserCode;
-            const userBox = document.getElementById('stepUserBox');
-            const userBadge = document.getElementById('stepUserBadge');
+            selectedUser = data;
+            document.getElementById('borrowUserCode').value = data.userCode;
+            document.getElementById('stepUserBox').classList.add('is-ready');
+            document.getElementById('stepUserBadge').textContent = 'Hợp lệ';
+            document.getElementById('stepUserBadge').className = 'badge-clean badge-success';
             document.getElementById('stepUserInfo').textContent =
-                `${data.fullName} (${qrUserCode}) — ${data.message || ''}`;
-            if (data.eligible) {
-                userBox.classList.add('is-ready');
-                userBadge.textContent = 'Hợp lệ';
-                userBadge.className = 'badge-clean badge-success';
-                setFeedback(`Đã quét tài khoản ${data.fullName} (${qrUserCode}).`, 'success');
-            } else {
-                userBox.classList.remove('is-ready');
-                userBadge.textContent = 'Không đủ ĐK';
-                userBadge.className = 'badge-clean badge-danger';
-                setFeedback(data.message, 'danger');
-            }
+                `${data.fullName} (${data.userCode}) — ${data.message || ''}`;
+            document.getElementById('stepDeviceBox').classList.remove('d-none');
+            scanStep = 'device';
+            setFeedback(`Đã xác nhận người dùng ${data.fullName}. Tiếp tục quét mã thiết bị.`, 'success');
             updateBorrowButtonState();
             return;
         }
 
+        // scanStep === 'device'
         const resp = await fetch('/storekeeper/api/scan-device?code=' + encodeURIComponent(code));
         const data = await resp.json();
         if (!resp.ok) {
-            setFeedback(data.error || 'Không nhận diện được thiết bị.', 'danger');
+            setFeedback(data.error || 'Vui lòng quét lại mã QR thiết bị', 'danger');
             return;
         }
 
@@ -369,11 +353,10 @@
             document.getElementById('stepDeviceBadge').className = 'badge-clean badge-success';
             document.getElementById('stepDeviceInfo').textContent =
                 `${normalizedDeviceId} - ${data.deviceName} (Phòng ${data.roomName})`;
-            setFeedback(`Đã chọn thiết bị ${normalizedDeviceId}. Tiếp tục quét QR tài khoản người mượn.`, 'info');
+            setFeedback(`Đã chọn thiết bị ${normalizedDeviceId}. Xác nhận cấp phát.`, 'info');
             updateBorrowButtonState();
         } else if (data.mode === 'RETURN') {
             const normalizedDeviceId = (data.deviceId || code).trim().toUpperCase();
-            const borrowerQrCode = formatQrUserCode('', data.borrowerCode);
             document.getElementById('borrowFlowBox').classList.add('d-none');
             document.getElementById('returnFlowBox').classList.remove('d-none');
             document.getElementById('returnDeviceId').value = normalizedDeviceId;
@@ -386,7 +369,7 @@
             strongDevice.textContent = `${normalizedDeviceId} - ${data.deviceName}`;
             returnSummary.appendChild(strongDevice);
             returnSummary.appendChild(document.createElement('br'));
-            const borrowerLine = document.createTextNode(`Người mượn: ${data.borrowerName} (${borrowerQrCode})`);
+            const borrowerLine = document.createTextNode(`Người mượn: ${data.borrowerName} (${data.borrowerCode})`);
             returnSummary.appendChild(borrowerLine);
             returnSummary.appendChild(document.createElement('br'));
             const statusLabel = document.createTextNode('Trạng thái phiếu: ');

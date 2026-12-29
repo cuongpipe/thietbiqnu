@@ -70,7 +70,8 @@ public class StorekeeperBorrowController {
     }
 
     /**
-     * API giải mã QR tài khoản người mượn (USR-<UserCode> hoặc UserCode) và kiểm tra điều kiện 3-Strike.
+     * API giải mã QR tài khoản người mượn: code là qrToken thuần, tra người dùng qua findByQrToken
+     * và kiểm tra điều kiện 3-Strike (UC04, BR-04, BR-05).
      */
     @GetMapping("/api/scan-user")
     @ResponseBody

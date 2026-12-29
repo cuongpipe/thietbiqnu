@@ -16,6 +16,8 @@ import vn.qnu.edu.thietbiqnu.entity.User;
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByUserCode(String userCode);
 
+    Optional<User> findByQrToken(String qrToken);
+
     @Query("SELECT u FROM User u WHERE u.qrToken IS NULL OR u.qrToken = ''")
     List<User> findUsersWithMissingQrToken();
 

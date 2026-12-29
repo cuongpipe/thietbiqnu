@@ -404,8 +404,8 @@ public class UserService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     public static String generateQrToken() {
-        StringBuilder sb = new StringBuilder(8);
-        for (int i = 0; i < 8; i++) {
+        StringBuilder sb = new StringBuilder(12);
+        for (int i = 0; i < 12; i++) {
             sb.append(QrCodeService.QR_TOKEN_CHARS.charAt(
                     SECURE_RANDOM.nextInt(QrCodeService.QR_TOKEN_CHARS.length())));
         }

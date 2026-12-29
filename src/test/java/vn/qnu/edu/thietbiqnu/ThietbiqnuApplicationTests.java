@@ -167,7 +167,7 @@ class ThietbiqnuApplicationTests {
             user.setQrToken(UserService.generateQrToken());
             userRepository.save(user);
         }
-        return "USR-" + user.getUserCode() + "-" + user.getQrToken();
+        return userCode;
     }
 
     private byte[] createValidJpegBytes() throws IOException {
@@ -459,13 +459,13 @@ class ThietbiqnuApplicationTests {
         assertThat(r3.penaltyCount()).isEqualTo(3);
         assertThat(r3.borrowLocked()).isTrue();
 
-        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", qrForUser("4651050032"), "KHO01", morningBorrow))
+        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "4651050032", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("3-Strike");
 
-        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "4651050032", "KHO01", morningBorrow))
+        assertThatThrownBy(() -> borrowService.borrowDeviceAt("DEV-MIC-01", "", "KHO01", morningBorrow))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("USR-");
+                .hasMessageContaining("Vui lòng quét lại mã QR người dùng");
         mockMvc.perform(get("/user/dashboard").with(user("4651050032").roles("USER")))
                 .andExpect(status().isOk());
 
