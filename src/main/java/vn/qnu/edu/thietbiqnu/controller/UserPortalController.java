@@ -249,7 +249,7 @@ public class UserPortalController {
     public String resetQrToken(Authentication authentication,
                                RedirectAttributes redirectAttributes) {
         User currentUser = authService.getByUserCode(authentication.getName());
-        userService.resetQrToken(currentUser.getId().longValue());
+        userService.resetQrToken(currentUser.getUserId().longValue());
         redirectAttributes.addFlashAttribute("successMessage",
                 "Đã cấp lại mã QR mới. Mã cũ không còn hiệu lực.");
         return "redirect:/user/dashboard";
