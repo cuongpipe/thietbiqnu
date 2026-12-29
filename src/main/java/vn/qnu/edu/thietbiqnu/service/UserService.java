@@ -420,6 +420,25 @@ public class UserService {
         return token;
     }
 
+    /**
+     * Cấp lại mã QR mới cho tài khoản: sinh qrToken duy nhất, lưu DB và invalidate phiên làm việc
+     * để mã QR cũ không còn hiệu lực (dùng khi người dùng mất hoặc muốn thay đổi mã QR cá nhân).
+     */
+    @Transactional
+    public void resetQrToken(Long userId) {
+        User user = getById(Math.toIntExact(userId));
+        String newToken = generateUniqueQrToken();
+        user.setQrToken(newToken);
+        userRepository.save(user);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                sessionRevocationService.expireActiveSessions(user);
+                sseService.closeConnectionsForUser(user.getUserCode(), user.getEmail());
+            }
+        });
+    }
+
     @PostConstruct
     public void backfillQrTokens() {
         List<User> users = userRepository.findUsersWithMissingQrToken();

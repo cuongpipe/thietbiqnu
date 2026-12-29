@@ -28,6 +28,7 @@ import vn.qnu.edu.thietbiqnu.service.DeviceService;
 import vn.qnu.edu.thietbiqnu.service.GroqAiService;
 import vn.qnu.edu.thietbiqnu.service.IncidentService;
 import vn.qnu.edu.thietbiqnu.service.QrCodeService;
+import vn.qnu.edu.thietbiqnu.service.UserService;
 
 /**
  * Controller phân hệ Người sử dụng thiết bị (Sinh viên, Giảng viên): tra cứu ẩn danh, QR tài khoản, báo hỏng tại chỗ và Trợ lý AI (UC01, UC02, UC03).
@@ -45,6 +46,7 @@ public class UserPortalController {
     private final IncidentService incidentService;
     private final GroqAiService groqAiService;
     private final BorrowTicketRepository borrowTicketRepository;
+    private final UserService userService;
 
     public record AiChatRequest(String question) {
     }
@@ -237,5 +239,19 @@ public class UserPortalController {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return "redirect:/user/incidents";
+    }
+
+    /**
+     * Cấp lại mã QR tài khoản cá nhân: sinh qrToken mới, lưu DB, invalidate phiên cũ,
+     * sau đó redirect về trang cá nhân kèm flash message (UC01).
+     */
+    @PostMapping("/qr/reset")
+    public String resetQrToken(Authentication authentication,
+                               RedirectAttributes redirectAttributes) {
+        User currentUser = authService.getByUserCode(authentication.getName());
+        userService.resetQrToken(currentUser.getId().longValue());
+        redirectAttributes.addFlashAttribute("successMessage",
+                "Đã cấp lại mã QR mới. Mã cũ không còn hiệu lực.");
+        return "redirect:/user/dashboard";
     }
 }

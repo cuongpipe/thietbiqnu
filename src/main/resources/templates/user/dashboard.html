@@ -102,6 +102,13 @@
                 <div class="mt-2">
                     <div class="mono-data fw-semibold small" th:text="${accountQrCode}"></div>
                     <div class="small clean-muted" th:text="${currentUser.fullName}"></div>
+                    <form th:action="@{/user/qr/reset}" method="post" class="mt-2 d-inline">
+                        <button type="submit"
+                                class="btn btn-outline-clean btn-sm"
+                                onsubmit="return confirm('Cấp lại mã QR mới? Mã cũ sẽ không dùng được nữa.')">
+                            Cấp lại mã QR
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
