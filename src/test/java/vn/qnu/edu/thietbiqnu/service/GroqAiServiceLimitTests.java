@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -41,6 +42,7 @@ class GroqAiServiceLimitTests {
     }
 
     @Test
+    @DisplayName("Question too long is rejected")
     void cauHoiQuaDaiBiTuChoi() {
         String longQuestion = "A".repeat(501);
         GroqAiService svc = newServiceWithClock(Clock.systemUTC());
@@ -50,6 +52,7 @@ class GroqAiServiceLimitTests {
     }
 
     @Test
+    @DisplayName("500-character question is processed before API key check")
     void cauHoiDu500KyTuDuocQuaTrinhDuocTrinhTruocKiemTraApiKey() {
         String exactly500 = "A".repeat(500);
         GroqAiService svc = newServiceWithClock(Clock.systemUTC());
@@ -58,6 +61,7 @@ class GroqAiServiceLimitTests {
     }
 
     @Test
+    @DisplayName("Rate limit of 5 requests per minute")
     void rateLimit5YeuCauPhuong() {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         GroqAiService svc = newServiceWithClock(fixedClock);
@@ -73,6 +77,7 @@ class GroqAiServiceLimitTests {
     }
 
     @Test
+    @DisplayName("Rate limit is independent per account")
     void rateLimitTungTaiKhoanDocLap() {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         GroqAiService svc = newServiceWithClock(fixedClock);
@@ -87,6 +92,7 @@ class GroqAiServiceLimitTests {
     }
 
     @Test
+    @DisplayName("Rate limit expires after one minute")
     void rateLimitHetHanSauMotPhuong() {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         GroqAiService svc = newServiceWithClock(fixedClock);

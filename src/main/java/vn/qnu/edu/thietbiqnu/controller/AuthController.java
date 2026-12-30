@@ -2,6 +2,7 @@ package vn.qnu.edu.thietbiqnu.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -11,11 +12,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import vn.qnu.edu.thietbiqnu.entity.User;
-import vn.qnu.edu.thietbiqnu.service.AuthService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import vn.qnu.edu.thietbiqnu.entity.User;
+import vn.qnu.edu.thietbiqnu.service.AuthService;
 
 /**
  * Controller xử lý đăng nhập, điều hướng trang chủ theo vai trò, đổi mật khẩu và trang lỗi 403 (UC15).

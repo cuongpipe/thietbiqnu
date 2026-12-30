@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -49,6 +50,7 @@ class UserServiceValidationTests {
     }
 
     @Test
+    @DisplayName("Create user rejects invalid email format")
     void createUserEmailSaiDinhDangBiTuChoi() {
         assertThatThrownBy(() ->
                 userService.createUser("SV01", "Nguyen Van A", "not-an-email", "QNU@SV01", "USER", "Student", true, "ADMIN01"))
@@ -57,6 +59,7 @@ class UserServiceValidationTests {
     }
 
     @Test
+    @DisplayName("Create user rejects user code over 50 characters")
     void createUserUserCodeQuaDaiBiTuChoi() {
         assertThatThrownBy(() ->
                 userService.createUser("A".repeat(51), "Nguyen Van A", "sv01@qnu.edu.vn", "QNU@SV01", "USER", "Student", true, "ADMIN01"))
@@ -65,6 +68,7 @@ class UserServiceValidationTests {
     }
 
     @Test
+    @DisplayName("Create user rejects full name over 100 characters")
     void createUserFullNameQuaDaiBiTuChoi() {
         assertThatThrownBy(() ->
                 userService.createUser("SV01", "A".repeat(101), "sv01@qnu.edu.vn", "QNU@SV01", "USER", "Student", true, "ADMIN01"))
@@ -73,6 +77,7 @@ class UserServiceValidationTests {
     }
 
     @Test
+    @DisplayName("Create user rejects email over 100 characters")
     void createUserEmailQuaDaiBiTuChoi() {
         assertThatThrownBy(() ->
                 userService.createUser("SV01", "Nguyen Van A", "A".repeat(101) + "@qnu.edu.vn", "QNU@SV01", "USER", "Student", true, "ADMIN01"))
@@ -81,6 +86,7 @@ class UserServiceValidationTests {
     }
 
     @Test
+    @DisplayName("Update user rejects invalid email format")
     void updateUserEmailSaiDinhDangBiTuChoi() {
         User target = new User();
         target.setUserCode("SV01");
@@ -98,6 +104,7 @@ class UserServiceValidationTests {
     }
 
     @Test
+    @DisplayName("Import user error lines do not affect other lines")
     void importUserLoiCoSoDongKhongMatDongKhac() {
         String csv = "UserCode,FullName,Email,UserType\n"
                 + "SV01,Nguyen Van A,sv01@qnu.edu.vn,Student\n"
@@ -117,6 +124,7 @@ class UserServiceValidationTests {
     }
 
     @Test
+    @DisplayName("Import user type too long causes error")
     void importUserUserTypeQuaDaiBiLoi() {
         String csv = "UserCode,FullName,Email,UserType\n"
                 + "SV01,Nguyen Van A,sv01@qnu.edu.vn," + "A".repeat(21) + "\n";

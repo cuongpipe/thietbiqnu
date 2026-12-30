@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -89,6 +90,7 @@ class IncidentServiceImageValidationTests {
     }
 
     @Test
+    @DisplayName("Valid image is accepted")
     void anhHopLeDuocChapNhan() throws Exception {
         when(deviceRepository.findByIdForUpdate("DEV-01")).thenReturn(java.util.Optional.of(device));
         when(device.isDisposed()).thenReturn(false);
@@ -123,6 +125,7 @@ class IncidentServiceImageValidationTests {
     }
 
     @Test
+    @DisplayName("Non-image data is rejected")
     void duLieuKhongPhaiAnhBiTuChoi() {
         when(deviceRepository.findByIdForUpdate("DEV-01")).thenReturn(java.util.Optional.of(device));
         when(device.isDisposed()).thenReturn(false);
@@ -139,6 +142,7 @@ class IncidentServiceImageValidationTests {
     }
 
     @Test
+    @DisplayName("Pixel count uses long to avoid overflow")
     void soPixelDuocTinhTheoKieuLongKhongTran() {
         long w = 6000L;
         long h = 5000L;

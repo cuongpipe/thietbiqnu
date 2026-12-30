@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.qnu.edu.thietbiqnu.entity.Category;
 import vn.qnu.edu.thietbiqnu.entity.User;
@@ -27,6 +28,7 @@ class ConfigServiceCategoryTests {
     }
 
     @Test
+    @DisplayName("Reject group type change when devices are in use")
     void saveCategoryTuChoiDoiGroupTypeKhiConThietBiInUse() {
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         DeviceRepository deviceRepository = mock(DeviceRepository.class);
@@ -47,6 +49,7 @@ class ConfigServiceCategoryTests {
     }
 
     @Test
+    @DisplayName("Reject group type change when there are pending borrow tickets")
     void saveCategoryTuChoiDoiGroupTypeKhiConPhieuMuonMo() {
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         DeviceRepository deviceRepository = mock(DeviceRepository.class);
@@ -69,6 +72,7 @@ class ConfigServiceCategoryTests {
     }
 
     @Test
+    @DisplayName("Allow group type change when no devices are in use and no pending tickets")
     void saveCategoryChoPhepDoiGroupTypeKhiKhongConThietBiDangDungVaKhongConPhieuMuon() {
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         DeviceRepository deviceRepository = mock(DeviceRepository.class);
@@ -91,6 +95,7 @@ class ConfigServiceCategoryTests {
     }
 
     @Test
+    @DisplayName("Always allowed to rename category")
     void saveCategoryLuonDuocPhepDoiTen() {
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         DeviceRepository deviceRepository = mock(DeviceRepository.class);
@@ -114,6 +119,7 @@ class ConfigServiceCategoryTests {
     }
 
     @Test
+    @DisplayName("New category skips in-use check")
     void saveCategoryMoiKhongBiKiemTraInUse() {
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         DeviceRepository deviceRepository = mock(DeviceRepository.class);
