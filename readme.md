@@ -1,4 +1,4 @@
-http://localhost:8080
+http://localhost:80
 
 # Hệ thống Thiết bị QNU
 
@@ -29,12 +29,12 @@ http://localhost:8080
 ## Cấu hình
 
 Cơ sở dữ liệu MySQL: `jdbc:mysql://localhost:3306/thietbiqnu` (root/root)
-Cổng ứng dụng: 8080
+Cổng ứng dụng: 80
 
 ## Đăng nhập Google
 
 Để bật đăng nhập Google, tạo OAuth 2.0 Client ID loại Web trong Google Cloud Console,
-thêm URI chuyển hướng `http://localhost:8080/login/oauth2/code/google`, rồi cấu hình:
+thêm URI chuyển hướng `http://localhost:80/login/oauth2/code/google`, rồi cấu hình:
 
 ```properties
 GOOGLE_LOGIN_ENABLED=true
