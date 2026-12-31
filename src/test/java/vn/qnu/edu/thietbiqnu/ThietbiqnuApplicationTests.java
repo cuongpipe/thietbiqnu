@@ -133,6 +133,15 @@ class ThietbiqnuApplicationTests {
                 .apply(springSecurity())
                 .build();
         normalizeShiftConfigurations();
+        normalizeDeviceStatuses();
+    }
+
+    private void normalizeDeviceStatuses() {
+        List<String> rotatingIds = List.of("DEV-MIC-01", "DEV-PRJ-002", "DEV-REM-02");
+        for (String id : rotatingIds) {
+            deviceRepository.findById(id).ifPresent(d -> d.setStatus("Ready"));
+            deviceRepository.flush();
+        }
     }
 
     private void normalizeShiftConfigurations() {

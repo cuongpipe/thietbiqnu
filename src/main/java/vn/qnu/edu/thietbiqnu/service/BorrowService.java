@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.qnu.edu.thietbiqnu.entity.AuditLog;
 import vn.qnu.edu.thietbiqnu.entity.BorrowTicket;
@@ -237,7 +238,7 @@ public class BorrowService {
     /**
      * Cấp phát thiết bị luân chuyển tại Phòng trực theo thời gian thực của hệ thống (UC04).
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BorrowTicket borrowDevice(String rawDeviceCode, String rawUserCode, String storekeeperCode) {
         return borrowDeviceAt(rawDeviceCode, rawUserCode, storekeeperCode, LocalDateTime.now(clock));
     }
@@ -246,7 +247,7 @@ public class BorrowService {
      * Xử lý nghiệp vụ cấp phát thiết bị tại thời điểm chỉ định: kiểm tra ca học, khóa bi quan chống tranh chấp và tạo phiếu.
      * rawUserCode là mã userCode thuần đã được xác định từ bước quét qrToken người dùng.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BorrowTicket borrowDeviceAt(String rawDeviceCode, String rawUserCode,
                                        String storekeeperCode, LocalDateTime now) {
         ShiftConfig activeShift = findActiveShift(now.toLocalTime())
