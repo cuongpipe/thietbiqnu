@@ -11,6 +11,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -103,6 +104,14 @@ public class GlobalExceptionHandler {
                                            MissingServletRequestParameterException ex) {
         return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
                 "Thiếu tham số bắt buộc. Vui lòng kiểm tra lại yêu cầu.");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ModelAndView handleMissingPart(HttpServletRequest request,
+                                         HttpServletResponse response,
+                                         MissingServletRequestPartException ex) {
+        return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
+                "Vui lòng chụp và đính kèm ảnh minh chứng.");
     }
 
     @ExceptionHandler(TypeMismatchException.class)
