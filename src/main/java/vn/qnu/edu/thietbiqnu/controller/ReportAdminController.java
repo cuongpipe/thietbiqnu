@@ -55,7 +55,7 @@ public class ReportAdminController {
 
         model.addAttribute("currentUser", authService.getByUserCode(authentication.getName()));
         model.addAttribute("rooms", configService.findAllRooms());
-        model.addAttribute("stats", reportService.getSummaryStats(roomDevices, borrowPage.getContent()));
+        model.addAttribute("stats", reportService.getSummaryStats(roomDevices, reportService.getBorrowTicketHistoryExport(roomId, fromDate, toDate)));
         model.addAttribute("borrowTickets", borrowPage.getContent());
         model.addAttribute("borrowPage", borrowPage);
         model.addAttribute("overdueMinutesByTicket", borrowService.getOpenOverdueMinutesByTicket(borrowPage.getContent()));
