@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -112,6 +113,16 @@ public class GlobalExceptionHandler {
                                          MissingServletRequestPartException ex) {
         return errorView(request, response, HttpStatus.BAD_REQUEST, "error/400",
                 "Vui lòng chụp và đính kèm ảnh minh chứng.");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ModelAndView handleMethodNotAllowed(HttpServletRequest request,
+                                               HttpServletResponse response,
+                                               HttpRequestMethodNotSupportedException ex) {
+        response.setStatus(HttpStatus.METHOD_NOT_ALLOWED.value());
+        response.setHeader("Allow", String.join(", ", ex.getSupportedMethods()));
+        return errorView(request, response, HttpStatus.METHOD_NOT_ALLOWED, "error/405",
+                "Phương thức HTTP không được hỗ trợ cho địa chỉ này.");
     }
 
     @ExceptionHandler(TypeMismatchException.class)
