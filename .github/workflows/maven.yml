@@ -10,6 +10,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      TZ: Asia/Ho_Chi_Minh
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -36,6 +52,11 @@ jobs:
             </mirrors>
           </settings>
           EOF
+
+      - name: Load database
+        run: |
+          mysql -h127.0.0.1 -uroot -proot --default-character-set=utf8mb4 < database/scheme.sql
+          mysql -h127.0.0.1 -uroot -proot --default-character-set=utf8mb4 < database/data.sql
 
       - name: Build with Maven
         run: mvn -B package --file pom.xml

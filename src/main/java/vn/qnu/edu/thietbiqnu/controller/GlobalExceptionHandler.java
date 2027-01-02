@@ -119,8 +119,10 @@ public class GlobalExceptionHandler {
     public ModelAndView handleMethodNotAllowed(HttpServletRequest request,
                                                HttpServletResponse response,
                                                HttpRequestMethodNotSupportedException ex) {
-        response.setStatus(HttpStatus.METHOD_NOT_ALLOWED.value());
-        response.setHeader("Allow", String.join(", ", ex.getSupportedMethods()));
+        String[] methods = ex.getSupportedMethods();
+        if (methods != null) {
+            response.setHeader("Allow", String.join(", ", methods));
+        }
         return errorView(request, response, HttpStatus.METHOD_NOT_ALLOWED, "error/405",
                 "Phương thức HTTP không được hỗ trợ cho địa chỉ này.");
     }
